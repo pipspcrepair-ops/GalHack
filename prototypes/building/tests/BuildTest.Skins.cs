@@ -31,8 +31,7 @@ public partial class BuildTest
         gyro-t3/a 11500   gear-long/a 5400   drill-t1/a 5500   mining-laser-t2/a 5400   harvester-t1/a 8100   harvester-t2/a 9900
         harvester-t3/a 30900   warp-drive-t1/a 13600   scanner-t3/a 7500   comms-t3/a 6400   shield-t1/a 6600   shield-t2/a 16400   shield-t3/a 9600
         life-support-t3/a 5500   healing-booth/a 18400   healing-booth/b 12500   healing-booth/c 13300   teleporter/a 7000   portable-fabricator/a 17900
-        fabricator-t1/a 23300   fabricator-t2/a 19900   fabricator-t3/a 34900   decon/a 6100   gun-gatling/a 7100   turret-minigun/a 9100
-        turret-flak/a 11000   turret-rocket/a 7100   turret-salvage/a 5300   turret-plasma/a 10600   turret-artillery/a 9300
+        fabricator-t1/a 23300   fabricator-t2/a 19900   fabricator-t3/a 34900   decon/a 6100
         gyro-t1/a 3700   spotlight/a 3200   spotlight/b 3000   scanner-t1/a 3000   light/b 2600";
 
     static List<Polygon> DrawnAs(Part p) => p.Shown ?? p.Polygons;
@@ -82,7 +81,7 @@ public partial class BuildTest
 
         string[] named = Heavy.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
         var may = named.Where((_, i) => i % 2 == 0).Zip(named.Where((_, i) => i % 2 == 1), (n, m) => (n, m)).ToDictionary(x => x.n, x => int.Parse(x.m));
-        var has = Looks(_cat.Types.Skip(1).Where(t => t.Parts != null)).Select(t => (Id: $"{t.Id}/{t.StyleId}", Corners: t.Parts.Concat(t.Detail).Sum(p => DrawnAs(p).Sum(q => q.Points.Length)), Most: t.Cells == 1 ? MostSmall : MostCorners)).ToList();
+        var has = Looks(_cat.Types.Skip(1).Where(t => t.Parts != null)).Select(t => (Id: $"{t.Id}/{t.StyleId}", Corners: t.Parts.Concat(t.Detail).Where(p => p.Foot is not { Reach: true }).Sum(p => DrawnAs(p).Sum(q => q.Points.Length)), Most: t.Cells == 1 ? MostSmall : MostCorners)).ToList();
         var over = has.Where(t => t.Corners > may.GetValueOrDefault(t.Id, t.Most)).Select(t => $"{t.Id} {t.Corners}").ToList();
         var gone = may.Keys.Where(k => has.All(t => t.Id != k || t.Corners <= t.Most)).ToList(); // (one that got lighter comes off the list)
         Check(over.Count == 0 && gone.Count == 0, $"no look is drawn with more than {MostCorners} corners, or {MostSmall} for one of a single cell, but the {may.Count} named, none of them heavier than it was ({has.Count} looks, the heaviest {has.MaxBy(t => t.Corners)}{(over.Count > 0 ? $"; over: {string.Join(", ", over.Take(12))}" : "")}{(gone.Count > 0 ? $"; named and no longer over: {string.Join(", ", gone)}" : "")})");

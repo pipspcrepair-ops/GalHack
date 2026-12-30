@@ -26,6 +26,8 @@ public sealed class LibraryEntry
     public string File;
     public BlueprintSource Source;
     public Structure Plan;
+    /// <summary>A player's as its file had it when it was read, or null for one of the game's own.</summary>
+    public string Text;
     public string Name => Plan.Name;
 
     /// <summary>Its bounding box, metres (x across, y up, z long).</summary>
@@ -38,6 +40,11 @@ public sealed class LibraryEntry
 
     /// <summary>Every block family it uses, by block id, and how many; and by item id its force fields' components and the plates on their emitters.</summary>
     public IReadOnlyList<(string BlockId, int Count)> Families;
+
+    /// <summary>The cargo it can come with (<see cref="Construction.Cargo"/>): what its holds held as the player saved it, or, for one of the game's own, the stores worked out from its devices; empty for one with none.</summary>
+    public IReadOnlyList<CargoLot> Cargo => _cargo ??= CargoOf();
+    IReadOnlyList<CargoLot> _cargo;
+    internal Func<IReadOnlyList<CargoLot>> CargoOf;
 }
 
 /// <summary>
@@ -113,12 +120,13 @@ public sealed class BlueprintLibrary
             : HandlingModel.Compute(new StructureVessel(plan, _data.Handling), new FlightConditions(Gravity, true), _data.Handling);
         return new LibraryEntry
         {
-            File = file, Source = source, Plan = plan,
+            File = file, Source = source, Plan = plan, Text = source == BlueprintSource.Yours ? text : null,
             Size = new Vector3(max.X - min.X + 1, max.Y - min.Y + 1, max.Z - min.Z + 1) * cell,
             MassT = st.Mass, Blocks = plan.Count, Handling = h,
             Families = BuildingBridge.BlocksOf(plan).Select(b => (b.BlockId, b.Count))
                 .Concat(plan.Fields.SelectMany(f => BuildingBridge.FieldItems(plan, f)).GroupBy(kv => kv.Key).Select(g => (g.Key, g.Sum(kv => kv.Value))))
                 .OrderByDescending(f => f.Item2).ThenBy(f => f.Item1, StringComparer.Ordinal).ToList(),
+            CargoOf = () => source == BlueprintSource.Starter ? Cargo.Stores(plan, _data, Gravity) : Cargo.Recorded(plan, _data.Items),
         };
     }
 
@@ -134,7 +142,7 @@ public sealed class BlueprintLibrary
 
     /// <summary>
     /// Saves a structure as a new blueprint under a name: a design, so every block at full hit
-    /// points, in its mode, with its paint and lights. Null (and why) if the name won't do.
+    /// points, in its mode, with its paint and lights, and what its holds hold now. Null (and why) if the name won't do.
     /// </summary>
     public LibraryEntry Save(Structure s, string name, out string why)
     {
@@ -157,6 +165,8 @@ public sealed class BlueprintLibrary
     /// A copy of a structure as a design: its blocks, shapes, turns, paint, doors and their settings (a light's colour and animation),
     /// its force fields and deco pieces, its toolbar and switches, every block whole; nobody's (its core claims for whoever places it), and none of its blocks' identity
     /// (<see cref="BlockRecord.Settings"/>): a design placed is new blocks, each given its own ID as it is set down, never a copy of a live one's.
+    /// What each hold holds is written on its block (its counts; food comes fresh), a record of its cargo and no cargo: nothing placed or built from
+    /// a design takes it from there (<see cref="Cargo"/> is the one way it comes aboard).
     /// </summary>
     public static Structure Design(Structure s, string name)
     {
@@ -169,7 +179,7 @@ public sealed class BlueprintLibrary
             whole.Hp = s.StatsOf(b).MaxHp;
             whole.Flags &= ~BlockFlags.Broken;
             copy.Set(p, whole);
-            copy.SetRecord(p, s.RecordAt(p).Settings);
+            copy.SetRecord(p, s.RecordAt(p).Settings with { Held = Cargo.Counts(s.RecordAt(p).Held) });
         }
         copy.Fields.AddRange(s.Fields.Select(f => f.Fresh()));
         copy.Decos.AddRange(s.Decos.Select(d => d.Copy()));

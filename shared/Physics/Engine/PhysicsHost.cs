@@ -80,7 +80,7 @@ public partial class PhysicsHost : Node
         Twins = new Twins(this);
         Copies = new HullCopies(this); // (told that a body left before its binding goes)
         world.Rescued += r => BindingOf(r.Body)?.Teleport();
-        world.RegionChanged += WakeIn;
+        world.Stirred += b => BindingOf(b)?.Wake();
         world.Unregistered += b => Unbind(b);
         world.Crossed += (b, was) =>
         {
@@ -91,6 +91,9 @@ public partial class PhysicsHost : Node
     }
 
     public override void _Ready() => ProcessPhysicsPriority = -10;
+
+    /// <summary>The twins go first: they are the server's own bodies, no node's, so none would go with the tree, and one left in a space that has gone breaks the engine as its shape goes.</summary>
+    public override void _ExitTree() => Twins?.All();
 
     public override void _PhysicsProcess(double delta)
     {
@@ -270,13 +273,5 @@ public partial class PhysicsHost : Node
             : a.MoveOrder == 0 && a.Body.Depth != b.Body.Depth ? a.Body.Depth.CompareTo(b.Body.Depth) : a.Body.Id.CompareTo(b.Body.Id));
         foreach (BodyBinding b in _bindings) b.Ordered = b.Body.Frame;
         _orderDirty = false;
-    }
-
-    /// <summary>Engines don't wake a resting body when the ground under it changes, so do it here.</summary>
-    void WakeIn(Region region)
-    {
-        foreach (BodyBinding b in _bindings)
-            if (region.Contains(b.Body.WorldPosition) || region.Contains(b.Body.WorldCenterOfMass))
-                b.Wake();
     }
 }

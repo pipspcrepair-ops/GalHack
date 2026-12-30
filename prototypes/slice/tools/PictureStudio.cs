@@ -195,7 +195,7 @@ public sealed class PictureStudio
             RenderTargetUpdateMode = SubViewport.UpdateMode.Once, Msaa3D = Viewport.Msaa.Msaa4X,
         };
         Vector3 eye = from ?? CameraAt;
-        Node3D holder = source is ModelSource shown ? FaceRight(model, shown) : Boxed(model, eye);
+        Node3D holder = source is ModelSource shown ? FaceRight(model, shown) : Fitted(model, 0f, eye, lined: block);
         view.AddChild(holder);
         // A block's faces read apart in three tones (top lightest, its +z side mid, its +x side dark: a key light from above
         // and to one side, a weak fill, no ambient wash) and its outline and creases are drawn in.
@@ -210,7 +210,7 @@ public sealed class PictureStudio
             view.AddChild(fill);
             fill.LookAtFromPosition(new Vector3(1f, 0.2f, -0.3f), Vector3.Zero);
         }
-        var cam = new Camera3D { Fov = 28, Current = true };
+        var cam = new Camera3D { Fov = Lens, Current = true };
         view.AddChild(cam);
         cam.LookAtFromPosition(eye, Vector3.Zero);
         return view;
@@ -291,9 +291,6 @@ public sealed class PictureStudio
         return new MeshInstance3D { Mesh = lines, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
-    /// <summary>A block or stand-in: as it comes, scaled and centred by how it looks from <paramref name="eye"/>.</summary>
-    static Node3D Boxed(Node3D model, Vector3 eye) => Fitted(model, 0f, eye);
-
     /// <summary>
     /// A held, driven or placed model (front -Z, up +Y): turned so its front points to the right of the icon and a little
     /// toward the viewer, then fitted (<see cref="Fitted"/>).
@@ -307,8 +304,12 @@ public sealed class PictureStudio
         return Fitted(model, Mathf.Atan2(-front.X, -front.Z), CameraAt);
     }
 
-    /// <summary>A model turned by <paramref name="yaw"/>, then scaled and centred by how it looks from <paramref name="eye"/>, so every one fills the icon the same way whatever its shape.</summary>
-    static Node3D Fitted(Node3D model, float yaw, Vector3 eye)
+    /// <summary>
+    /// A model turned by <paramref name="yaw"/> (a block or stand-in as it comes), then scaled and centred by its box as it looks from <paramref name="eye"/>, so every one fills the
+    /// icon the same way whatever its shape. That measure is a flat one, and the camera sees a near end larger and farther out: what would run over the frame's edge that way is moved to its middle as
+    /// the camera sees it (<see cref="Placed"/>), and made smaller only if it is too large for it. <paramref name="lined"/>: it has lines on its outline (<see cref="Lines"/>), half a dot past it.
+    /// </summary>
+    static Node3D Fitted(Node3D model, float yaw, Vector3 eye, bool lined = false)
     {
         Basis look = Basis.LookingAt(-eye, Vector3.Up);
         Vector3 right = look.X, up = look.Y, back = look.Z;
@@ -326,35 +327,56 @@ public sealed class PictureStudio
         Vector3 mid = (lo + hi) * 0.5f;
         var holder = new Node3D { Rotation = new Vector3(0f, yaw, 0f), Scale = Vector3.One * scale };
         holder.Position = -(right * mid.X + up * mid.Y + back * mid.Z) * scale;
+        Vector3[] corners = Corners(model, Transform3D.Identity, mesh => mesh.GetFaces()).Select(c => look.Transposed() * (spin * c)).ToArray();
+        float most = 1f - 2f * (lined ? 1.5f : 1f) / ItemIcons.Size; // the frame's outermost dots stay clear
+        var (low, high) = Seen(corners, scale, -mid * scale, eye.Length());
+        if (corners.Length > 0 && Math.Max(Math.Max(-low.X, -low.Y), Math.Max(high.X, high.Y)) > most)
+        {
+            (float size, Vector3 to) = Placed(corners, scale, -mid * scale, eye.Length(), (across, now) => Math.Min(scale / now, 2f * most / across));
+            (holder.Scale, holder.Position) = (Vector3.One * size, look * to);
+        }
         holder.AddChild(model);
         return holder;
     }
 
-    /// <summary>The camera's angle, and how much of a small thing's picture its look reaches across, whichever way it is longer.</summary>
+    /// <summary>What the camera sees of these corners (its own axes, <paramref name="far"/> off the middle), scaled and moved: their least and most, -1 to 1 over the picture.</summary>
+    static (Vector2 Lo, Vector2 Hi) Seen(Vector3[] corners, float scale, Vector3 to, float far)
+    {
+        float half = MathF.Tan(Mathf.DegToRad(Lens / 2f));
+        Vector2 lo = Vector2.Inf, hi = -Vector2.Inf;
+        foreach (Vector3 c in corners)
+        {
+            Vector3 p = c * scale + to;
+            Vector2 seen = new Vector2(p.X, p.Y) / (half * (far - p.Z));
+            (lo, hi) = (lo.Min(seen), hi.Max(seen));
+        }
+        return (lo, hi);
+    }
+
+    /// <summary>A scale and a move changed until the corners, as the camera sees them, stand in the middle of the picture, as large as <paramref name="by"/> makes them (how far across they reach, of 2, and the scale they have, to how many times larger).</summary>
+    static (float Scale, Vector3 To) Placed(Vector3[] corners, float scale, Vector3 to, float far, Func<float, float, float> by)
+    {
+        float half = MathF.Tan(Mathf.DegToRad(Lens / 2f));
+        for (int i = 0; i < 8; i++) // (each pass nearer: moving or scaling it changes how near its parts are)
+        {
+            var (lo, hi) = Seen(corners, scale, to, far);
+            float more = by(MathF.Max(hi.X - lo.X, hi.Y - lo.Y), scale);
+            Vector2 mid = (lo + hi) / 2f * half * far;
+            to = (to - new Vector3(mid.X, mid.Y, 0f)) * more;
+            scale *= more;
+        }
+        return (scale, to);
+    }
+
+    /// <summary>The camera's angle, every picture's, and how much of a small thing's picture its look reaches across, whichever way it is longer.</summary>
     const float Lens = 28f, Across = 7f / 8f;
 
     /// <summary>A small thing's look scaled and moved until its own corners, as the camera sees them, stand in the middle of the picture and reach <see cref="Across"/> it: nearer parts are seen larger, so no shape runs over the edge.</summary>
     static Node3D Framed(Node3D look)
     {
         Basis eye = Basis.LookingAt(-CameraAt, Vector3.Up);
-        float far = CameraAt.Length(), half = MathF.Tan(Mathf.DegToRad(Lens / 2f));
         Vector3[] corners = Corners(look, Transform3D.Identity, mesh => mesh.GetFaces()).Select(c => eye.Transposed() * c).ToArray();
-        float scale = 1f;
-        Vector3 to = Vector3.Zero;
-        for (int i = 0; i < 8; i++) // (each pass nearer: moving or scaling it changes how near its parts are)
-        {
-            Vector2 lo = Vector2.Inf, hi = -Vector2.Inf;
-            foreach (Vector3 c in corners)
-            {
-                Vector3 p = c * scale + to;
-                Vector2 seen = new Vector2(p.X, p.Y) / (half * (far - p.Z)); // -1 to 1 over the picture
-                (lo, hi) = (lo.Min(seen), hi.Max(seen));
-            }
-            float more = 2f * Across / MathF.Max(hi.X - lo.X, hi.Y - lo.Y);
-            Vector2 mid = (lo + hi) / 2f * half * far;
-            to = (to - new Vector3(mid.X, mid.Y, 0f)) * more;
-            scale *= more;
-        }
+        var (scale, to) = Placed(corners, 1f, Vector3.Zero, CameraAt.Length(), (across, _) => 2f * Across / across);
         var holder = new Node3D { Scale = Vector3.One * scale, Position = eye * to };
         holder.AddChild(look);
         return holder;
@@ -421,8 +443,8 @@ public sealed class PictureStudio
         _ => _blocks.TryGetStyled(model.Id, out BlockType styled, out int style) ? BlockModel(styled, null, style) : throw new KeyNotFoundException($"no block '{model.Id}'"),
     };
 
-    /// <summary>A block's own mesh: a type in a shape (armour), a window in a frame, or a component in a style.</summary>
-    Node3D BlockModel(BlockType type, ShapeDef shape, int style = 0, WindowFrame frame = default)
+    /// <summary>A block's own mesh: a type in a shape (armour), a window in a frame, or a component in a style (the one it is built in when none is said).</summary>
+    Node3D BlockModel(BlockType type, ShapeDef shape, int style = -1, WindowFrame frame = default)
     {
         var s = new Structure(_blocks);
         Block b = Building.Make(s, type, shape, 0, style);

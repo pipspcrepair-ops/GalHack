@@ -71,6 +71,8 @@ function Invoke-Work($items, [int]$width, [switch]$Lead) {
             # 125: the job never reached the queue' exit line
             $code = 125
             if ($out.Count -and $out[-1] -match '^EXIT:(-?\d+)$') { $code = [int]$Matches[1]; $out = @($out | Select-Object -SkipLast 1) }
+            # A crash on another thread as the run ends can lose the race with its exit, which is then the 0 or 1 it asked for: the runtime's own words count.
+            if ($code -in 0, 1 -and ($out -match '^Fatal error\.')) { $code = if (($out -join "`n") -match '(?m)^(0x[0-9A-F]{8})\s*$') { [Convert]::ToInt32($Matches[1], 16) } else { -1 } }
             "=== $($i.Label) ===" | Add-Content -Path $Log -Encoding UTF8
             $out | Tee-Utf8 $Log | Out-Null
             $script:ran++

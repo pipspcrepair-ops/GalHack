@@ -13,7 +13,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Every picture in the item lists is there and is of what its object looks like now (root-fix-tasks.md, T4.10): no item, deco piece, armour
-/// shape or styled block without one, none drawn from a look since changed, none of nothing. No world and no window: a few seconds. Looked
+/// shape or styled block without one, none drawn from a look since changed, none of nothing, none cut at its frame's edge. No world and no window: a few seconds. Looked
 /// at in an order of the seed's, so nothing rests on what was loaded first. And a picture's print goes by the signs its faces show, not by
 /// their numbers: one that joins the set leaves every other picture as it was, and a drawing that changes marks the pictures it is in (U1).
 /// </summary>
@@ -40,7 +40,24 @@ public partial class PicturesTest : Node
         ItemIcons icons = ItemIcons.Shared;
         List<string> none = GameData.Shared.Items.Items.Where(i => icons.Get(i) == null).Select(i => i.Id).ToList();
         Check(none.Count == 0, $"every item's picture loads{Said(none)}");
+        Whole();
         Signs(wanted);
+    }
+
+    /// <summary>Every picture file holds its whole piece: nothing is drawn in the frame's outermost row or column, not even part of a dot.</summary>
+    static void Whole()
+    {
+        var cut = new List<string>();
+        List<((string Folder, string Id) Key, Image Image)> read = ItemIcons.Read();
+        foreach (var (key, image) in read)
+        {
+            int last = image.GetWidth() - 1, on = 0;
+            for (int i = 0; i <= last; i++)
+                foreach (var (x, y) in new[] { (i, 0), (i, last), (0, i), (last, i) })
+                    if (image.GetPixel(x, y).A8 > 0) on++;
+            if (image.GetHeight() != last + 1 || on > 0) cut.Add($"{key.Folder}/{key.Id} ({on} dots)");
+        }
+        Check(read.Count > 0 && cut.Count == 0, $"every picture holds its whole piece, clear of the frame's edge ({read.Count} pictures){Said(cut.Order(StringComparer.Ordinal).ToList())}");
     }
 
     /// <summary>Every item with no model in play (materials, parts, food, medicine, ammunition, unique finds) is drawn as itself, by a look of its own.</summary>

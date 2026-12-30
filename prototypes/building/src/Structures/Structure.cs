@@ -431,6 +431,20 @@ public sealed partial class Structure
     public int Openings => Version + _swings;
     int _swings;
 
+    /// <summary>
+    /// Moves on whenever how it flies may have changed: with every edit, and as its core's mode is switched (<see cref="Building.SetCoreMode"/>), which changes none of its blocks. All that
+    /// comes of its blocks alone (its rooms, its power, its lamps) goes by <see cref="Version"/>, which a switch leaves alone.
+    /// </summary>
+    public int Handling => Version + _switches;
+    int _switches;
+
+    /// <summary>Its core's mode was switched.</summary>
+    internal void Switched()
+    {
+        _switches++;
+        Touched++; // (a wreck set to fly is not as its plan made it)
+    }
+
     /// <summary>Doors swung since their collision last followed them, by anchor.</summary>
     public readonly HashSet<Int3> Swung = new();
 
@@ -973,7 +987,7 @@ public sealed partial class Structure
         return false;
     }
 
-    /// <summary>Two neighbouring blocks are joined if both touch their shared face (structural connection).</summary>
+    /// <summary>Two neighbouring blocks are joined if both hold there through their shared face (structural connection: <see cref="Structures.Catalogue.Joins"/>).</summary>
     public bool Joined(Int3 a, Dir d)
     {
         return TryGet(a, out Block ba) && TryGet(a + d.Vec(), out Block bb) && Joined(ba, bb, d);
@@ -984,6 +998,6 @@ public sealed partial class Structure
     {
         // The cells of one block always hold together.
         if ((ba.IsFiller || bb.IsFiller) && ba.Type == bb.Type && ba.ToAnchor - bb.ToAnchor == d.Vec()) return true;
-        return (Catalogue.TouchMask(ba) & (1 << (int)d)) != 0 && (Catalogue.TouchMask(bb) & (1 << (int)d.Opposite())) != 0;
+        return Catalogue.Joins(ba, bb, d);
     }
 }

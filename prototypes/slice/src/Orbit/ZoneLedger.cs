@@ -17,8 +17,9 @@ namespace Slice.Orbit;
 /// record's owner: nothing claimed is ever cleaned up). In a zone that is freed when it is left (a star's), where it is too
 /// (<see cref="ZoneLedger.Placing"/>), so it can be put back. <paramref name="Items"/> is all it holds; <paramref name="Rest"/>, a
 /// structure's, those of them its blocks' own records don't say (its machines' runs), all its record writes beside its blueprint.
+/// <paramref name="Build"/>: the blueprint a structure is half built from.
 /// </summary>
-public readonly record struct Holder(string Id, string Type, WorldKey Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null, Bill Rest = null);
+public readonly record struct Holder(string Id, string Type, WorldKey Zone, string Ship, string Name, Bill Items, int Blocks, Claim Claim, ZoneLedger.Placing Place = null, Bill Rest = null, ZoneLedger.Building Build = null);
 
 /// <summary>
 /// Where everything is (ARCHITECTURE.md 4c), kept with saves' persistence core (prototypes/saves, src/Persistence: records, a
@@ -47,6 +48,21 @@ public sealed class ZoneLedger
     /// </summary>
     public sealed record Placing(ulong Id, string Blueprint, float[] At, float[] Turn, Slice.Vessels.Vessel.AirRecord[] Air = null, bool Base = false, bool Landed = false,
         string Item = null, double Alight = 0, double Charge = 0, ulong Beside = 0, bool FromPlan = false, bool Grounded = false, Slice.Vessels.KeptDressing[] Dressing = null, string Look = null);
+
+    /// <summary>
+    /// A blueprint half built, on the craft that grows from it (<see cref="Slice.Construction.HalfBuilt"/>): <paramref name="Stock"/> the game's own blueprint it is built from, by
+    /// its file, or <paramref name="Plan"/> a player's whole, as packed blueprint text, neither once its hull has stood whole; <paramref name="Stocked"/> it comes with its cargo; <paramref name="StoodAt"/> where it was last stood as it grew.
+    /// </summary>
+    public sealed record Building(string Name, int Blocks, string Stock, string Plan, bool Stocked, float[] StoodAt, CargoKept Cargo);
+
+    /// <summary>
+    /// A half-built blueprint's cargo: what is still to be made (<paramref name="Left"/>, never held by anyone yet, so no count of items has it), what it had
+    /// in all, what is left over from its own runs in each sleeper's bag, by their ID, and what was left out of it.
+    /// </summary>
+    public sealed record CargoKept(CargoLeft[] Left, int Total, Dictionary<ulong, Dictionary<string, int>> Over, Dictionary<string, int> LeftOut);
+
+    /// <summary>Units of an item still to be made for the hold anchored at a cell (null: any of its containers).</summary>
+    public sealed record CargoLeft(int[] At, string Item, int Count);
 
     public static readonly string[] Types = { "sleeper", "structure", "container", "device" };
 
@@ -108,6 +124,7 @@ public sealed class ZoneLedger
         public Dictionary<string, double> Spent { get; set; }
         public int Blocks { get; set; }
         public Placing Place { get; set; }
+        public Building Build { get; set; }
         /// <summary>Gone for good, a thing its world's plan makes: remembered, so the plan makes no other (<see cref="Gone"/>).</summary>
         public bool Destroyed { get; set; }
 
@@ -173,7 +190,7 @@ public sealed class ZoneLedger
 
     SaveRecord Make(Holder h)
     {
-        var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place };
+        var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place, Build = h.Build };
         p.List(h.Place?.Blueprint != null && h.Rest != null ? h.Rest : h.Items); // (nothing twice: its blueprint says what its blocks hold)
         return new SaveRecord
         {
@@ -419,24 +436,24 @@ public sealed class ZoneLedger
     public IEnumerable<WorldKey> Zones() => Table.All.Select(ZoneOf).Distinct();
 
     /// <summary>What the ledger knows of one thing: whether it has a record, the zone it is in, its place if that is kept, what it holds, and whether it is gone for good.</summary>
-    public bool Knows(string id, out (WorldKey Zone, Placing Place, Bill Items, bool Destroyed) kept)
+    public bool Knows(string id, out (WorldKey Zone, Placing Place, Bill Items, bool Destroyed, Building Build) kept)
     {
         kept = default;
         if (!Table.TryGet(id, out SaveRecord r)) return false;
         Payload p = Read(r);
-        kept = (p.Zone, p.Place, p.Listed(), p.Destroyed);
+        kept = (p.Zone, p.Place, p.Listed(), p.Destroyed, p.Build);
         return true;
     }
 
     /// <summary>What the ledger holds in a zone with its place: each record's id, type, claim, place and the items it lists (a structure's, those its blueprint's blocks don't hold), to be put back there.</summary>
-    public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items)> KeptIn(WorldKey zone)
+    public IEnumerable<(string Id, string Type, Claim Claim, Placing Place, Bill Items, Building Build)> KeptIn(WorldKey zone)
     {
         foreach (SaveRecord r in Table.InZone(zone.Record))
         {
             Payload p = Read(r);
             if (p.Place == null) continue;
             if (!Claim.TryParse(r.Owner, out Claim claim)) throw new InvalidDataException($"{r.Id}: its owner '{r.Owner}' names no faction");
-            yield return (r.Id, r.Type, claim, p.Place, p.Listed());
+            yield return (r.Id, r.Type, claim, p.Place, p.Listed(), p.Build);
         }
     }
 

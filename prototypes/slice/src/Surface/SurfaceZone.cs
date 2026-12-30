@@ -153,7 +153,7 @@ public partial class SurfaceZone : Node3D
         Blood = new BloodFx { Name = "Blood" };
         AddChild(Blood);
         // Homing ore flies to the local sleeper's chest (the view's): what they dig is theirs to see come in.
-        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
+        Dust = new PlanetSurface.Fx.Debris { Name = "Debris", ColorOf = ChipColor, Eye = () => Camera is { } seen ? seen.GlobalPosition : null, Collector = () => Game.Local.Body.WorldEye() + Vector3.Down * 0.5f };
         AddChild(Dust);
         Gibs = new global::Wildlife.Gibs { Name = "Gibs", Layer = GalHack.Physics.Layers.Props, Mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull | GalHack.Physics.Layers.Beyond | GalHack.Physics.Layers.Interior | GalHack.Physics.Layers.Props };
         AddChild(Gibs);
@@ -403,7 +403,7 @@ public partial class SurfaceZone : Node3D
         Physics.Zone.Strength = WorldRules.Gravity;
         Physics.Zone.Ceiling = WorldRules.AirCeiling; // the world's own crossing, from its making on
         MakeHost();
-        Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); };
+        Physics.Unregistered += body => { _vesselOf.Remove(body); Held.Remove(body); _stirred.Remove(body); };
 
         Weather = new SurfaceWeather { Name = "Weather", Zone = this };
         AddChild(Weather);
@@ -447,8 +447,9 @@ public partial class SurfaceZone : Node3D
         string name = Name;
         _buildingOf = Generation.Now;
         long asked = System.Diagnostics.Stopwatch.GetTimestamp();
-        _building = Generation.Run(_ =>
+        _building = Generation.Run(stop =>
         {
+            context.Times.Stop = stop;
             try
             {
                 context.Times.Add("start: waiting for a worker", System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds);
@@ -458,9 +459,11 @@ public partial class SurfaceZone : Node3D
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                if (stop.IsCancellationRequested) throw new OperationCanceledException(stop); // (told to stop inside work it had shared out)
                 GalHack.Testing.Checks.Fault(name, spec.Seed, "building its world", e);
                 throw;
             }
+            finally { context.Times.Stop = default; }
         });
     }
 
@@ -511,6 +514,8 @@ public partial class SurfaceZone : Node3D
         Water = new PlanetWater(Planet);
         Physics.Water = Water;
         Physics.Flora = this;
+        Physics.Land = new UnsolidLand(this);
+        Physics.Stirred += b => { if (Held.Contains(b)) _stirred.Add(b); };
         _ = Trees; // made with the world, not in the frame the first tree falls (several ms)
         yield return "ground";
         Pois.Build(Planet);
@@ -817,6 +822,8 @@ public partial class SurfaceZone : Node3D
         vessel.Attached.Detach();
         Physics.Unregister(vessel.Body);
         vessel.Drawn.Leave();
+        vessel.Node.TreeExiting += vessel.HullShapes.Free; // (as its body goes, at the frame's end)
+        vessel.Cabin.TreeExiting += vessel.Cabin.Shapes.Free;
         vessel.Node.QueueFree();
         vessel.Cabin.QueueFree();
     }
@@ -1080,19 +1087,33 @@ public partial class SurfaceZone : Node3D
         }
     }
 
-    /// <summary>Loose bodies, and craft left alone, lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
+    /// <summary>Loose bodies lying where the ground has no collision (past the collision radius): held still, off the weather.</summary>
     public readonly HashSet<GalHack.Physics.Body> Held = new();
+
+    /// <summary>Whether a loose body lies where the ground has no collision, off the weather: held there, or asleep since before the ground went from under it.</summary>
+    public bool OffWeather(GalHack.Physics.Body b) =>
+        Held.Contains(b) || Streamer != null && b.Motion == GalHack.Physics.Motion.Free && b.Asleep && b.Frame == null && !SolidUnder(b.WorldRound);
+
+    /// <summary>Whether all the ground under a body has collision: one let go while the ground is solid under one end of it alone would go through it with the other.</summary>
+    bool SolidUnder(GalHack.Physics.Region round) => Streamer.CollidesUnder(round.Min.ToGodot(), round.Max.ToGodot());
+
+    /// <summary>Those of them something has changed by: whether they lie on the ground yet is asked again, once.</summary>
+    readonly HashSet<GalHack.Physics.Body> _stirred = new();
+
+    /// <summary>One held whose lowest corner is this far over the ground, m, lies on it no more: over what its height is read to.</summary>
+    const float Lies = 0.05f;
 
     /// <summary>
     /// Terrain collides only round the player. A loose body (a wreck, a fitting cut off) that wind or a tumble carries out of it
     /// would fall through the world, and be lifted back out by the stuck-safety, again and again. One that comes down there instead
-    /// is set on the ground, held asleep and out of the weather, and let go when collision reaches it. So is a craft nobody flies (its
-    /// hover plates find no ground there, or it is out of power): it lies landed, as one parked there, and stays so. One held up
-    /// by its thrusters (or its plates, over water), or landed already, needs no holding, and one with a living sleeper aboard flies on as its mode says.
-    /// One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
+    /// is set on the ground, held asleep and out of the weather, and let go when collision has reached all the ground under it, or when what it lies on is dug away.
+    /// A craft nobody flies whose hull comes down there (its hover plates find no ground, or it is out of power, or its footing is gone) lies landed, as one parked there: its feet feel the land's own
+    /// data (<see cref="UnsolidLand"/>), so nothing holds it. One on its legs, or held up by its thrusters (or its plates, over water), is left to them, and one with a living sleeper aboard flies on
+    /// as its mode says. One that comes down too fast to land strikes the ground first, by the one impact rule, as it would on ground that collides.
     /// </summary>
     void HoldLoose()
     {
+        int ahead = 1; // (squares of land read a tick before one that falls comes near them)
         for (int i = 0; i < Vessels.Count; i++)
         {
             Vessel v = Vessels[i];
@@ -1101,48 +1122,68 @@ public partial class SurfaceZone : Node3D
             GalHack.Physics.VesselController craft = b.Motion == GalHack.Physics.Motion.Kinematic ? v.Controller : null;
             if (free == null && craft == null || b.Frame != null)
             {
-                Held.Remove(b); // (what holds it now bears it: out of that again, it falls as anything does)
+                LetGo(b); // (what holds it now bears it: out of that again, it falls as anything does)
                 continue;
             }
-            Vector3 at = b.WorldPosition.ToGodot();
-            if (Streamer.CollidesAt(at))
+            GalHack.Physics.Region round = b.WorldRound;
+            v.FellAmong(round);
+            if (SolidUnder(round))
             {
-                if (Held.Remove(b)) free?.Wake();
+                if (v.AmongPlants) continue; // (it isn't let go into any still standing in it)
+                LetGo(b);
+                v.Lies(round);
+                v.ForgetLand();
                 continue;
             }
-            if (craft != null && (craft.Frozen || v.Roles.Pilot != null || v.SleeperAboard)) continue;
+            if (craft?.Frozen ?? Held.Contains(b)) v.LiesAmong(round);
+            if (craft != null && (craft.Frozen || craft.Settling || v.Roles.Pilot != null || v.SleeperAboard)) continue;
+            if (!v.AmongPlants && _stirred.Remove(b) && v.DepthBelow(Lies, ref ahead) < -Lies) LetGo(b); // (its ground is gone from under it, or what it lay on of itself: it falls)
             if (!Held.Contains(b))
             {
                 System.Numerics.Vector3 under = b.InParentCenterOfMass, going = b.InParentPointVelocity(under);
                 float fall = MathF.Max(0f, -going.Y);
-                if (craft == null ? b.Asleep : at.Y - Grounds.Top(at.X, at.Z) > b.Shape.FeetBelowOrigin && fall < 0.5f) continue; // it lies still as it is, or its thrusters hold it up
-                float dy = v.DepthBelow((x, z) => Grounds.Top(x, z)); // its lowest corner on the ground as it stands, none below it
-                if (dy + fall * (float)GetPhysicsProcessDeltaTime() < 0f) continue; // it falls on till that corner meets the ground
+                Vector3 at = b.WorldPosition.ToGodot();
+                float middle = craft == null || Streamer.CollidesAt(at) ? float.NegativeInfinity : Grounds.Top(at.X, at.Z, at.Y) + b.Shape.FeetBelowOrigin - at.Y; // how deep the ground under its middle is in it: what no corner tells
+                bool lies = craft == null && b.Asleep && !v.LayHere(round); // (come to rest on what is solid under a part of it: held as it lies, for what the rest of it came down among)
+                if (craft == null ? b.Asleep && !lies : fall < 0.5f && (middle < 0f || craft.Gear is { Attached: true })) continue; // it lies still as it is, or its thrusters or its legs hold it up
+                float step = fall * (float)GetPhysicsProcessDeltaTime(), dy = lies ? 0f : MathF.Max(v.DepthBelow(step, ref ahead, unsolid: true), middle); // its lowest corner on the ground as it stands, none below it
+                if (dy + step < 0f) continue; // it falls on till that corner meets the ground
                 if (fall > Physics.Rules.Contacts.SafeSpeed)
                 {
                     // Too fast to land: it strikes the ground, and is held next time it meets it, in the crater it dug if that took the ground from under it.
                     if (free != null) (b.InParentVelocity, b.InParentAngularVelocity) = (going, System.Numerics.Vector3.Zero); // (a tumbling body's origin goes by its own way)
-                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
+                    GalHack.Physics.VesselController.Strike(Physics, b, under with { Y = Grounds.Top(under.X, under.Z, under.Y) }, b.InParentPosition + System.Numerics.Vector3.UnitY * dy);
                     v.Binding.Teleport();
                     continue;
                 }
                 if (craft != null && b.Tossed <= 0f) v.Settle(); // on its legs, or its hull, as a flown landing leaves it
                 else b.InParentPosition += System.Numerics.Vector3.UnitY * dy; // as it lies
+                if (craft != null)
+                {
+                    v.Binding.Teleport();
+                    craft.Rest(Physics, b);
+                    continue;
+                }
                 Held.Add(b);
-                v.Binding.Teleport();
+                // Fixed to the engine too: only put to sleep, it would be woken by whatever comes to rest on it, and that by it, for good.
+                free.Rigid.FreezeMode = RigidBody3D.FreezeModeEnum.Static;
+                free.Rigid.Freeze = true;
             }
-            if (craft != null)
-            {
-                craft.Rest(Physics, b);
-                continue;
-            }
-            free.Rigid.LinearVelocity = Vector3.Zero;
-            free.Rigid.AngularVelocity = Vector3.Zero;
+            else if (b.Asleep) continue;
+            // As it lies: a knock harms it, and moves it no more than it would a thing that is fixed.
+            (b.InParentVelocity, b.InParentAngularVelocity) = (System.Numerics.Vector3.Zero, System.Numerics.Vector3.Zero);
+            free.Teleport();
             free.Rigid.Sleeping = true;
-            b.InParentVelocity = System.Numerics.Vector3.Zero;
-            b.InParentAngularVelocity = System.Numerics.Vector3.Zero;
             b.Asleep = true;
         }
+    }
+
+    /// <summary>One held is free again, and falls as anything does.</summary>
+    void LetGo(GalHack.Physics.Body b)
+    {
+        if (!Held.Remove(b) || _vesselOf.GetValueOrDefault(b)?.Binding is not GalHack.Physics.Engine.FreeBinding free) return;
+        free.Rigid.Freeze = false;
+        free.Wake();
     }
 
     /// <summary>Morning fog pools on the low ground within a kilometre or so (as planet-surface does it).</summary>

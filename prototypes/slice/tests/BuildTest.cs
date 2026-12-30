@@ -134,6 +134,8 @@ public partial class BuildTest : Node
         Check(_game.Controls.Primary == false && Pack.Storage.IsEmpty, "nothing carried at the start");
         foreach (int x in _play.MakeTool()) yield return x;
         Check(Pack.Hand == HandKind.Tool && _game.ToolHint == null, "made in the suit fabricator and put in hand: the hint goes");
+        foreach (int x in _drive.Wait(3)) yield return x;
+        OneHand("first tool in hand", _game.Hands.Shown); // (before anything else has been held)
         // Lost: the free recipe stays.
         Pack.Remove("sleeper-tool", 1);
         foreach (int x in _drive.Wait(2)) yield return x;

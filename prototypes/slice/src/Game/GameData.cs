@@ -367,7 +367,17 @@ public sealed class SliceRules
         public float Rate { get; set; } = 1f;
         public float Radius { get; set; } = 1.42f;
         public float Shot { get; set; } = 1f;
+        /// <summary>How it works: by lightning, by its head's touch, or by a stream of plasma.</summary>
+        public ToolWork Work { get; set; } = ToolWork.Lightning;
+        /// <summary>How far it works anything, m: off the eye, or for one that works by touch off the hips of who holds it; null: the Sleeper tool's reaches, one for the ground, one for plants, one for its blast.</summary>
+        public float? Reach { get; set; }
+        /// <summary>How deep a pulse may wear, m from the eye, when that is further than it reaches to touch; null: as far as it reaches.</summary>
+        public float? Depth { get; set; }
     }
+
+    /// <summary>How a hand tool gathers.</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ToolWork>))]
+    public enum ToolWork { Lightning, Touch, Plasma }
 
     /// <summary>How much work each kind of ground takes before it is gone (damage units; a pulse does rate x interval of them); an ore's is its hardness (shared/Items/data/deposits.json).</summary>
     public sealed class DurabilityRules
@@ -410,6 +420,9 @@ public sealed class SliceRules
         public float Share { get; set; } = 0.2f;
         public float Least { get; set; } = 0.75f;
         public float Most { get; set; } = 2f;
+
+        /// <summary>The most a craft PLACE sets down is turned off level to a slope its legs can't take up, degrees.</summary>
+        public float Turn { get; set; } = 15f;
 
         public float Of(float half) => Math.Clamp(Share * half, Least, Most);
     }

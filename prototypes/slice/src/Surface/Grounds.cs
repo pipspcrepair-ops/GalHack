@@ -42,6 +42,9 @@ public sealed class Grounds
     /// <summary>The highest of the ground's faces at a column, as it is drawn and as it collides (<see cref="Ground.Face"/>); negative infinity with none.</summary>
     public float Face(float x, float z) => Of(x, z) is { } g ? g.Face(x, z) : float.NegativeInfinity;
 
+    /// <summary>The same at or under a height (<see cref="Ground.Face(double, double, float)"/>).</summary>
+    public float Face(float x, float z, float from) => Of(x, z) is { } g ? g.Face(x, z, from) : float.NegativeInfinity;
+
     public CellMaterial Material(Vector3 p) => Of(p) is { } g ? g.Material(p.ToNumerics()) : CellMaterial.Air;
 
     public CellMaterial Material(Int3 cell) => Of(new Vector3(cell.X, cell.Y, cell.Z)) is { } g ? g.Material(cell) : CellMaterial.Air;

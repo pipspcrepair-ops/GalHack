@@ -108,6 +108,20 @@ public sealed partial class Vessel
     /// <summary>Settings the Core tab changes: power to its devices, its lights, auto-transmit (to Home: <see cref="Slice.Game.Game.Home"/>).</summary>
     public bool PowerOn = true, AutoTransmit;
 
+    /// <summary>The blueprint it is half built from, or null: its own, never a piece's cut off it, and gone for good with its core.</summary>
+    public Slice.Construction.HalfBuilt Build;
+
+    /// <summary>Half built, it is still where it was last stood as it grew, not flown off or knocked away.</summary>
+    public bool StandsAsBuilt =>
+        Build is { Done: false } build && Zone.HasGround && Zone.Planet.NearestCopy(Body.WorldPosition.ToGodot(), build.StoodAt).DistanceTo(build.StoodAt) < 0.01f;
+
+    /// <summary>Half built, it stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
+    public void StandAsBuilt()
+    {
+        Settle();
+        Build.StoodAt = Body.WorldPosition.ToGodot();
+    }
+
     bool _lightsOn = true;
 
     /// <summary>
@@ -411,7 +425,8 @@ public sealed partial class Vessel
     /// <summary>A structure as a vessel: one kinematic hull swept through the world, landed (asleep) or flying.</summary>
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false)
+    /// <param name="turned">The whole of how it is turned, where that is more than its heading (set down on a slope, or put back as it was).</param>
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false, N.Quaternion? turned = null)
     {
         if (!stood) Building.Legal(s); // (one put back stands as it stood)
         MassProperties mass = MassOf(s);
@@ -440,6 +455,7 @@ public sealed partial class Vessel
         vessel.Furnish(drawLater);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
+        body.InParentRotation = turned ?? body.InParentRotation;
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -625,6 +641,10 @@ public sealed partial class Vessel
     {
         foreach (var (anchor, door) in StructureBridge.Swing(Structure, HullShapes, Cabin.Shapes)) Zone.Physics.NotifyChanged(RegionOf(anchor, door));
         if (Structure.DirtyChunks.Count == 0) return;
+        if (Structure.Core == null) Build = null;
+        // An edit wakes everything near it, the craft it is on too, and a half-built one would drop from under its finished legs' height and slide
+        // off its place: still where it was stood, it is stood there again, whoever or whatever changed it.
+        bool stands = StandsAsBuilt;
         FitStores();
         BuildPendingShapes(int.MaxValue); // never an older chunk's collision over a newer one
         var dirty = Structure.DirtyChunks.ToList();
@@ -652,6 +672,7 @@ public sealed partial class Vessel
         RefreshLockers(Drawn);
         Fx.Setup(this);
         Zone.Physics.NotifyChanged(RegionOf(dirty));
+        if (stands) StandAsBuilt();
     }
 
     /// <summary>What it held as it was last weighed: its shared storage, its cold store and its lockers, by how often each has changed.</summary>
@@ -704,12 +725,14 @@ public sealed partial class Vessel
     {
         if (Controller is not VesselController c || IsBase || Structure.Count == 0) return;
         N.Vector3 at = Body.WorldPosition;
-        float heading = MathX.Heading(Body.WorldRotation); // (it is set down level, whichever way it leaned)
         var stands = new Standing(Structure, Spec?.Legs, Zone.Data.Rules.Build.CraftGap);
-        float y = stands.Height(Underfoot.Here(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(MathX.Yaw(heading).ToGodot()), at.X, at.Z);
+        N.Quaternion turned = c.Turned(Body) ?? MathX.Level(Body.WorldRotation); // (as its feet stood, or level, whichever way it leaned)
+        if (MathX.Up(turned).Y < MathF.Cos(stands.MostTurn) - 1e-3f) turned = MathX.Level(turned); // (further than any craft is stood: the weather threw it there)
+        float y = stands.Height(Underfoot.Under(Zone, at.ToGodot(), at.X, at.Z, stands.Reach, stands.Pad), new Basis(turned.ToGodot()), at.X, at.Z);
         if (float.IsNegativeInfinity(y) || c.Frozen && MathF.Abs(y - at.Y) < 0.01f) return;
         Riding.Move(Body, null); // (the ground is the world's: whose it is there, it finds itself)
-        c.PlaceLanded(Body, at with { Y = y }, heading);
+        c.PlaceLanded(Body, at with { Y = y }, MathX.Heading(turned));
+        Body.InParentRotation = turned;
         Binding.Teleport();
     }
 
@@ -719,22 +742,20 @@ public sealed partial class Vessel
     /// </summary>
     void RefreshLegs()
     {
-        if (Spec == null) return;
+        if (Spec == null || Controller == null) return; // (a wreck has none, whatever breaks off it: the engine moves it)
         string key = LegsKey();
         if (key == _legsKey) return;
         _legsKey = key;
         VesselController old = Controller;
         Body.Controller = NewController();
-        if (old?.Frozen ?? true)
+        if (old.Frozen)
         {
             N.Quaternion rotation = Body.InParentRotation;
             Controller.PlaceLanded(Body, Body.InParentPosition, MathX.Heading(rotation));
             Body.InParentRotation = rotation;
-            // It stood on gear that's gone now (a pad shot off): no longer attached, it drops onto its hull.
-            Controller.Gear?.Probe(Zone.Physics, Body);
-            if (old?.Gear?.Attached == true && Controller.Gear?.Attached != true) Controller.Wake(Body);
+            if (old.Gear?.Attached == true) Controller.LegsLost(Zone.Physics, Body);
         }
-        else Controller.LocalSpin = old.LocalSpin; // in flight it carries on as it was: speed, attitude and spin
+        else Controller.CarryOn(old); // in flight, or knocked awake where it stood, it carries on as it was: speed, attitude and spin
     }
 
     /// <summary>The body rules for its legs and hover plates as built now; the plates push along the command chair's down.</summary>
@@ -1036,6 +1057,7 @@ public sealed partial class Vessel
     /// </summary>
     public void BecomeWreck()
     {
+        Build = null;
         if (Binding is not HullBinding hull) return;
         var rigid = new RigidBody3D { Name = hull.Hull.Name + "Wreck", CollisionLayer = Layers.Hull, CollisionMask = Layers.WreckMask };
         SwapBody(new FreeBinding(rigid, Body, HullShapes));

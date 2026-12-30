@@ -129,6 +129,8 @@ public partial class SurfaceTest : Node
         {
             Fail($"test crashed: {e}");
         }
+        // (One of them named by --only that finds nothing to do: a run that checked nothing passed nothing.)
+        if (Checks.Total == 0 && Checks.Failures == 0) Fail("no check ran");
         GD.Print($"total test time {_total.Elapsed.TotalSeconds:F1} s");
         GD.Print(Checks.Failures == 0 ? "ALL PASSED" : $"{Checks.Failures} CHECK(S) FAILED");
         try { System.IO.Directory.Delete(saves, recursive: true); }
@@ -1018,17 +1020,110 @@ public partial class SurfaceTest : Node
     }
 
     /// <summary>Walks the player forward for a time; returns how far they got along their facing, and their last position.</summary>
-    async Task<(float progress, Vector3 end)> WalkForward(float seconds)
+    async Task<(float progress, Vector3 end)> WalkForward(float seconds, System.Action each = null)
     {
         Walker player = _main.Player;
         Vector3 start = player.GlobalPosition, facing = player.LookDirection with { Y = 0 };
         facing = facing.Normalized();
         player.MoveOverride = new Vector2(0, -1);
-        await PhysicsFrames((int)(seconds * 60));
+        for (int t = 0; t < (int)(seconds * 60); t++)
+        {
+            await PhysicsFrames(1);
+            each?.Invoke();
+        }
         player.MoveOverride = null;
         int still = 0; // coming to rest: horizontal speed gone
         while (new Vector2(player.Velocity.X, player.Velocity.Z).Length() > 0.05f && still++ < 60) await PhysicsFrames(1);
         return ((player.GlobalPosition - start).Dot(facing), player.GlobalPosition);
+    }
+
+    /// <summary>
+    /// The biggest plants about stop a walker as the small ones do: the thickest trunk, walked at from off its bark, and a crown or a cap that hangs as low as a body
+    /// (a giant mushroom's, if any does). They slide along it and may get round: what is asked is whether their body, a hand's breadth slimmer, is ever in it.
+    /// </summary>
+    async Task Giants(PlanetWorld w, Vector3 here)
+    {
+        Walker player = _main.Player;
+        TerrainStreamer streamer = _main.Streamer;
+        const float off = 2.6f, slim = 0.1f;
+        var body = new PhysicsShapeQueryParameters3D { Shape = new CapsuleShape3D { Radius = Walker.Radius - slim, Height = Walker.StandHeight - 2f * slim }, CollisionMask = Layers.Flora | Layers.Canopy };
+        bool In()
+        {
+            body.Transform = new Transform3D(Basis.Identity, player.GlobalPosition + Vector3.Up * Walker.StandHeight * 0.5f);
+            return player.GetWorld3D().DirectSpaceState.IntersectShape(body, 1).Count > 0;
+        }
+
+        var thick = streamer.SolidsNear(here, 150f).Where(t => t.solid.Fellable && t.solid.IsTrunk).OrderByDescending(t => t.solid.Extents.X).Take(60).ToList();
+        (Vector3 from, float yaw)? path = null;
+        (FloraSolid solid, Vector3 offset) trunk = default;
+        foreach (var t in thick)
+            if ((path = Approach(w, t.solid, t.offset, t.solid.Extents.X + off)) != null) { trunk = t; break; }
+        if (path == null) GD.Print("SKIPPED the walk at the thickest trunk: none in the wood has open ground before it");
+        else
+        {
+            await GoTo(path.Value.from);
+            player.SetLook(path.Value.yaw, 0f);
+            var pieces = streamer.SolidsNear(trunk.solid.Center + trunk.offset, trunk.solid.Extents.X + 8f).Where(t => t.solid.Id == trunk.solid.Id && t.solid.IsTrunk).ToList();
+            int inIt = 0;
+            float nearest = float.MaxValue;
+            var (progress, _) = await WalkForward(3f, () =>
+            {
+                Vector3 waist = player.GlobalPosition + Vector3.Up * 0.5f;
+                if (In() || pieces.Any(t => t.solid.Contains(waist - t.offset))) inIt++;
+                foreach (var (piece, offset) in pieces)
+                {
+                    Vector3 l = piece.Basis.Transposed() * (waist - offset - piece.Center);
+                    if (Mathf.Abs(l.Y) < piece.Extents.Y + 0.3f) nearest = Mathf.Min(nearest, new Vector2(l.X, l.Z).Length() - piece.Extents.X);
+                }
+            });
+            Check(inIt == 0 && nearest < Walker.Radius + 0.3f,
+                $"a player who walks at the thickest trunk about comes up against it and is never inside it: a {trunk.solid.Kind} {trunk.solid.Extents.X:F1} m in radius, in {pieces.Count} piece(s), " +
+                $"{nearest:F2} m from its bark to their middle at the nearest, {inIt} ticks inside, {progress:F1} m along in 3 s from {off} m off its bark");
+        }
+
+        // A crown as low as a body: looked for from all round, chest high, among those the ground beside comes highest up to (on a slope a cap hangs low over
+        // the uphill side), giant mushrooms before the rest.
+        float Rise(FloraSolid crown, Vector3 offset)
+        {
+            Vector3 c = crown.Center + offset;
+            float most = float.MinValue;
+            for (int d = 0; d < 8; d++) most = MathF.Max(most, w.Terrain.Natural(c.X + 2.5f * MathF.Cos(d * MathF.Tau / 8), c.Z + 2.5f * MathF.Sin(d * MathF.Tau / 8)) - c.Y);
+            return most;
+        }
+        // (A tree's crown is hulls of its own; a giant mushroom's cap is one of its trunk's pieces, the flat wide one.)
+        static bool Hangs(FloraSolid s) => s.IsCanopy || s.Kind == Flora.GiantMushroom && s.Wood == 0 && s.Extents.X > s.Extents.Y;
+        var crowns = streamer.SolidsNear(here, 150f, canopies: true).Where(t => Hangs(t.solid)).GroupBy(t => t.solid.Id).Select(g => g.MaxBy(t => Rise(t.solid, t.offset)))
+            .GroupBy(t => t.solid.Kind == Flora.GiantMushroom).OrderBy(g => g.Key ? 0 : 1).SelectMany(g => g.OrderByDescending(t => Rise(t.solid, t.offset)).Take(10)).ToList();
+        (Vector3 from, float yaw, Flora kind)? low = null;
+        foreach (var (crown, offset) in crowns)
+        {
+            Vector3 foot = crown.Center + offset;
+            await GoTo(foot with { Y = w.Terrain.Natural(foot.X, foot.Z) + 0.3f } + new Vector3(3f, 0f, 0f));
+            for (int d = 0; d < 16 && low == null; d++)
+            {
+                var dir = new Vector3(MathF.Cos(d * MathF.Tau / 16), 0f, MathF.Sin(d * MathF.Tau / 16));
+                Vector3 from = foot + dir * 14f, chest = new(from.X, w.Terrain.Natural(from.X, from.Z) + 1.2f, from.Z);
+                var hit = player.GetWorld3D().DirectSpaceState.IntersectRay(PhysicsRayQueryParameters3D.Create(chest, new Vector3(foot.X, chest.Y, foot.Z), Layers.PlayerMask));
+                if (hit.Count == 0 || !streamer.SolidHit((Rid)hit["rid"], (int)hit["shape"], out FloraSolid met) || met.Id != crown.Id) continue;
+                // (By the layer of what was hit: a crown is its tree to the streamer.)
+                if ((PhysicsServer3D.BodyGetCollisionLayer((Rid)hit["rid"]) & Layers.Canopy) == 0 && !Hangs(met)) continue;
+                Vector3 at = (Vector3)hit["position"], stand = at + dir * off;
+                if (w.WaterSurfaceAt(stand) != null || MathF.Abs(w.Terrain.Natural(stand.X, stand.Z) - w.Terrain.Natural(at.X, at.Z)) > 0.8f) continue;
+                stand.Y = w.Terrain.Natural(stand.X, stand.Z) + 0.1f;
+                low = (stand, MathF.Atan2(dir.X, dir.Z), crown.Kind);
+            }
+            if (low != null) break;
+        }
+        if (low == null) GD.Print($"SKIPPED the walk at a low crown: none of the {crowns.Count} that hang lowest ({crowns.Count(t => t.solid.Kind == Flora.GiantMushroom)} of them giant mushrooms) is as low as a body over open ground");
+        else
+        {
+            await GoTo(low.Value.from);
+            player.SetLook(low.Value.yaw, 0f);
+            int inIt = 0;
+            var (progress, _) = await WalkForward(2f, () => { if (In()) inIt++; });
+            Check(inIt == 0, $"a player who walks at a crown that hangs as low as a body is never inside it: a {low.Value.kind}'s, {inIt} ticks inside, {progress:F1} m along in 2 s from {off} m off it");
+        }
+        await GoTo(here);
     }
 
     /// <summary>
@@ -1039,9 +1134,8 @@ public partial class SurfaceTest : Node
     /// </summary>
     async Task Solids()
     {
-        // On a fresh wooded world (a world grows woods only where its facts do, wet enough with life), then back to the world before.
+        // On a fresh wooded world (a world grows woods only where its facts do, wet enough with life), then back to the world before, if there was one.
         PlanetSpec back = _choice;
-        if (back == null) return;
         var (wooded, context) = Wooded(Rolls.Of(nameof(Solids)));
         _main.SpawnOverride = null;
         _main.Arrive(wooded, () => PlanetWorld.Build(wooded, Main.Catalog, context));
@@ -1050,7 +1144,7 @@ public partial class SurfaceTest : Node
         GD.Print($"   solids on a wooded world: {wooded} ({string.Join("/", BiomeRules.BandsOf(ClimateField.Of(wooded)).Bands)}); its map's woodland "
             + $"{landed.Count(c => Woodland((Planets.Gen.Biome)c)) / (double)landed.Length:P1}, rocky {landed.Count(c => Rocky((Planets.Gen.Biome)c)) / (double)landed.Length:P1}");
         try { await SolidsOn(); }
-        finally { await Land(back); }
+        finally { if (back != null) await Land(back); }
     }
 
     /// <summary>
@@ -1130,6 +1224,8 @@ public partial class SurfaceTest : Node
             $"walking into a {tree.solid.Kind} trunk (radius {tree.solid.Extents.X:F2} m) stops the player: {progress:F2} m in 2 s from 3.5 m away, their axis {gap:F2} m from the trunk's; " +
             $"a navigation grid would mark the trunk blocked and the open ground before it not ({blocked})");
 
+        await Giants(w, here);
+
         // A big boulder stops a walker; a pebble under the step height is walked over.
         // Big boulders are the largest third of rocks, and a wood has few rocks (under one per
         // 1000 m² against 8 to 12 trees), so look through the ground the finest far rings hold round
@@ -1159,9 +1255,17 @@ public partial class SurfaceTest : Node
         {
             player.SetLook(path.Value.yaw, 0f);
             await GoTo(path.Value.from);
-            (progress, end) = await WalkForward(2f);
-            boulderStops = !boulder.solid.Contains(end + Vector3.Up * 0.5f - boulder.offset) && progress < 4f;
-            boulderNote = $"walking into a boulder {boulder.solid.Extents.X * 2f:F1} m across (in {boulderPlace}) stops the player {4f - progress:F1} m short of its middle";
+            // (They slide round it or step up on it, as a walker does, and go on: what is asked is whether they were ever in it, and that they met it.)
+            int inIt = 0;
+            float nearest = float.MaxValue;
+            (progress, end) = await WalkForward(2f, () =>
+            {
+                Vector3 at = boulder.solid.Basis.Transposed() * (player.GlobalPosition + Vector3.Up * 0.5f - boulder.offset - boulder.solid.Center), half = boulder.solid.Extents;
+                if (boulder.solid.Contains(player.GlobalPosition + Vector3.Up * 0.5f - boulder.offset)) inIt++;
+                nearest = Mathf.Min(nearest, new Vector2(Mathf.Max(0f, Mathf.Abs(at.X) - half.X), Mathf.Max(0f, Mathf.Abs(at.Z) - half.Z)).Length());
+            });
+            boulderStops = inIt == 0 && nearest < Walker.Radius + 0.3f;
+            boulderNote = $"a player who walks at a boulder comes up against it and is never inside it: one {boulder.solid.Extents.X * 2f:F1} m across (in {boulderPlace}), {nearest:F2} m from its side to their middle at the nearest, {inIt} ticks inside, {progress:F1} m along in 2 s from 4 m off its middle";
             await GoTo(here); // back to the forest
         }
         FloraSolidRules rules = FarBuilder.Solids;
@@ -1239,12 +1343,18 @@ public partial class SurfaceTest : Node
 
         // Fell the tree with the survival tool: its collider goes that frame.
         await GoTo(here);
-        var stand = Approach(w, tree.solid, tree.offset, 2.2f);
+        float away = MathF.Max(2.2f, tree.solid.Extents.X + 1.7f); // (a giant's trunk is metres through: off its bark, not its middle)
+        var stand = Approach(w, tree.solid, tree.offset, away);
         if (stand == null) { Fail("nowhere to stand to fell the tree"); return; }
         player.Teleport(stand.Value.from);
         player.SetLook(stand.Value.yaw, 0f);
         await SolidsIn();
         int wood = _main.Tool.Gathered.TryGetValue("wood", out int n0) ? n0 : 0;
+        // (A trunk leans, so at eye height it stands off its middle's own line: they look at it there, or at the end of it nearest their eye.)
+        Vector3 trunkUp = tree.solid.Basis.Y.Normalized(), eyeAt = player.EyePosition;
+        float halfUp = tree.solid.Extents.Y * 0.9f, upBy = MathF.Abs(trunkUp.Y) > 0.1f ? Mathf.Clamp((eyeAt.Y - axis.Y) / trunkUp.Y, -halfUp, halfUp) : 0f;
+        Vector3 look = axis + trunkUp * upBy - eyeAt;
+        player.SetLook(MathF.Atan2(-look.X, -look.Z), MathF.Atan2(look.Y, new Vector2(look.X, look.Z).Length()));
         _main.Tool.Aim();
         bool aimed = _main.Tool.AimingAtTree && _main.Tool.TargetTree.Id == tree.solid.Id;
         bool felled = _main.Tool.FellAtTarget();
@@ -1252,14 +1362,17 @@ public partial class SurfaceTest : Node
         var ray = PhysicsRayQueryParameters3D.Create(eye, eye + player.LookDirection * 4f, Layers.Flora | Layers.Canopy);
         bool goneAtOnce = player.GetWorld3D().DirectSpaceState.IntersectRay(ray).Count == 0;
         (progress, _) = await WalkForward(1.5f);
-        bool walkThrough = progress > 3.2f;
+        bool walkThrough = progress > away + 1f;
         int gotWood = (_main.Tool.Gathered.TryGetValue("wood", out int n1) ? n1 : 0) - wood;
 
         // Unload it (walk 700 m away and stream there) and come back: still felled.
+        const float Grove = 25f;
+        int neighbours = streamer.SolidsNear(axis, Grove).Count(); // (the felled one is gone from there already: what goes is those round it)
         Vector3 back = player.GlobalPosition;
         player.Teleport(back + new Vector3(700f, 0f, 0f) with { Y = w.Terrain.Natural(back.X + 700f, back.Z) + 0.5f });
         await Streamed();
-        bool unloaded = !streamer.SolidsNear(axis, 2f).Any();
+        await SolidsIn(); // (there: what is streamed is looked at before a tick has moved it, and may still be the forest's)
+        bool unloaded = neighbours > 0 && !streamer.SolidsNear(axis, Grove).Any();
         player.Teleport(stand.Value.from);
         await Streamed();
         await SolidsIn();
@@ -1279,8 +1392,8 @@ public partial class SurfaceTest : Node
         await SolidsIn();
         bool afterLoad = StillFelled() && w.Felled.Contains(tree.solid.Id);
         Check(aimed && felled && goneAtOnce && walkThrough && gotWood > 0 && unloaded && afterReload && stoodAgain && afterLoad,
-            $"the survival tool fells a {tree.solid.Kind} for {gotWood} wood: its collider is gone that frame ({goneAtOnce}) and the player walks through where it stood ({progress:F1} m); " +
-            $"it stays felled after unloading and reloading its ground ({afterReload}) and after a save and load ({afterLoad}; with the felled set cleared it stood again: {stoodAgain})");
+            $"the survival tool, aimed at a {tree.solid.Kind} {tree.solid.Extents.X * 2f:F1} m through ({aimed}), fells it for {gotWood} wood: its collider is gone that frame ({goneAtOnce}) and the player walks through where it stood ({progress:F1} m); " +
+            $"it stays felled after unloading ({unloaded}, with the {neighbours} solids round it) and reloading its ground ({afterReload}) and after a save and load ({afterLoad}; with the felled set cleared it stood again: {stoodAgain})");
 
         // Inside a trunk after a teleport (a load, a spawn): moved out within a few ticks. The
         // landing site itself is never inside one.

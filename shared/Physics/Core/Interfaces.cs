@@ -20,6 +20,19 @@ public interface IWorldQuery
 }
 
 /// <summary>
+/// The land by its own data, for a craft left on it where none of it is solid (its collision is built only round the points that need it): its feet feel it there as
+/// they feel what collides, so it stands, is held, is taken by the wind and comes down there as it does beside somebody.
+/// </summary>
+public interface ILand
+{
+    /// <summary>The land collides at this point now: a ray is asked there, never this.</summary>
+    bool Solid(Vector3 at);
+
+    /// <summary>Where a line down meets the land, its ground as dug or a bridge's deck, at or under the height it starts from.</summary>
+    bool Meets(Vector3 from, Vector3 to, out Vector3 at);
+}
+
+/// <summary>
 /// Adds forces from outside the body: weather wind and tornadoes, a tractor beam, a
 /// current. Called once per tick in registration order, between gravity and the bodies' own
 /// drives. It must add forces only through <see cref="PhysicsWorld.AddForce"/> or

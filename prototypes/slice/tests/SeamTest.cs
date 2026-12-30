@@ -5,6 +5,7 @@ using GalHack.Claims;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Testing;
 using Godot;
 using Slice.Orbit;
 using Slice.Vessels;
@@ -20,7 +21,8 @@ namespace Slice.Tests;
 /// - a craft standing in a bay has one outside from when somebody sits at its controls till 5 s after they left it, and coming to a bay it has one in there before it goes in;
 /// - what is done to it meanwhile is done to that one too: a door swung and one forced, a block set and one shot off, cargo put in; then it goes over, and each is tried by play;
 /// - two that meet across the edge of a bay push each other once;
-/// - and where a craft stood the daylight comes back when it goes.
+/// - where a craft stood the daylight comes back when it goes;
+/// - and one taken out of the world leaves none of its shapes and none of its bodies in the engine.
 ///
 /// Run: tools\test.ps1 -Scene res://tests/SeamTest.tscn
 /// </summary>
@@ -40,7 +42,8 @@ public partial class SeamTest : BayTest
         Play.Game.FreePower = true;
         GD.Print("  (setup: free power for the sleepers' craft, as in Creative)");
         _site = Play.FlatSpot(Play.Game.Survivor.WorldFeet, 60f, span: 34f);
-        GD.Print($"  (set-up: {Playthrough.Clearing(Zone, _site, 45f)} trees and boulders felled round {_site}; gravity {Gravity:F1} m/s2)");
+        GD.Print($"  (set-up: {Playthrough.Clearing(Zone, _site, 45f)} trees and boulders felled round {_site})");
+        GD.Print($"  (set-up: the site {_site}; gravity {Gravity:F1} m/s2)");
         foreach (int x in StandAt(Play.Game, _site + new Vector3(0f, 0f, 26f))) yield return x;
         if (FailShots != null) foreach (int x in Harness.Noon(Zone)) yield return x;
 
@@ -50,6 +53,7 @@ public partial class SeamTest : BayTest
         foreach (int x in Edits()) yield return x;
         foreach (int x in Cargo()) yield return x;
         foreach (int x in Push()) yield return x;
+        foreach (int x in LetGo()) yield return x;
         foreach (int x in Daylight()) yield return x;
     }
 
@@ -62,12 +66,8 @@ public partial class SeamTest : BayTest
     {
         if (copy == null) return "no body waits";
         if (!copy.Whole) return "it isn't whole";
-        List<CollisionShape3D> own = Shapes(v).All.ToList(), its = Shapes(v).AllOf(copy).ToList();
-        if (own.Count == 0 || own.Count != its.Count) return $"{its.Count} shapes of {own.Count}";
-        int nodes = copy.Node.GetChildren().OfType<CollisionShape3D>().Count();
-        if (nodes != own.Count) return $"{nodes} shapes on it of {own.Count}";
-        int off = Enumerable.Range(0, own.Count).Count(i => own[i].Shape != its[i].Shape || own[i].Transform != its[i].Transform || own[i].Disabled != its[i].Disabled);
-        return off == 0 ? "" : $"{off} of {own.Count} shapes other than its own";
+        if (Shapes(v).ShapeCount == 0) return "its structure has no shapes";
+        return HullSolids.Amiss(Shapes(v), Shapes(v).Owner) is { Length: > 0 } own ? $"its structure's own body: {own}" : HullSolids.Amiss(Shapes(v), copy.Node);
     }
 
     static string Or(string amiss) => amiss == "" ? "the same as its own" : amiss.ToUpperInvariant();
@@ -112,11 +112,11 @@ public partial class SeamTest : BayTest
         foreach (int x in For(1f)) yield return x;
         int before = Shapes(v).Copies.Count;
         bool sat = me.Sit(v);
-        int took = 0, chunks = plan.Chunks.Count();
+        int took = 0;
         for (; took < 60 && CopyIn(v, null) is not { Whole: true }; took++) yield return 0;
         HullCopy copy = CopyIn(v, null);
-        Check(sat && before == 0 && copy is { Whole: true } && took <= chunks + 8 && Amiss(v, copy) == "",
-            $"a craft landed in a bay has no other body, and from when somebody sits at its controls one waits outside for it (before {before}; whole {took} ticks after, a chunk a tick of {chunks}; it is {Or(Amiss(v, copy))})");
+        Check(sat && before == 0 && copy is { Whole: true } && took <= Shapes(v).ShapeCount / StructureShapes.PerTick + 9 && Amiss(v, copy) == "",
+            $"a craft landed in a bay has no other body, and from when somebody sits at its controls one waits outside for it (before {before}; whole {took} ticks after, {Shapes(v).ShapeCount} shapes at {StructureShapes.PerTick} a tick; it is {Or(Amiss(v, copy))})");
         if (copy == null) yield break;
 
         void Same(string what, bool done) => Check(done && Amiss(v, copy) == "", $"{what} is on the body that waits as well ({(done ? Or(Amiss(v, copy)) : "IT WASN'T DONE")})");
@@ -352,7 +352,12 @@ public partial class SeamTest : BayTest
         foreach (int x in For(0.1f)) yield return x;
         bool posed = beam.Body.Frame == _bay.Body && lump.Body.Frame == null;
         var told = new List<ImpactInfo>();
-        void Met(ImpactInfo i) { if (i.Body == beam.Body && i.Other == lump.Body || i.Body == lump.Body && i.Other == beam.Body) told.Add(i); }
+        var others = new List<string>(); // (what else either of them met on the way: nothing should stand there)
+        void Met(ImpactInfo i)
+        {
+            if (i.Body == beam.Body && i.Other == lump.Body || i.Body == lump.Body && i.Other == beam.Body) told.Add(i);
+            else if (new[] { i.Body, i.Other }.Any(b => b == beam.Body || b == lump.Body)) others.Add($"{i.Body.Label} met {i.Other?.Label ?? "the world"} ({i.Surface}) at {i.Speed:F1} m/s, {i.Point - _site.ToNumerics():F1} from the site's middle");
+        }
         Zone.Physics.Impact += Met;
         static N.Vector3 Going(Vessel v) => v.Body.WorldPointVelocity(v.Body.WorldCenterOfMass);
         N.Vector3 Sum() => beam.Body.Mass * Going(beam) + lump.Body.Mass * Going(lump);
@@ -371,7 +376,7 @@ public partial class SeamTest : BayTest
         foreach (int x in For(3f / 60f)) yield return x;
         after = Sum();
         float lost = N.Vector3.Distance(after, before) / before.Length();
-        GD.Print($"  (m/s of the one outside and the one that hangs out, by the tick: {string.Join(" ", seen.TakeLast(8))})");
+        GD.Print($"  (m/s of the one outside and the one that hangs out, by the tick: {string.Join(" ", seen.TakeLast(8))}{(others.Count > 0 ? "; and " + string.Join("; ", others.Distinct().Take(4)) : "")})");
         float slowed = N.Vector3.Distance(Going(lump), swift), given = Going(beam).Length();
         foreach (int x in For(0.5f)) yield return x;
         Zone.Physics.Impact -= Met;
@@ -380,6 +385,50 @@ public partial class SeamTest : BayTest
             $"one outside flies into one that hangs half out of the bay, across its edge: what it loses the other has, once ({(posed && met && across ? "" : $"NOT SET UP: posed {posed}, met {met}, across {across}; ")}{lump.Body.Mass / 1000f:F1} t slowed by {slowed:F2} m/s, {beam.Body.Mass / 1000f:F1} t sent off at {given:F2}, {lost * 100f:F1}% of the push gone or too much; told {told.Count} time(s), at {string.Join(", ", told.Select(t => $"{t.Speed:F1}"))} m/s)");
         Zone.Remove(lump);
         Zone.Remove(beam);
+        foreach (int x in For(0.3f)) yield return x;
+    }
+
+    // ---- What it leaves behind ---------------------------------------------------------------------
+
+    /// <summary>
+    /// A craft made, given a second body, edited and taken out of the world: every shape and body made for it is gone from the engine. No node holds a shape, so nothing else frees one.
+    /// </summary>
+    IEnumerable<int> LetGo()
+    {
+        GD.Print("-- what a craft leaves behind --");
+        HashSet<ulong> shapes = new(), bodies = new();
+        foreach (int x in Made(shapes, bodies)) yield return x;
+        int Left(HashSet<ulong> of) => of.Count(GodotObject.IsInstanceIdValid);
+        Check(shapes.Count > 20 && bodies.Count == 3 && Left(shapes) + Left(bodies) == 0,
+            $"a craft taken out of the world leaves none of its shapes and bodies in the engine ({shapes.Count} shapes and {bodies.Count} bodies made for it, with a block set and one taken off; {Left(shapes)} and {Left(bodies)} left)");
+    }
+
+    /// <summary>The craft's whole life; what was made for it is told by its number alone.</summary>
+    IEnumerable<int> Made(HashSet<ulong> shapes, HashSet<ulong> bodies)
+    {
+        void Count(Vessel v)
+        {
+            foreach (HullShape s in Shapes(v).All.Concat(v.Cabin.Shapes.All)) shapes.Add(s.Shape.GetInstanceId());
+            bodies.Add(v.Node.GetInstanceId());
+            bodies.Add(v.Cabin.Cabin.GetInstanceId());
+            foreach (HullCopy c in Shapes(v).Copies) bodies.Add(c.Node.GetInstanceId());
+        }
+        var me = Play.Game.Survivor;
+        Vessel v = Vessel.Spawn(Zone, Booth(out _, out _), (_site + Vector3.Up * 60f).ToNumerics(), 0f, landed: true);
+        PutIn(v, _bay);
+        foreach (int x in For(1f)) yield return x;
+        me.Sit(v);
+        for (int i = 0; i < 60 && CopyIn(v, null) is not { Whole: true }; i++) yield return 0;
+        Count(v);
+        Building.Place(v.Structure, new Int3(-2, 5, 0), Building.Make(v.Structure, Cat.Type("iron-plated")), Claim.None);
+        v.ApplyEdits();
+        Count(v);
+        v.Structure.Clear(new Int3(1, 4, 0));
+        v.ApplyEdits();
+        Count(v);
+        me.StandUp();
+        me.PlaceOutside((_site + new Vector3(0f, 0.5f, 26f)).ToNumerics());
+        Zone.Remove(v);
         foreach (int x in For(0.3f)) yield return x;
     }
 

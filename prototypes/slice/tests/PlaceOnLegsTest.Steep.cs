@@ -31,7 +31,9 @@ public partial class PlaceOnLegsTest
         foreach (Structure plan in plans)
         {
             Standing own = plan.Mode == CoreMode.Base ? null : new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
-            // (On a slope they can slide from where it was looked at, to where level ground lies ahead: another then.)
+            // A spot ahead that PLACE may take: a hair of a slide can lose the one there is, for a craft that may leave nothing under it.
+            bool Fits(Vector3 stand, float yaw) => own == null || LeastGap(Zone, plan, own, stand, yaw) <= MostOf(own) * 0.9f;
+            // (On a slope they can slide from where it was looked at, to where level ground lies ahead, or none that fits: another then.)
             (Vector3 At, float Yaw)? from = null;
             bool slid = true;
             for (int tries = 0; tries < 5 && slid; tries++)
@@ -42,17 +44,17 @@ public partial class PlaceOnLegsTest
                     float a = random.NextSingle() * MathF.Tau, d = 40f + random.NextSingle() * (i < 4000 ? 1500f : 7000f), yaw = random.NextSingle() * MathF.Tau;
                     Vector3 stand = Zone.Grounds.NaturalAt(_game.Start.X + MathF.Cos(a) * d, _game.Start.Z + MathF.Sin(a) * d);
                     if (i % 40 == 0) yield return 0;
-                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f) && (own == null || LeastGap(Zone, plan, own, stand, yaw) <= MostOf(own) * 0.9f)) from = (stand, yaw);
+                    if (!LevelAhead(Zone, plan, stand, yaw, out int dry) && dry >= 40 && !(plan.Mode == CoreMode.Base && LeastRise(Zone, plan, stand, yaw) > BaseFall - 0.5f) && !Play.RuinAt(stand, 80f) && Fits(stand, yaw)) from = (stand, yaw);
                 }
                 if (from is not { } at) break;
                 _game.Survivor.PlaceOutside((at.At + Vector3.Up * 0.2f).ToNumerics());
                 foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
                 (_game.Survivor.Yaw, _game.Survivor.Pitch) = (at.Yaw, 0f);
                 foreach (int x in Play.Drive.Wait(20)) yield return x;
-                slid = LevelAhead(Zone, plan, _game.Survivor.WorldFeet, at.Yaw, out _);
+                slid = LevelAhead(Zone, plan, _game.Survivor.WorldFeet, at.Yaw, out _) || !Fits(_game.Survivor.WorldFeet, at.Yaw);
             }
             if (from is not { } press) { GD.Print($"  ({plan.Name}: level ground lies ahead of every stand looked at)"); continue; }
-            if (slid) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead)"); continue; }
+            if (slid) { GD.Print($"  ({plan.Name}: they slid to where level ground lies ahead, or none that fits)"); continue; }
             _job = _game.Builder.PlaceWhole(plan);
             for (int t = 0; t < 1800 && !_job.Done; t++) yield return 0;
             bool isBase = plan.Mode == CoreMode.Base;
@@ -123,6 +125,9 @@ public partial class PlaceOnLegsTest
         var (wrong, over, said) = (new List<string>(), new List<string>(), new List<string>());
         int refused = 0, took = 0;
         float most = 0f;
+        // (In a window the processor may take the tiniest numbers for nothing, and a limit as small as those lets no spot through. No hidden run has shown it, so the limit itself is asked.)
+        var tiny = plans.Select(p => (p.Name, Stands: new Standing(p, new StructureVessel(p, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap))).Where(p => !float.IsNormal(p.Stands.Past) || p.Stands.Past <= MostOf(p.Stands)).Select(p => p.Name).ToList();
+        Check(tiny.Count == 0, $"what PLACE may leave under a craft is a length any processor counts, legs or none{All(tiny)}");
         foreach (Structure plan in plans)
         {
             var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
@@ -147,13 +152,17 @@ public partial class PlaceOnLegsTest
                 if (found && left > MostOf(stands) + 0.02f) over.Add(one);
                 most = MathF.Max(most, left);
 
-                // Every spot past the limit (true), some within it (false), or too near it to tell.
-                bool? Kind(Vector3 from) => LeastGap(Zone, plan, stands, from, yaw) is var least && least > MostOf(stands) + 0.1f ? true : least <= MostOf(stands) * 0.9f ? false : null;
+                // Every spot past the limit, one with legs turned to the slope as far as PLACE turns it too (true), some within it (false), or too near it to tell.
+                bool? Kind(Vector3 from) => LeastGap(Zone, plan, stands, from, yaw) is var least && least <= MostOf(stands) * 0.9f ? false
+                    : least > MostOf(stands) + (stands.Legs.Count > 0 ? 1f : 0.1f) && (stands.Legs.Count == 0 || !Turnable(from)) ? true : null;
+                // (A look every three degrees, twelve ways round: a metre to spare for what lies between two.)
+                bool Turnable(Vector3 from) => Ahead(Zone, plan, from, yaw).Any(s => Enumerable.Range(1, (int)MathF.Ceiling(CraftTiltTest.MostTurn / 3f)).Any(t => Enumerable.Range(0, 12).Any(k =>
+                    RoughGroundSweep.Stood(stands, (x, z) => Zone.Grounds.Top(x, z), new Basis(new Vector3(MathF.Cos(k * MathF.Tau / 12f), 0f, MathF.Sin(k * MathF.Tau / 12f)), Mathf.DegToRad(t * 3f)) * s.Turn, s.Origin, MostOf(stands) + 1f).Gap <= MostOf(stands) + 1f)));
             }
         }
         foreach (string s in said) GD.Print($"  ({s})");
         if (refused == 0 || took == 0) { GD.Print($"  (nowhere {(refused == 0 ? "steep enough for a refusal" : "rough enough for one just within the limit")}: the limit isn't checked whole here)"); if (refused + took == 0) yield break; }
-        Check(wrong.Count == 0, $"PLACE refuses a craft where every spot in reach leaves more under a foot than its size allows, NO LEVEL GROUND AHEAD, and takes one that leaves less ({refused} refused, {took} set down{All(wrong)})");
+        Check(wrong.Count == 0, $"PLACE refuses a craft where every spot in reach leaves more under a foot than its size allows, however it is turned, NO LEVEL GROUND AHEAD, and takes one that leaves less ({refused} refused, {took} set down{All(wrong)})");
         Check(over.Count == 0, $"no craft is set down with more left under a foot than its size allows ({took} set down, {most:F2} m left at the most{All(over)})");
     }
 
@@ -203,7 +212,7 @@ public partial class PlaceOnLegsTest
 
     /// <summary>
     /// PLACE pressed where the first ground ahead that is level enough by its old rule (6 m of rise under a big ship) would leave a foot in the air: of the spots it looks at it takes one every
-    /// foot reaches, or where there is none, the one that leaves the least under a foot (--part=feet runs only this; --plan=file.gbp and --presses=N to measure another craft).
+    /// foot reaches with it level, or where there is none, the one that leaves the least under a foot turned to its slope (--part=feet runs only this; --plan=file.gbp and --presses=N to measure another craft).
     /// </summary>
     IEnumerable<int> EveryFoot(Structure plan, int presses)
     {
@@ -246,8 +255,8 @@ public partial class PlaceOnLegsTest
             Stood s = Look(v);
             (hung, left) = (MathF.Max(hung, first), MathF.Max(left, gap));
             if (gap == 0f) fitted++;
-            GD.Print($"  ({where}: the first ground level enough by the old rule leaves {first:F2} m under a foot; it took one that leaves {gap:F2} m ({(gap == 0f ? "every foot reaches" : $"none fits: the least anywhere it looked is {least:F2}")}), {off:F0} m off; found in {_job.SiteMs:F0} ms, the worst tick {_job.WorstTickMs:F1} ms; {_job.Felled} plants and rocks gone from under her, {met} left in her way; {Said(s)})");
-            if (met > 0 || gap > least + 0.02f || s.Belly < -Sunk || s.Gaps.DefaultIfEmpty().Max() > gap + 0.1f) worse.Add($"{where}: {gap:F2} m left under a foot where {least:F2} m can be had; {met} rocks or plants in her way; {Said(s)}");
+            GD.Print($"  ({where}: the first ground level enough by the old rule leaves {first:F2} m under a foot; it took one that leaves {gap:F2} m ({(gap == 0f ? "every foot reaches" : $"none fits: the least anywhere it looked is {least:F2}")}), turned {CraftTiltTest.Leans(v):F1} degrees, {off:F0} m off; found in {_job.SiteMs:F0} ms, the search's worst tick {_job.SiteTickMs:F1} ms, the press's {_job.WorstTickMs:F1}; {_job.Felled} plants and rocks gone from under her, {met} left in her way; {Said(s)})");
+            if (met > 0 || gap > least + (CraftTiltTest.Leans(v) > 0.05f ? 0.05f : 0.02f) || s.Belly < -Sunk || s.Gaps.DefaultIfEmpty().Max() > gap + 0.1f) worse.Add($"{where}: {gap:F2} m left under a foot where {least:F2} m can be had; {met} rocks or plants in her way; {Said(s)}");
             foreach (int x in Snapped(v, $"feet-{plan.Name}-{pressed}")) yield return x;
             _game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
             Zone.Remove(v);
@@ -257,12 +266,16 @@ public partial class PlaceOnLegsTest
         Check(worse.Count == 0, $"PLACE sets the biggest craft on legs down where every foot reaches its ground, or with none such ahead, where the least is left under one ({pressed} pressed where the old rule left up to {hung:F2} m: {fitted} fitted, {left:F2} m left at the most{All(worse)})");
 
         float? Left(Basis basis, Vector3 origin) => stands.On(Underfoot.Here(Zone, Zone.Grounds.NaturalAt(origin.X, origin.Z), origin.X, origin.Z, stands.Reach, stands.Pad), basis, origin.X, origin.Z)?.Gap;
-        // The least any spot it looks at leaves under a foot, but those something stands on.
+        // The least any spot it looks at leaves under a foot, level or turned to the slope there, but those something stands on.
         float Least(Vector3 from, float yaw, float least)
         {
             var land = new Places.LandingGround(Zone.Planet, Zone.Infra, new(), from.ToNumerics(), 2f * r + 80f, stands.Pad);
             foreach (var (basis, origin, _, _) in Ahead(Zone, plan, from, yaw))
-                if (Left(basis, origin) is { } other && other < least && !land.Taken(origin.ToNumerics(), r)) least = other;
+            {
+                float other = Left(basis, origin) ?? 99f;
+                if (other > 0f && stands.Turned(Underfoot.Ground(Zone), basis, origin.X, origin.Z, stands.MostTurn) is { } turned) other = MathF.Min(other, turned.Gap);
+                if (other < least && !land.Taken(origin.ToNumerics(), r)) least = other;
+            }
             return least;
         }
         // What main's rule left under a foot: at the first dry spot as level as it asked for.
@@ -319,7 +332,7 @@ public partial class PlaceOnLegsTest
     }
 
     /// <summary>The dry spots PLACE looks at ahead of someone, nearest first: how a plan would stand turned there, its origin's place on the map, how much the ground rises under its footprint, and how much its old rule took.</summary>
-    static IEnumerable<(Basis Turn, Vector3 Origin, float Rise, float Takes)> Ahead(SurfaceZone z, Structure plan, Vector3 from, float look)
+    internal static IEnumerable<(Basis Turn, Vector3 Origin, float Rise, float Takes)> Ahead(SurfaceZone z, Structure plan, Vector3 from, float look)
     {
         var (min, max) = plan.Bounds();
         float cell = plan.Grid.CellSize;

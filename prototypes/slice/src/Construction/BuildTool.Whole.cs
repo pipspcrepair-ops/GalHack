@@ -20,8 +20,8 @@ public sealed class WholePlacement
 {
     public Structure Plan;
 
-    /// <summary>It comes with its stores aboard (<see cref="Stores"/>), or empty.</summary>
-    public bool Stocked;
+    /// <summary>The cargo it comes with (<see cref="Construction.Cargo"/>), or null, empty.</summary>
+    public IReadOnlyList<CargoLot> Cargo;
     public Vessel Vessel;
     public string Why;
     public bool Done;
@@ -66,9 +66,10 @@ public sealed partial class BuildTool
     WholePlacementRunner _runner;
 
     /// <summary>Starts setting a whole blueprint down (Creative): it runs over the next few ticks; <see cref="WholePlacement.Finished"/> says how it went.</summary>
-    public WholePlacement PlaceWhole(Structure plan, bool stocked = false)
+    /// <param name="cargo">What it comes with aboard, each lot in its own hold; null for an empty one, whatever its plan says its holds held.</param>
+    public WholePlacement PlaceWhole(Structure plan, IReadOnlyList<CargoLot> cargo = null)
     {
-        var job = new WholePlacement { Plan = plan, Stocked = stocked };
+        var job = new WholePlacement { Plan = plan, Cargo = cargo };
         job.Steps = Whole(job).GetEnumerator();
         Placing = job;
         if (_runner == null)
@@ -129,10 +130,10 @@ public sealed partial class BuildTool
         float heading = MathX.Heading(at.Basis.GetRotationQuaternion().ToNumerics());
         Vessel v = s.Mode == CoreMode.Base
             ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true)
-            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true);
+            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics());
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
-        if (job.Stocked) v.Storage.AddAll(Stores.For(s, Zone.Data, Zone.Physics.Zone.Strength).Items);
+        foreach (CargoLot lot in job.Cargo ?? Array.Empty<CargoLot>()) v.PutIn(lot.At, lot.Items);
         Placed += s.Count;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
@@ -218,10 +219,20 @@ public sealed partial class BuildTool
         return found != null;
     }
 
-    /// <summary>The first few spots of a search looked at and the plants in a plan's way asked for, whatever comes of it (<see cref="Vessel.WarmUp"/>): the first placement would wait for that code to be compiled.</summary>
+    /// <summary>
+    /// The first few spots of a search looked at, the plan turned to a slope it can stand on and to one a little too steep for it, both made up, and the plants in its way asked for,
+    /// whatever comes of it (<see cref="Vessel.WarmUp"/>): the first placement would wait for that code to be compiled.
+    /// </summary>
     internal void WarmUp(Structure plan)
     {
         foreach (bool _ in Site(plan, (_, _) => { }, budgetMs: 0).Take(4)) { }
+        Standing stands = StandingOf(plan);
+        foreach (float steep in new[] { stands.MostTurn * 0.5f, stands.MostTurn * 1.3f })
+        {
+            float rise = MathF.Tan(steep);
+            Func<float, float, float> slope = (x, _) => x * rise;
+            stands.Turned(new Underfoot(slope, slope, slope, (p, _) => p.Y < p.X * rise, false), Basis.Identity, 0f, 0f, stands.MostTurn);
+        }
         Zone.InTheWay(plan, new Transform3D(Basis.Identity, Zone.Start), HeadRoom);
     }
 
@@ -264,6 +275,8 @@ public sealed partial class BuildTool
         // The best so far where nothing fits, and how far it is from fitting: the most left under a foot, or under a base past what counts as level.
         Transform3D? best = null;
         float? least = null;
+        // The dry spots no legs of a craft's take up with it level, and how much each leaves under a foot: with none that do, it is turned to the slope on one of these (T4.5).
+        List<(Vector3 At, float Least)> slopes = stands is { Legs.Count: > 0 } ? new() : null;
         var clock = Stopwatch.StartNew();
         for (float d = radius + 3f; d <= radius + SiteReach; d += MathF.Max(2f, cell))
             foreach (float s in new[] { 0f, -0.7f, 0.7f, -1.4f, 1.4f })
@@ -314,6 +327,15 @@ public sealed partial class BuildTool
                     if (off >= least) continue;
                     origin.Y = (BaseFoot?.Invoke(low, top) ?? FootAt(plan, ways, basis, origin, low, top)) + feet;
                 }
+                else if (slopes != null && !under)
+                {
+                    if (stands.On(ground, basis, origin.X, origin.Z, Standing.Any) is not var (level, _))
+                    {
+                        slopes.Add((origin, stands.LeastOn(ground, basis, origin.X, origin.Z)));
+                        continue;
+                    }
+                    (origin.Y, off) = (level, 0f);
+                }
                 // (Ground that falls no more than it may leave under a foot is level enough for it, whatever a foot finds between two looks at it.)
                 else if (stands.On(ground, basis, origin.X, origin.Z, (under ? null : least) ?? (top - low > stands.Most ? stands.Past : null)) is var (y, gap)) (origin.Y, off) = (y, gap);
                 else
@@ -338,6 +360,37 @@ public sealed partial class BuildTool
                 result(best, null);
                 yield break;
             }
+        // None stands level: turned to the slope on the spot that takes the least turn to have every foot down, or that leaves the least under one.
+        Standing.Stance? turned = null;
+        // (Those that leave the least first: the others are soon passed over then.)
+        foreach (var (spot, _) in slopes?.OrderBy(s => s.Least).ToList() ?? new())
+        {
+            Standing.Stance? found = null;
+            foreach (bool _ in stands.Turning(ground, basis, spot.X, spot.Z, stands.MostTurn, turned, s => found = s))
+                if (clock.Elapsed.TotalMilliseconds > budgetMs)
+                {
+                    yield return false;
+                    clock.Restart();
+                }
+            if (found is not { } stance)
+            {
+                steep++;
+                continue;
+            }
+            if (clock.Elapsed.TotalMilliseconds > budgetMs) // (what lies under and about the whole of it is as much again)
+            {
+                yield return false;
+                clock.Restart();
+            }
+            var candidate = new Transform3D(stance.Turned, spot with { Y = stance.Y });
+            float wide = Math.Max(stands.Reach, radius);
+            if (!stands.Clears(Underfoot.Here(Zone, candidate.Origin, spot.X, spot.Z, wide, stands.Pad), stance.Turned, candidate.Origin) || Blocked(candidate, lo, hi, Footing(candidate, lo, hi, step, uneven)))
+            {
+                blocked++;
+                continue;
+            }
+            (best, turned) = (candidate, stance);
+        }
         best ??= beneath;
         result(best, best != null ? null : blocked + water + steep == 0 ? "NO GROUND AHEAD" : blocked >= Math.Max(water, steep) ? "SOMETHING IN THE WAY" : water > steep ? "WATER AHEAD" : "NO LEVEL GROUND AHEAD");
     }
@@ -369,6 +422,22 @@ public sealed partial class BuildTool
         return true;
     }
 
+    /// <summary>How high over its origin, in its own frame, what lies on the ground under a craft isn't in its way: as high as the ground there, or so far over the lowest of it.</summary>
+    float Footing(Transform3D frame, Vector3 lo, Vector3 hi, float step, float uneven)
+    {
+        float top = float.MinValue, low = float.MaxValue;
+        Transform3D own = frame.AffineInverse();
+        int nx = Math.Max(1, (int)MathF.Ceiling((hi.X - lo.X) / step)), nz = Math.Max(1, (int)MathF.Ceiling((hi.Z - lo.Z) / step));
+        for (int i = 0; i <= nx; i++)
+            for (int j = 0; j <= nz; j++)
+            {
+                Vector3 p = frame * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
+                float h = (own * Zone.Grounds.NaturalAt(p.X, p.Z)).Y;
+                (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
+            }
+        return MathF.Min(top, low + uneven) + 0.15f;
+    }
+
     /// <summary>
     /// Is anything solid (a place, a structure, a device) inside the box the structure will fill, above its footing? Never the ground: a craft
     /// stands clear of it, and a base's blocks clear it.
@@ -388,9 +457,9 @@ public sealed partial class BuildTool
     }
 
     /// <summary>A plan's blocks, force fields, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
-    Structure Copy(Structure plan)
+    internal Structure Copy(Structure plan)
     {
-        Structure s = Like(plan);
+        Structure s = HalfBuilt.Like(plan);
         foreach (var (p, b) in plan.Blocks())
         {
             if (p == plan.Core) s.SetCore(p, b, Claim.Sleepers);

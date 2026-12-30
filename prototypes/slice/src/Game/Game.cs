@@ -421,7 +421,7 @@ public partial class Game : Node3D
         WireProgress();
 
         SetUpHusks();
-        Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
+        Zone.Weather.Bridge.Shelter = body => Zone.OffWeather(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
         Zone.Weather.Enclosed = () => Local.Body.Body.Roofed && Local.Body.Aboard is { } ship && !Slice.Surface.SkyLight.Stands(ship);
 
@@ -458,6 +458,7 @@ public partial class Game : Node3D
         Zone.Places.WarmUp(); // still loading: the first build's one-off costs are paid now
         Vessels.Turrets.WarmUp(data); // (and the first look of a turret along its shots)
         Vehicles.BikeModel.WarmUp(); // (and the hover bikes' meshes)
+        HeldTool.WarmUp(); // (and the outside of the mining drill's head)
         Vessels.Vessel.WarmUp(Zone, Builder); // (and a craft measured for a spot and made whole, as the first one placed and the first visiting ship are)
     }
 

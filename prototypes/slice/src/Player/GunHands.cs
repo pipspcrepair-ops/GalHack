@@ -8,14 +8,14 @@ using Wildlife;
 namespace Slice.Player;
 
 /// <summary>
-/// The sleeper's own two hands on each drawn gun (<see cref="GunDrawings"/>), in the gun's frame: the right on its grip with a finger
+/// The sleeper's own two hands on each drawn gun (<see cref="GunDrawings"/>), and the right one on each drawn tool (<see cref="ToolDrawings"/>), in the gun's frame: the right on its grip with a finger
 /// on the trigger, the left on the fore-end, slide or foregrip of a gun that takes two; a bow has the left on its riser and the
 /// right on its string (how each is held: <see cref="GunHolds"/>). Gloves and sleeves as on the bare rig (<see cref="Hands"/>), at a hand's own size beside the gun's.
 /// </summary>
 public static class GunHands
 {
-    /// <summary>Does this gun have hands of its own?</summary>
-    public static bool Has(string id) => GunDrawings.Has(id);
+    /// <summary>Does this gun or tool have hands drawn on it?</summary>
+    public static bool Has(string id) => GunDrawings.Has(id) || ToolDrawings.Has(id);
 
     /// <summary>Every place a hand holds this gun, in the gun's frame, m: on the thing itself, where the hand closes.</summary>
     public static IReadOnlyList<(string What, Vector3 At)> HeldAt(string id)
@@ -35,15 +35,45 @@ public static class GunHands
         return held;
     }
 
+    static readonly GunStuff Glove = new("2b2d42", "1d1f30") { Edge = "4b4e68", Bump = 0.2f, Grain = 6f, Rough = 0.8f }, Sleeve = new("e85d04", "cf5204") { Edge = "ff8a3a", Bump = 0.15f, Grain = 5f, Rough = 0.7f };
+
+    /// <summary>The wrist of the hand on a drill's grip, and where its arm goes back to, out of the view, in the tool's frame, m.</summary>
+    public static readonly Vector3 DrillWrist = new Vector3(0.32f, -0.58f, 0.68f) * GunMesher.Tenth, ArmBack = new Vector3(0.45f, -2.4f, 5.6f) * GunMesher.Tenth;
+
+    /// <summary>
+    /// A part of the arm that holds the mining drill to its work (<see cref="Hands.Arm"/>), at the size of the body it is of, standing up from its near end: the
+    /// forearm from the wrist to the elbow, the upper arm on to the shoulder, and the side of the body from there toward the hips.
+    /// </summary>
+    public static MeshInstance3D ArmPart(string part, Wildlife.Figure of)
+    {
+        var g = new GunMesher(true);
+        float fore = of.Forearm / GunMesher.Tenth, upper = of.UpperArm / GunMesher.Tenth, trunk = of.Torso * 0.85f / GunMesher.Tenth;
+        switch (part)
+        {
+            case "fore":
+                g.Turned(Glove, (0.28f, -0.25f), (0.39f, 0f), (0.42f, 0.8f));
+                g.Turned(Sleeve, (0.44f, 0.62f), (0.54f, 0.64f), (0.58f, 0.72f), (0.58f, 0.92f), (0.53f, 1f), (0.62f, fore * 0.7f), (0.6f, fore), (0.42f, fore + 0.42f), (0f, fore + 0.58f));
+                break;
+            case "upper":
+                g.Turned(Sleeve, (0f, -0.35f), (0.4f, -0.2f), (0.54f, 0.2f), (0.68f, upper * 0.45f), (0.76f, upper), (0.56f, upper + 0.55f), (0f, upper + 0.78f));
+                break;
+            default:
+                g.Turned(Sleeve, (0f, -0.5f), (0.45f, -0.35f), (0.7f, 0f), (0.95f, 1f), (1.15f, trunk * 0.7f), (1.15f, trunk), (0f, trunk + 0.1f));
+                break;
+        }
+        return new MeshInstance3D { Name = part, Mesh = g.Done().Body, MaterialOverride = GunFinish.Held, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+    }
+
     /// <summary>The hands on a gun, to be set where the gun itself is.</summary>
     public static MeshInstance3D Build(string id)
     {
         var g = new GunMesher(true);
-        GunStuff glove = new("2b2d42", "1d1f30") { Edge = "4b4e68", Bump = 0.2f, Grain = 6f, Rough = 0.8f }, sleeve = new("e85d04", "cf5204") { Edge = "ff8a3a", Bump = 0.15f, Grain = 5f, Rough = 0.7f };
+        GunStuff glove = Glove, sleeve = Sleeve;
 
         // A sleeved arm from the wrist to out of the view, its cuff over the glove.
         void Arm(Vector3 wrist, Vector3 elbow)
         {
+            if (id == ToolDrawings.MiningDrill) return; // (its own arm, that goes out with it: Hands.Arm)
             Vector3 along = (elbow - wrist).Normalized();
             float far = wrist.DistanceTo(elbow);
             Basis way = new(new Quaternion(Vector3.Up, along));
@@ -88,7 +118,7 @@ public static class GunHands
             Arm(At(-w - 0.12f, y - 0.24f, h.F - 0.6f), elbow);
         }
 
-        Vector3 right = At(0.45f, -2.4f, -5.6f), left = At(-7.0f, -4.4f, -1.0f);
+        Vector3 right = ArmBack / GunMesher.Tenth, left = At(-7.0f, -4.4f, -1.0f);
         GunHold hold = GunHolds.Of(id);
         if (hold.Right == HandWay.Palm)
         {

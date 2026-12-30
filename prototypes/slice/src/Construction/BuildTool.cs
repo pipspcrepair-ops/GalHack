@@ -12,6 +12,7 @@ using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Game;
 using Slice.Items;
+using Slice.Orbit;
 using Slice.Player;
 using Slice.Surface;
 using Slice.Vessels;
@@ -56,7 +57,8 @@ public sealed partial class BuildTool
     readonly PlayerInventory _pack;
     readonly SliceRules.BuildRules _rules;
     readonly GhostPreview _ghosts;
-    readonly MeshInstance3D _planGhost, _deviceGhost;
+    readonly PlanMesh _planGhost;
+    readonly MeshInstance3D _deviceGhost;
     readonly Catalogue _catalogue;
     readonly BlockPlacer _placer;
     public Progress Progress;
@@ -67,12 +69,15 @@ public sealed partial class BuildTool
     public int Rot = Orientations.Identity;
     public bool MirrorX;
 
-    /// <summary>The blueprint being followed and the vessel growing from it.</summary>
-    public Structure Plan { get; private set; }
+    /// <summary>The blueprint in hand: one whose ghost is still to be set down, or the half-built one its craft carries (<see cref="Vessel.Build"/>).</summary>
+    HalfBuilt _build;
+
+    /// <summary>The plan in hand (none once its hull has stood whole), and the craft growing from it, or null while its ghost follows you.</summary>
+    public Structure Plan => _build?.Plan;
     public Vessel Underway { get; private set; }
 
     /// <summary>Blocks of the plan still to place, nearest the core first.</summary>
-    public IReadOnlyList<(Int3 cell, Block block)> Remaining => _remaining;
+    public IReadOnlyList<(Int3 cell, Block block)> Remaining => _build?.Missing(Underway?.Structure) ?? Array.Empty<(Int3, Block)>();
 
     /// <summary>Blocks placed, taken down, and block items used since the start (tests, stats).</summary>
     public int Placed { get; private set; }
@@ -107,9 +112,7 @@ public sealed partial class BuildTool
     Vector3 _groundPoint;
     bool _onGround;
 
-    readonly List<(Int3 cell, Block block)> _remaining = new();
     float _placeTimer;
-    bool _planDirty = true;
     int _structures;
 
     public BuildTool(Sleeper user, Node3D view)
@@ -125,11 +128,7 @@ public sealed partial class BuildTool
         _placer = new BlockPlacer(zone.Data.Items, zone.Settings.Rules, new CrateYard(zone.Data.Items));
         _ghosts = new GhostPreview { Name = "BuildGhosts" };
         view.AddChild(_ghosts);
-        _planGhost = new MeshInstance3D
-        {
-            Name = "BlueprintGhost", MaterialOverride = BlockMaterials.Ghost(GhostPreview.Valid, 0.18f), Visible = false,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off,
-        };
+        _planGhost = new PlanMesh(BlockMaterials.Ghost(GhostPreview.Valid, 0.18f)) { Name = "BlueprintGhost", Visible = false, PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off };
         view.AddChild(_planGhost);
         _deviceGhost = new MeshInstance3D
         {
@@ -145,9 +144,9 @@ public sealed partial class BuildTool
     /// <summary>The shape armour goes down in, picked on the tile table (the cube to start).</summary>
     public ShapeDef Shape { get; private set; }
 
-    /// <summary>The size picked on the tile table for each variant group (a door's), and the style for each device function (A to start).</summary>
+    /// <summary>The size picked on the tile table for each variant group (a door's), and the style, by its id, for each device function (none to start: the first its table shows).</summary>
     readonly Dictionary<string, BlockType> _variants = new();
-    readonly Dictionary<string, int> _styles = new();
+    readonly Dictionary<string, string> _styles = new();
 
     /// <summary>The block type of an item in hand, or null.</summary>
     public BlockType TypeOf(string itemId) =>
@@ -177,7 +176,7 @@ public sealed partial class BuildTool
         }
         if (t.Page != null)
             return _catalogue.Types.Skip(1).Where(v => v.Page != null).GroupBy(v => v.Page)
-                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => Enumerable.Range(0, v.StyleCount).Select(k => Tile(v, k, k == 0 ? v.Name : $"{v.Name} {v.Styles[k].StyleName}"))).ToList())).ToList();
+                .Select(p => new Slice.Ui.TilePage(p.Key, p.SelectMany(v => v.StyleOrder.Select(k => Tile(v, k, k == v.FirstStyle ? v.Name : $"{v.Name}, {v.Styles[k].StyleName}"))).ToList())).ToList();
         IReadOnlyList<BlockType> sizes = _catalogue.VariantsOf(t);
         var tiles = new List<Slice.Ui.Tile>();
         for (int style = 0; style < sizes.Max(v => v.StyleCount); style++)
@@ -214,15 +213,15 @@ public sealed partial class BuildTool
         else if (_catalogue.TryGetStyled(id, out BlockType v, out int style))
         {
             if (t.Group != null || t.Page != null) _variants[TableOf(t)] = v;
-            _styles[v.Function] = style;
+            _styles[v.Function] = (v.Styles?[style] ?? v).StyleId;
         }
     }
 
     /// <summary>The size picked for a type's group (a door's), or the weapon picked on the weapons' table; any other type is itself.</summary>
     BlockType Variant(BlockType t) => (t.Group != null || t.Page != null) && _variants.TryGetValue(TableOf(t), out BlockType v) ? v : t;
 
-    /// <summary>The style picked for a device's function, if this type has it (A otherwise).</summary>
-    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out int style) && style < t.StyleCount ? style : 0;
+    /// <summary>The style picked for a device's function, if this type has it (else the one its table shows first).</summary>
+    int StyleOf(BlockType t) => _styles.TryGetValue(t.Function, out string id) && System.Array.FindIndex(t.Styles ?? new[] { t }, s => s.StyleId == id) is >= 0 and var style ? style : t.FirstStyle;
     public void Rotate(int axis) => Rot = Orientations.Rotate(Rot, axis, 1);
 
     public void Hide()
@@ -248,7 +247,7 @@ public sealed partial class BuildTool
             case HandKind.Device when FieldRules.TierOf(item) != null: TickField(Items.Item(item), slotIndex, held, pressed, removePressed); break;
             case HandKind.Device: TickNew(NewThing.Device, item, slotIndex, pressed); break;
             case HandKind.Blueprint:
-                if (Plan == null && Underway == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint));
+                if (_build == null) Follow(Zone.Data.Blueprint(_rules.StarterBlueprint), stock: _rules.StarterBlueprint);
                 TickBlueprint(dt, held, pressed, removePressed);
                 break;
             default: Hide(); break;
@@ -258,21 +257,21 @@ public sealed partial class BuildTool
     /// <summary>
     /// The Sleeper tool's aim at what it takes down (Empyrion's multi-tool pick-up): a block or a deco piece of a structure (wrecks
     /// too), outlined, or a survival kit device of ours (a climate pod, a replicator: DESIGN 699, "the tool's take-down mode packs it
-    /// up"), each saying what comes back. False when it is on none. <see cref="TakeDown"/> takes it.
+    /// up"), each saying what comes back, as far off as the tool <paramref name="reach"/>es (null: as far as one builds). False when it is on none. <see cref="TakeDown"/> takes it.
     /// </summary>
-    public bool AimTakeDown()
+    public bool AimTakeDown(float? reach = null)
     {
         _planGhost.Visible = false;
         _deviceGhost.Visible = false;
         _ghosts.HideGhosts();
-        TargetDevice = Zone.Look(_survivor, _rules.Reach, Mask.Use, out LookHit near) && Zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
+        TargetDevice = Zone.Look(_survivor, reach ?? _rules.Reach, Mask.Use, out LookHit near) && Zone.Devices.FirstOrDefault(d => d.Collider == near.Collider) is { Kit: not DeviceKit.None } kit && kit.Claim.Ours ? kit : null;
         if (TargetDevice != null)
         {
             _ghosts.HideOutline();
             Verdict = $"{TargetDevice.Label} · +1 {TargetDevice.Label}";
             return true;
         }
-        Aim(wrecks: true);
+        Aim(wrecks: true, reach);
         if (DecoToDeconstruct(out string decoVerdict))
         {
             _ghosts.HideOutline();
@@ -317,19 +316,38 @@ public sealed partial class BuildTool
     }
 
     /// <summary>Starts the blueprint projector (from the BLUEPRINTS tab): the blueprint's ghost (the Skiff's if none is given) follows the crosshair until a click sets it down.</summary>
-    public void Project(Structure blueprint = null)
+    /// <param name="cargo">The cargo it can come with, made last, once every block and deco piece is on; null for one with none.</param>
+    /// <param name="stocked">It comes with that cargo, until it is told otherwise (<see cref="ComeEmpty"/>).</param>
+    public void Project(Structure blueprint = null, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null)
     {
-        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint));
+        Follow(blueprint ?? Zone.Data.Blueprint(_rules.StarterBlueprint), cargo, stocked, blueprint == null ? _rules.StarterBlueprint : stock, text);
         Projecting = true;
     }
 
-    /// <summary>Puts the projector away.</summary>
+    /// <summary>Takes a craft's half-built blueprint in hand and goes on with it, whoever began it, from this sleeper's own bag.</summary>
+    public void GoOn(Vessel v)
+    {
+        if (v.Build is not { Done: false } build) return;
+        StopProjecting();
+        (_build, Underway, Projecting) = (build, v, true);
+    }
+
+    /// <summary>Puts the projector away. What is half built stays its craft's (<see cref="Vessel.Build"/>), to be gone on with (<see cref="GoOn"/>).</summary>
     public void StopProjecting()
     {
         Projecting = false;
-        Plan = null;
-        Underway = null;
+        (_build, Underway) = (null, null);
         _planGhost.Visible = false;
+        LetGhostGo();
+    }
+
+    /// <summary>Ends a craft's half-built blueprint for good, or a finished one's list of what was left out: what stands stays, nothing is given back.</summary>
+    public void End(Vessel v)
+    {
+        if (v.Build == null) return;
+        if (!v.Build.Done) Said?.Invoke($"BLUEPRINT ENDED · {v.Name}", Tones.Text);
+        v.Build = null;
+        if (v == Underway) StopProjecting();
     }
 
     // ---- Blocks ----------------------------------------------------------------------------------
@@ -378,7 +396,7 @@ public sealed partial class BuildTool
         string why = Problem(TargetVessel, anchor, b) ?? SourceProblem(TargetVessel, item, slotIndex, copies.Count * type.Units);
         var tinted = copies.Select(c => (c.cell, c.block, Problem(TargetVessel, c.cell, c.block) == null ? GhostPreview.Valid : GhostPreview.Invalid)).ToList();
         if (why != null) tinted = tinted.Select(t => (t.cell, t.block, GhostPreview.Invalid)).ToList();
-        string form = type.IsArmor ? $", {Shape.Name}{(type.Transparent ? $", {Frame} frame" : "")}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 ? $", {s.LookOf(b).StyleName}" : "");
+        string form = type.IsArmor ? $", {Shape.Name}{(type.Transparent ? $", {Frame} frame" : "")}" : (type.Group != null ? $", {Footprint.Label(type, _catalogue.Grid.CellSize)}" : "") + (b.Shape != 0 || type.FirstStyle != 0 ? $", {s.LookOf(b).StyleName}" : "");
         Verdict = why ?? $"{item.Name}{form} · {Available(TargetVessel, item, slotIndex)}";
         _ghosts.ShowGhosts(TargetVessel.DrawTransform, s, tinted);
         if (Aiming.Of(s.LookOf(b)) != null) _ghosts.ShowArc(TargetVessel.DrawTransform, s, anchor, b);
@@ -447,16 +465,17 @@ public sealed partial class BuildTool
     /// (space) a look that meets nothing ends in open space at the reach, and that is where a new thing is set down, pinned there as
     /// a base in space is.
     /// </summary>
-    void Aim(bool wrecks = false)
+    void Aim(bool wrecks = false, float? within = null)
     {
+        float reach = within ?? _rules.Reach;
         HasTarget = false;
         TargetVessel = null;
         _onGround = false;
-        _aimDistance = _rules.Reach;
-        if (!Zone.Look(_survivor, _rules.Reach, Mask.Solid, out LookHit hit))
+        _aimDistance = reach;
+        if (!Zone.Look(_survivor, reach, Mask.Solid, out LookHit hit))
         {
             if (Zone.HasGround) return;
-            _groundPoint = _survivor.WorldEye() + _survivor.WorldLook() * _rules.Reach;
+            _groundPoint = _survivor.WorldEye() + _survivor.WorldLook() * reach;
             _onGround = HasTarget = true;
             return;
         }
@@ -609,28 +628,17 @@ public sealed partial class BuildTool
     public bool PlanShown => Plan != null && Underway == null && _planGhost.Visible;
 
     /// <summary>Starts following a blueprint: its ghost goes down where you look; the first click sets it there.</summary>
-    public void Follow(Structure blueprint)
-    {
-        Plan = blueprint;
-        Underway = null;
-        _remaining.Clear();
-        _planDirty = true;
-    }
+    public void Follow(Structure blueprint, IReadOnlyList<CargoLot> cargo = null, bool stocked = true, string stock = null, string text = null) =>
+        (_build, Underway, _drawn) = (new HalfBuilt(blueprint, cargo, stocked, stock, text), null, null);
 
     void TickBlueprint(float dt, bool held, bool pressed, bool cancel)
     {
         _ghosts.HideGhosts();
         _ghosts.HideOutline();
         _deviceGhost.Visible = false;
-        if (Plan == null)
-        {
-            _planGhost.Visible = false;
-            Verdict = "No blueprint chosen";
-            return;
-        }
         if (cancel)
         {
-            Said?.Invoke(Underway == null ? "BLUEPRINT PUT AWAY" : $"BLUEPRINT STOPPED · {Underway.Name}", Tones.Text);
+            Said?.Invoke(Underway == null ? "BLUEPRINT PUT AWAY" : $"BLUEPRINT PUT DOWN · {Underway.Name}", Tones.Text);
             StopProjecting();
             return;
         }
@@ -645,7 +653,7 @@ public sealed partial class BuildTool
                 return;
             }
             Transform3D frame = AnchorFrame(_groundPoint, out bool clears);
-            ShowPlan(frame, all: true);
+            ShowPlan(frame);
             if (!clears)
             {
                 Verdict = "BRIDGE · IN THE WAY";
@@ -656,15 +664,13 @@ public sealed partial class BuildTool
             if (pressed) StartFromPlan(frame);
             return;
         }
-        if (Underway.IsWreck || Underway.Structure.Core == null)
+        if (!Still())
         {
-            Said?.Invoke("BLUEPRINT · CORE LOST", Tones.Warning);
-            StopProjecting();
+            Verdict = "";
             return;
         }
-        if (_planDirty) RefreshRemaining();
-        ShowPlan(Underway.DrawTransform, all: false);
-        Verdict = $"{Plan.Name} · {Plan.BlockCount - _remaining.Count}/{Plan.BlockCount} BLOCKS   [LMB] HOLD";
+        ShowPlan(Underway.DrawTransform);
+        Verdict = $"{_build.Name} · {(AtCargo ? $"CARGO {Loading.Total - Loading.Left}/{Loading.Total}" : $"{_build.Blocks - Remaining.Count}/{_build.Blocks} BLOCKS")}   [LMB] HOLD";
         if (!held)
         {
             _placeTimer = 0f;
@@ -685,16 +691,17 @@ public sealed partial class BuildTool
     /// </summary>
     public bool PlaceNext()
     {
-        if (Underway == null || Plan == null) return false;
-        if (_planDirty) RefreshRemaining();
+        if (!Still()) return false;
+        FinishIfDone(); // (its last block may have been set by hand)
+        if (Underway == null) return false;
         Structure s = Underway.Structure;
         string blocked = null;
-        for (int i = 0; i < _remaining.Count; i++)
+        foreach (var (cell, plans) in Remaining)
         {
-            var (cell, block) = _remaining[i];
+            Block block = _build.On(s, plans);
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
             ForceField field = Plan.FieldAt(cell);
-            string why = field == null ? Problem(Underway, cell, block) : FieldProblem(Underway, field, field.Corner(2), c => Plan.Get(field.Corner(c))) ?? Short(field);
+            string why = field == null ? Problem(Underway, cell, block) : FieldProblem(Underway, field, field.Corner(2), c => _build.On(s, Plan.Get(field.Corner(c)))) ?? Short(field);
             if (why != null)
             {
                 blocked ??= why;
@@ -706,45 +713,119 @@ public sealed partial class BuildTool
                 Bill takes = Creative ? new Bill() : BuildingBridge.FieldItems(Plan, field);
                 if (!_pack.Storage.TryTake(takes)) continue;
                 _pack.Grid.Reconcile();
-                PlaceField(Underway, field.Fresh(), c => Plan.Get(field.Corner(c)), takes);
-                _remaining.RemoveAll(r => Enumerable.Range(0, 4).Any(c => field.Corner(c) == r.cell));
+                PlaceField(Underway, field.Fresh(), c => _build.On(s, Plan.Get(field.Corner(c))), takes);
             }
-            else
+            else if (!TryPlace(Underway, cell, block, quiet: true, -1))
             {
-                if (!TryPlace(Underway, cell, block, quiet: true, -1)) continue;
-                _remaining.RemoveAt(i);
+                blocked ??= Lacks(BuildingBridge.ItemOf(Items, s, block));
+                continue;
             }
-            ShowPlanMesh();
             FinishIfDone();
             return true;
         }
+        if (Remaining.Count > 0) blocked ??= "NO SHARED FACE"; // (what it went on is another's block now, with no face for it)
         // Every block on, its deco pieces go up, one deco block each.
-        if (_remaining.Count == 0 && _decosLeft.Count > 0)
+        else if (_build.MissingDecos(Underway) is { Count: > 0 } decos)
         {
-            string deco = DecoCatalogue.UniversalItem;
-            if (Creative || _pack.Storage.TryTake(Bill.Of((deco, 1))))
+            ItemDef deco = Items.Item(DecoCatalogue.UniversalItem);
+            if (Creative || _pack.Storage.TryTake(Bill.Of((deco.Id, 1))))
             {
-                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco, 1))); }
-                Underway.StandLater(_decosLeft.Dequeue().Copy());
+                if (!Creative) { _pack.Grid.Reconcile(); Count(Bill.Of((deco.Id, 1))); }
+                Underway.StandLater(_build.On(s, decos[0]));
                 FinishIfDone();
                 return true;
             }
-            blocked = $"{Items.Item(deco).Name} · BAG 0";
+            blocked = Lacks(deco);
+        }
+        if (AtCargo)
+        {
+            bool made = Loading.Next(Underway, _user.Id, _pack.Storage, Items, i => Progress == null || Progress.ItemAllowed(i), OthersMake, Creative, ToBag, out Bill paid, out blocked);
+            if (made)
+            {
+                _pack.Grid.Reconcile();
+                Count(paid);
+            }
+            else if (blocked != null) blocked = $"CARGO · {blocked} · [TAB] {EmptyLabel} TO FINISH";
+            FinishIfDone();
+            if (made || Underway == null) return made;
         }
         if (blocked != null) Said?.Invoke(blocked, Tones.Caution);
         return false;
     }
 
-    /// <summary>The plan's deco pieces not yet set on what is being built.</summary>
-    readonly Queue<DecoRecord> _decosLeft = new();
+    /// <summary>What the bag is short of: how many it has, or that this sleeper can't make it either.</summary>
+    string Lacks(ItemDef item) => $"{item.Name} · {(Progress == null || Progress.ItemAllowed(item) ? $"BAG {_pack.Storage.Count(item.Id)}" : "LOCKED")}";
 
-    /// <summary>The projector is put away once every block and deco piece of its plan is on.</summary>
+    /// <summary>Another sleeper in the game can make it: it is left for them, not left out.</summary>
+    public bool OthersMake(ItemDef item) => Zone.Game.Sleepers.Any(s => s != _user && Cargo.Made(item, s.Progress.ItemAllowed));
+
+    // ---- Its cargo ---------------------------------------------------------------------------------
+
+    /// <summary>What the BLUEPRINTS tab's toggle calls a build with no cargo, there and in what is said while one waits for it.</summary>
+    public const string EmptyLabel = "EMPTY";
+
+    /// <summary>The cargo of the blueprint in hand still to be made, or null for one that has none to come with.</summary>
+    public CargoLoading Loading => _build?.Loading;
+
+    /// <summary>The blueprint in hand comes with its cargo.</summary>
+    public bool Stocked => _build?.Stocked ?? true;
+
+    /// <summary>Its blocks and pieces have all been on, and it waits for cargo.</summary>
+    public bool AtCargo => Underway != null && _build is { Whole: true, Over: false };
+
+    /// <summary>
+    /// The BLUEPRINTS tab's toggle on a craft's half-built blueprint, or (null) on the ghost in hand: empty, no more cargo is made or asked for, and one whose
+    /// hull has stood whole is finished as it stands, what went in left in its holds. Stocked again before then, it goes on.
+    /// </summary>
+    public void ComeEmpty(Vessel v, bool empty)
+    {
+        HalfBuilt build = v != null ? v.Build : Underway == null ? _build : null;
+        if (build is not { Loading: not null, Done: false }) return;
+        build.Stocked = !empty;
+        if (v != null && build.Over) Finish(v);
+    }
+
+    /// <summary>What a lot's runs left over, into the bag; what it has no room for is set down beside you, and returned.</summary>
+    Bill ToBag(Bill bill)
+    {
+        Bill left = _pack.Storage.AddAll(bill);
+        if (!left.IsEmpty) Spilled?.Invoke(left, _survivor.WorldFeet);
+        return left;
+    }
+
+    /// <summary>
+    /// The craft in hand is still in the world you are in and its blueprint still to be gone on with. Else it is let go of: it stays its craft's, or was
+    /// finished or ended by another, or lost with its core.
+    /// </summary>
+    bool Still()
+    {
+        if (Underway == null) return false;
+        if (Underway.Build == _build && !_build.Done && Zone.Vessels.Contains(Underway)) return true;
+        if (Underway.IsWreck || Underway.Structure.Core == null) Said?.Invoke("BLUEPRINT · CORE LOST", Tones.Warning);
+        StopProjecting();
+        return false;
+    }
+
+    /// <summary>Whose tool it is.</summary>
+    public Sleeper User => _user;
+
+    /// <summary>The projector is put away once every block and deco piece of its plan has been on, and its cargo, if it comes with it, is in.</summary>
     void FinishIfDone()
     {
-        if (_remaining.Count > 0 || _decosLeft.Count > 0) return;
-        Vessel done = Underway;
-        StopProjecting();
-        Finished?.Invoke(done);
+        _build.Judge(Underway);
+        if (_build.Over) Finish(Underway);
+    }
+
+    /// <summary>A craft's blueprint is finished: nothing of it is kept but the list of what was left out, if anything was, till it is read (<see cref="End"/>).</summary>
+    void Finish(Vessel v)
+    {
+        HalfBuilt build = v.Build;
+        Bill out_ = build.Loading?.LeftOut ?? new Bill();
+        build.Done = true;
+        if (out_.IsEmpty) v.Build = null;
+        else Said?.Invoke($"LEFT OUT · {Items.Describe(out_, 4)}", Tones.Caution);
+        if (v == Underway) StopProjecting();
+        Finished?.Invoke(v);
     }
 
     /// <summary>What the bag is short of for a blueprint's force field, or null.</summary>
@@ -776,70 +857,45 @@ public sealed partial class BuildTool
     /// <summary>How a blueprint's craft stands landed: on its legs, or on its hull.</summary>
     Standing StandingOf(Structure plan) => new(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, _rules.CraftGap);
 
-    void ShowPlan(Transform3D frame, bool all)
+    /// <summary>What of the plan the ghost shows (its list is another once that changes); null: none is made.</summary>
+    IReadOnlyList<(Int3 Cell, Block Block)> _drawn;
+
+    void ShowPlan(Transform3D frame)
     {
-        if (all && _planDirty)
-        {
-            _remaining.Clear();
-            foreach (var (p, b) in Plan.Blocks()) _remaining.Add((p, b));
-            ShowPlanMesh();
-            _planDirty = false;
-        }
+        if (!ReferenceEquals(_drawn, Remaining)) DrawPlan();
         _planGhost.GlobalTransform = frame;
         _planGhost.Visible = true;
     }
 
-    /// <summary>The remaining blocks as one translucent mesh (building's mesher on a scratch structure).</summary>
-    void ShowPlanMesh()
+    /// <summary>
+    /// The ghost of what is left to build: made whole at first, and from then on what went on is taken out of it and what
+    /// came off put back, so a block costs the chunks it touches, however big the blueprint is.
+    /// </summary>
+    void DrawPlan()
     {
-        Structure ghost = Like(Plan);
-        foreach (var (cell, block) in _remaining) ghost.Set(cell, block);
-        var data = new ChunkMeshData();
-        var surfaces = new Godot.Collections.Array();
-        foreach (Int3 chunk in ghost.Chunks.Keys)
+        IReadOnlyList<(Int3 Cell, Block Block)> left = Remaining;
+        if (_drawn == null) _planGhost.Show(_build.Whole ? null : _build.Rest(Underway?.Structure)); // (whole, only its cargo is left to go in)
+        else
         {
-            ChunkMesher.Build(ghost, chunk, data);
-            foreach (MeshBuffers b in data.Own.Values.Prepend(data.Glass).Prepend(data.Opaque))
-                if (b.VertexCount > 0) surfaces.Add(b.Surface(null));
+            HashSet<Int3> now = left.Select(b => b.Cell).ToHashSet(), was = _drawn.Select(b => b.Cell).ToHashSet();
+            _planGhost.Edit(_drawn.Where(b => !now.Contains(b.Cell)).Select(b => (b.Cell, default(Block))).Concat(left.Where(b => !was.Contains(b.Cell))));
         }
-        _planGhost.Mesh = surfaces.Count > 0 ? ChunkMesher.Mesh(surfaces) : null;
+        _drawn = left;
     }
 
-    /// <summary>The plan's blocks not yet built, ordered outward from the core through shared faces.</summary>
-    void RefreshRemaining()
+    /// <summary>What draws it (tests).</summary>
+    public PlanMesh Ghost => _planGhost;
+
+    void LetGhostGo()
     {
-        _planDirty = false;
-        Structure s = Underway.Structure;
-        var order = new List<(Int3, Block)>();
-        var seen = new HashSet<Int3> { Plan.Core.Value };
-        var queue = new Queue<Int3>();
-        queue.Enqueue(Plan.Core.Value);
-        while (queue.Count > 0)
-        {
-            Int3 p = queue.Dequeue();
-            Block pb = Plan.Get(p);
-            // The walk goes through every cell, but a block spanning several goes on whole from its anchor: placed alone,
-            // its fillers were orphans in the way of it (the Skiff's chair never went on).
-            if (!s.Has(p) && !pb.IsFiller) order.Add((p, pb));
-            foreach (Dir d in Dirs.All)
-            {
-                Int3 q = p + d.Vec();
-                if (seen.Contains(q) || !Plan.TryGet(q, out _)) continue;
-                seen.Add(q);
-                queue.Enqueue(q);
-            }
-        }
-        foreach (var (p, b) in Plan.Blocks())
-            if (!seen.Contains(p) && !s.Has(p)) order.Add((p, b));
-        _remaining.Clear();
-        _remaining.AddRange(order);
-        ShowPlanMesh();
+        _drawn = null;
+        _planGhost.Show(null);
     }
 
     /// <summary>The blueprint's core goes down where its ghost stands, paid for by its bill, and what grows where the whole of it will stand is felled, as PLACE fells it; the rest is built from there.</summary>
     void StartFromPlan(Transform3D frame)
     {
-        Structure s = Like(Plan);
+        Structure s = HalfBuilt.Like(Plan);
         Int3 coreCell = Plan.Core.Value;
         Block core = Plan.Get(coreCell);
         Bill bill = _placer.CostOf(s, core);
@@ -859,40 +915,23 @@ public sealed partial class BuildTool
         Placed++;
         Started?.Invoke(v);
         Underway = v;
-        _planDirty = true;
-        _decosLeft.Clear();
-        foreach (DecoRecord d in Plan.Decos) _decosLeft.Enqueue(d);
-        Stand(v);
+        v.Build = _build;
+        v.StandAsBuilt();
     }
 
-    /// <summary>Where the craft under way was last stood on the ground.</summary>
-    Vector3 _stoodAt;
-
-    /// <summary>The craft under way stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
-    void Stand(Vessel v)
-    {
-        v.Settle();
-        _stoodAt = v.Body.WorldPosition.ToGodot();
-    }
-
-    /// <summary>
-    /// Blocks went on or came off a structure. An edit wakes everything near it, the craft it is on too, and a blueprint's craft stands on
-    /// the ground as it grows: still where it was stood, it is stood there again, or it would drop from under its finished legs' height and
-    /// slide off its place. One moved since (flown off, knocked away) is left to itself.
-    /// </summary>
+    /// <summary>Blocks went on or came off a structure.</summary>
     void Changed(Vessel v)
     {
-        bool stands = v == Underway && Zone.HasGround && Zone.Planet.NearestCopy(v.Body.WorldPosition.ToGodot(), _stoodAt).DistanceTo(_stoodAt) < 0.01f;
         v.ApplyEdits();
-        if (stands) Stand(v);
+        Judge(v);
     }
 
-    /// <summary>An empty structure with a plan's mode, gravity, bar and paints (so its blocks' paint slots mean the same).</summary>
-    Structure Like(Structure plan)
+    /// <summary>A craft half built and put down may have had its last block or piece set by hand: its hull has stood whole then, and with no cargo to wait for it is finished.</summary>
+    void Judge(Vessel v)
     {
-        var s = new Structure(_catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn, Bar = (string[])plan.Bar?.Clone() };
-        for (int i = 1; i < plan.Palette.Count; i++) s.Palette.Intern(plan.Palette[(ushort)i], plan.Palette.NameOf((ushort)i));
-        return s;
+        if (v == Underway || v.Build is not { Done: false } build) return;
+        build.Judge(v);
+        if (build.Over) Finish(v);
     }
 
     // ---- Placing and removing ------------------------------------------------------------------
@@ -905,6 +944,7 @@ public sealed partial class BuildTool
         if (e != PlaceError.None) return e switch
         {
             PlaceError.Occupied => "OCCUPIED",
+            PlaceError.NoSharedFace when s.LookOf(block).Feet.Length > 0 => "NO HULL FOR A FOOT TO STAND ON",
             PlaceError.NotAttached or PlaceError.NoSharedFace => "NO SHARED FACE",
             PlaceError.OneCoreOnly => "ONE CORE PER STRUCTURE",
             _ => e.ToString(),
@@ -914,7 +954,7 @@ public sealed partial class BuildTool
         if (s.TypeOf(block).Page != null && Aiming.Of(s.LookOf(block)) == null && !Arcs.LineOfFire(s, cell, block)) return "LINE OF FIRE · BLOCKED";
         // A blueprint's craft rests on its lowest blocks (Vessel.Settle): one going on level with them or under all of it (its
         // gear, a lift jet under the deck) is in the ground only until the craft stands up onto it, as it does once it is on.
-        int lowest = v == Underway ? s.Bounds().min.Y : int.MinValue;
+        int lowest = v == Underway || v.StandsAsBuilt ? s.Bounds().min.Y : int.MinValue;
         foreach (Int3 c in s.CellsOf(cell, block))
         {
             if (InSurvivor(v, c)) return "YOU · IN THE WAY";
@@ -973,7 +1013,6 @@ public sealed partial class BuildTool
             foreach (Int3 c in s.CellsOf(cell, block)) v.ClearGround(c);
         Changed(v);
         Placed++;
-        _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, v.ToWorld(StructureBridge.BlockCenter(s, cell, block)), 1.3f, -6f);
     }
 
@@ -1023,7 +1062,6 @@ public sealed partial class BuildTool
         GiveBack(back, v, at);
         TakeDecos(v, at);
         Changed(v);
-        _planDirty |= Underway == v;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Clank, at, 0.9f, -6f);
         if (!back.IsEmpty) Said?.Invoke($"+{Items.Describe(back, 3)}", Tones.Text);
     }
@@ -1094,28 +1132,29 @@ public sealed partial class BuildTool
     }
 
     /// <summary>
-    /// Components that mount by one face turn it toward the face clicked (as building's tool does). A
+    /// Components that mount by one face (each look by its own: a gun sealed at its back) turn it toward the face clicked (as building's
+    /// tool does). A look on feet (<see cref="Feet"/>) stands as the tool is turned, on any side that has feet, and turns only from one that has none (its muzzle's). A
     /// ladder on a wall also stands upright, its rails up the wall and its rungs level, however the
     /// tool was turned.
     /// </summary>
     int AutoOrient(BlockType type, int preferred)
     {
         if (type.IsArmor) return preferred;
-        int mask = type.AttachFaces;
-        if (mask == 0 || (mask & (mask - 1)) != 0) return preferred;
-        var mount = (Dir)System.Numerics.BitOperations.TrailingZeroCount(mask);
+        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
+        int mask = look.Feet.Length > 0 || look.MountFaces != 0 ? look.AttachFaces : type.AttachFaces;
+        if (mask == 0 || look.Feet.Length == 0 && (mask & (mask - 1)) != 0) return preferred;
+        bool Holds(int o, Dir to) => BlockType.Has(mask, Orientations.ToLocal(o, to));
         Dir wanted = Dirs.Closest((TargetCell - PlaceCell).ToVector3());
         // One held by its sides as well (a lamp set into a ceiling) turns its light to whoever places it, whichever side of the gap they aim at.
-        BlockType look = (type.Styles ?? new[] { type })[StyleOf(type)];
         if (look.AttachFaces != mask && TargetVessel != null) wanted = (Dir)((int)OpenSide() ^ 1);
         bool upright = (type.IsLadder || type.Living != null) && wanted.Axis() != Dir.PosY.Axis(); // a ladder, a wall screen, a basin hang upright
         bool Stands(int o) => !upright || Orientations.ToWorld(o, Dir.PosY) == Dir.PosY;
-        if (Orientations.ToWorld(preferred, mount) == wanted && Stands(preferred)) return preferred;
+        if (Holds(preferred, wanted) && Stands(preferred)) return preferred;
         Mat3 pref = Orientations.Matrix(preferred);
         int best = preferred, bestScore = int.MinValue;
         for (int o = 0; o < Orientations.Count; o++)
         {
-            if (Orientations.ToWorld(o, mount) != wanted) continue;
+            if (!Holds(o, wanted)) continue;
             Mat3 m = Orientations.Matrix(o);
             int score = Int3.Dot(m.X, pref.X) + Int3.Dot(m.Y, pref.Y) + Int3.Dot(m.Z, pref.Z) + (Stands(o) ? 100 : 0);
             if (score > bestScore) { bestScore = score; best = o; }

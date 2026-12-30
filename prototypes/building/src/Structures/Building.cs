@@ -97,13 +97,13 @@ public sealed class Inventory
 /// </summary>
 public static class Building
 {
-    /// <summary>A new block at full health with no paint: armour in a shape (the cube when none), a component in a style (A when none).</summary>
-    public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity, int style = 0)
+    /// <summary>A new block at full health with no paint: armour in a shape (the cube when none), a component in a style (none, -1: the one it is built in, <see cref="BlockType.FirstStyle"/>).</summary>
+    public static Block Make(Structure s, BlockType type, ShapeDef shape = null, int rot = Orientations.Identity, int style = -1)
     {
         var b = new Block
         {
             Type = (ushort)type.Index,
-            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : (style < type.StyleCount ? style : 0) * type.FormCount),
+            Shape = (byte)(type.IsArmor ? (shape ?? s.Catalogue.Cube).Index : (style >= 0 && style < type.StyleCount ? style : type.FirstStyle) * type.FormCount),
             Rot = (byte)rot,
         };
         b.Hp = s.StatsOf(b).MaxHp;
@@ -169,8 +169,7 @@ public static class Building
             {
                 if ((outer & (1 << (int)d)) == 0 || !s.TryGet(cell + d.Vec(), out Block n)) continue;
                 touching = true;
-                if (s.AttachCoverage(mine, d) != Coverage.None && s.AttachCoverage(n, d.Opposite()) != Coverage.None)
-                    return PlaceError.None;
+                if (s.Catalogue.Joins(mine, n, d)) return PlaceError.None;
             }
         }
         return touching ? PlaceError.NoSharedFace : PlaceError.NotAttached;
@@ -459,9 +458,9 @@ public static class Building
     /// <summary>Sets the core's mode. One value changes; no block does. A wreck has no core to set.</summary>
     public static bool SetCoreMode(Structure s, CoreMode mode)
     {
-        if (s.Core is not Int3 core) return false;
+        if (s.Core == null) return false;
         s.Mode = mode;
-        s.MarkDirty(core);
+        s.Switched();
         return true;
     }
 

@@ -142,6 +142,7 @@ function Read-Results($log) {
         }
         if (-not $cur) { if ($l -match '^FAIL\s+asset rule') { $r["asset rule"] = @{ exit = 1; fails = @($l); timeout = $false } }; continue }
         if ($l -match '^TIMEOUT:') { $r[$cur].timeout = $true; $r[$cur].fails += $l; continue }
+        if ($l -match '^MEMORY:') { $r[$cur].fails += $l; continue }
         if ($l -cmatch '\bFAIL\b' -and $l -notmatch '^\s*(ok|PASS)\b') { $r[$cur].fails += $l.Trim() -replace '^FAIL:?\s+', '' }
     }
     $r

@@ -108,7 +108,7 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
     // there (the gentler side of it), so a cliff's rim and foot lie where the ground is.
 
     /// <summary>The fall between neighbouring 1 m columns from which it is a cliff, m.</summary>
-    const float WallFrom = 2f;
+    internal const float WallFrom = 2f;
 
     /// <summary>Where along a straight line from a (0) to b (1) the ground passes halfway between their heights.</summary>
     float WallCrossing(double ax, double az, double bx, double bz, float ha, float hb)
@@ -516,6 +516,10 @@ public sealed partial class PlanetTerrainSource : ITerrainSource
         return _columns.GetOrAdd(key, static (k, self) => new Lazy<Column>(
             () => self.BuildColumn((int)(k >> 32), (int)(k & 0xFFFFFFFF)), LazyThreadSafetyMode.ExecutionAndPublication), this).Value;
     }
+
+    /// <summary>The same if somebody has asked for it already, or null: reading one takes a millisecond or two.</summary>
+    public Column ColumnIfRead(int cx, int cz) =>
+        _columns.TryGetValue((long)Mod(cx, ChunksX) << 32 | (uint)Mod(cz, ChunksZ), out Lazy<Column> c) && c.IsValueCreated ? c.Value : null;
 
     Column BuildColumn(int cx, int cz)
     {

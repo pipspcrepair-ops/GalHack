@@ -268,7 +268,10 @@ public static class StructureBridge
         float cell = s.Grid.CellSize;
         float bottom = (min.Y - 0.5f) * cell, top = (max.Y + 0.5f) * cell;
         float radius = MathF.Max(max.X - min.X + 1, max.Z - min.Z + 1) * cell * 0.5f;
-        return new StuckShape(top - bottom, radius, -bottom);
+        return new StuckShape(top - bottom, radius, -bottom)
+        {
+            Round = new(new N.Vector3(min.X - 0.5f, min.Y - 0.5f, min.Z - 0.5f) * cell, new N.Vector3(max.X + 0.5f, max.Y + 0.5f, max.Z + 0.5f) * cell),
+        };
     }
 
     /// <summary>A rough drag area: frontal area times a bluff-body drag coefficient.</summary>
@@ -349,7 +352,7 @@ public sealed class StructureVessel : IVesselStructure
     public IReadOnlyList<GearSpec> LandingGear { get { Refresh(); return _gear; } }
     public IReadOnlyList<HullBlock> Blocks => Array.Empty<HullBlock>();
     public GVector3 Cockpit { get { Refresh(); return _cockpit; } }
-    public int Revision => _s.Version;
+    public int Revision => _s.Handling;
 
     /// <summary>Hover plate positions for the shared hover controller: the bottom face of each plate (none outside Hover Mode).</summary>
     public N.Vector3[] HoverPoints => HoverEngines.Select(h => new N.Vector3(h.Position.X, h.Position.Y, h.Position.Z)).ToArray();

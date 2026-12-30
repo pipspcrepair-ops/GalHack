@@ -1170,14 +1170,14 @@ public sealed class Playthrough
     /// out, never any less flat, round the whole world. None on it is a SET-UP MISS: never ground that wasn't checked.
     /// Dry over its whole span, or as far round as <paramref name="dry"/> asks (a craft driven off it rides on a pool beside it).
     /// </summary>
-    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f, float dry = 0f)
+    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f, float dry = 0f, Func<Vector3, bool> taken = null)
     {
         SurfaceZone zone = Game.Zone;
         var world = zone.Grounds.Of(near);
         float reach = Math.Max(world.Width, world.Height) / 2f; // (past that the rings wrap round onto ground looked at)
         float[] allows = { spread, spread * 2f, spread * 4f };
         var rings = new (Vector3 Ground, float Worst, Vector3 Raw)[96];
-        int looked = 0, wet = 0, rough = 0, taken = 0;
+        int looked = 0, wet = 0, rough = 0, built = 0;
         float least = float.PositiveInfinity;
         for (int first = 0; first / 16 * 6f <= reach; first += rings.Length)
         {
@@ -1202,7 +1202,7 @@ public sealed class Playthrough
                 least = MathF.Min(least, worst);
                 if (worst >= allows[^1]) rough++;
                 else if (!Dry(g, MathF.Max(span, dry))) wet++;
-                else if (!Clear(g, span)) taken++;
+                else if (!Clear(g, span) || taken?.Invoke(g) == true) built++;
                 else rings[k].Worst = worst;
             }
             foreach (float allow in allows)
@@ -1210,7 +1210,7 @@ public sealed class Playthrough
                     if (worst < allow) return Found(g, raw);
         }
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
-            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug, in a ruin or under something)");
+            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {built} built on, dug, in a ruin or under something)");
     }
 
     /// <summary>Dry all over: every point of a lattice (12 m, closer on a small round) across the round is over the water line and out of the world's water or lava.</summary>
@@ -1346,15 +1346,26 @@ public sealed class Playthrough
 
     /// <summary>Takes a test's vessel out of the world, as one whose last block is gone goes: nothing it leaves falls on what comes next.</summary>
     /// <summary>
-    /// A clearing: every tree and boulder rooted within this reach of a point is felled for good. Vessels collide with trunks
-    /// and crowns, so a craft tested among them is held by them. Returns how many went.
+    /// A clearing: every tree and boulder with a trunk, a limb or a crown within this reach of a point is felled for good, those that aren't solid yet too:
+    /// read from the terrain's own scatter as <see cref="ClearPad"/> does, waited for here. (Read from what was solid, ground nobody had been near was
+    /// called clear, and its trees came up later among what was tested there.) Vessels collide with trunks and crowns, so a craft tested among them is
+    /// held by them. Returns how many went.
     /// </summary>
-    public static int Clearing(SurfaceZone zone, Vector3 at, float reach)
+    public static int Clearing(SurfaceZone zone, Vector3 at, float reach) =>
+        Cleared(zone, at, reach, zone.Scatter.Later(at.ToNumerics(), reach + Overhang).GetAwaiter().GetResult());
+
+    /// <summary>Those of the scatter's solids still standing with any part over the round about a point go, each plant once. Returns how many went.</summary>
+    static int Cleared(SurfaceZone zone, Vector3 middle, float reach, List<PlanetSurface.Terrain.FloraSolid> near)
     {
-        int n = 0;
-        foreach (var (solid, offset) in zone.Streamer.SolidsNear(at, reach, canopies: true).ToList())
-            if (zone.Fell(solid.Id, solid.Center + offset)) n++;
-        return n;
+        var gone = new Dictionary<long, N.Vector3>();
+        foreach (var s in near.OrderByDescending(f => f.IsTrunk)) // (its trunk first: a tree is felled where it is rooted)
+        {
+            Vector3 at = zone.Planet.NearestCopy(s.Center, middle), lean = s.IsTrunk ? s.Basis.Y * s.Extents.Y : Vector3.Zero;
+            float off = new Vector2(at.X - middle.X, at.Z - middle.Z).Length(), wide = ScatterSolids.Reach(s) + new Vector2(lean.X, lean.Z).Length();
+            if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
+        }
+        zone.Uproot(gone.Select(g => (g.Key, g.Value)));
+        return gone.Count;
     }
 
     /// <summary>How much farther than a craft's own reach its pad is cleared, m: it sways as it goes up, is set down a little off, and is built on.</summary>
@@ -1373,7 +1384,12 @@ public sealed class Playthrough
     public static IEnumerable<int> ClearPad(SurfaceZone zone, Vector3 pad, GalHack.Structures.Structure craft)
     {
         var (lo, hi) = craft.Bounds();
-        float reach = new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly;
+        return ClearRound(zone, pad, new Vector2(Math.Max(-lo.X, hi.X) + 1, Math.Max(-lo.Z, hi.Z) + 1).Length() * craft.Grid.CellSize + RoomToFly);
+    }
+
+    /// <summary>SETUP SHORTCUT (printed): the round about a point cleared the same way, as far as <paramref name="reach"/> (m).</summary>
+    static IEnumerable<int> ClearRound(SurfaceZone zone, Vector3 pad, float reach)
+    {
         var clock = System.Diagnostics.Stopwatch.StartNew();
         List<PlanetSurface.Terrain.FloraSolid> near;
         while ((near = zone.Scatter.Near(pad.ToNumerics(), reach + Overhang)) == null)
@@ -1381,15 +1397,7 @@ public sealed class Playthrough
             if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException($"SET-UP MISS: the trees round {pad} on {zone.Name} not known in a minute, so no pad to fly off");
             yield return 0;
         }
-        var gone = new Dictionary<long, N.Vector3>();
-        foreach (var s in near.OrderByDescending(f => f.IsTrunk)) // (its trunk first: a tree is felled where it is rooted)
-        {
-            Vector3 at = zone.Planet.NearestCopy(s.Center, pad), lean = s.IsTrunk ? s.Basis.Y * s.Extents.Y : Vector3.Zero;
-            float off = new Vector2(at.X - pad.X, at.Z - pad.Z).Length(), wide = ScatterSolids.Reach(s) + new Vector2(lean.X, lean.Z).Length();
-            if (off < reach + wide && !zone.Planet.Felled.Contains(s.Id)) gone.TryAdd(s.Id, at.ToNumerics());
-        }
-        zone.Uproot(gone.Select(g => (g.Key, g.Value)));
-        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {gone.Count} trees and boulders within {reach:F0} m or over it felled)");
+        GD.Print($"  (setup: the pad at {pad} cleared to fly off: {Cleared(zone, pad, reach, near)} trees and boulders within {reach:F0} m or over it felled)");
     }
 
     /// <summary>

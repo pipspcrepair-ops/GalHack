@@ -21,8 +21,8 @@ namespace Slice.Tests;
 
 /// <summary>
 /// A blueprint set down STOCKED or EMPTY (T7.39; owner, 22 Dec: "it's containers should have ample fuel, fold, warp fuel, ammo for the
-/// weapons on the ship", "We should have a toggle"). The BLUEPRINTS tab's switch, kept for the next game; what each blueprint of the
-/// library is stocked with against its own devices, its guns fired out for the ten minutes their ammunition is for; and, set down on a
+/// weapons on the ship", "We should have a toggle"). The BLUEPRINTS tab's switch, kept for the next game; what each of the game's own blueprints
+/// is stocked with against its own devices, its guns fired out for the ten minutes their ammunition is for; and, set down on a
 /// fresh world with nothing put aboard by hand, a craft's guns fire, its generators run, it warps and it folds.
 /// <c>--plan=file.gbp</c> puts another blueprint beside the library's.
 /// </summary>
@@ -172,31 +172,38 @@ public partial class StoresTest : FocusScene
 
     int _spots;
 
-    static string Held(Vessel v) => v.Storage.Contents.ToString();
+    static string Aboard(Vessel v) => v.Storage.Contents.ToString();
 
     // ---- Set down ---------------------------------------------------------------------------------------------------
 
     IEnumerable<int> Aboard()
     {
         Tab.Library.UseFolder(Path.Combine(OS.GetUserDataDir(), "stores-test"));
-        // The sleepers' own blueprint: the test's ship with both drives, saved as a player saves one, with a turret and a gun of its own.
-        Structure own = _drive.Harness.Skiff(Data);
+        // The sleepers' own blueprint: the test's ship with both drives, saved as a player saves one, with a turret and a gun of its own, and
+        // what its devices are due in its first container: a player's own comes with what it held.
+        Structure Held(Structure s)
+        {
+            Int3 at = s.Devices().First(d => s.TypeOf(d.block).Function == "container").pos;
+            s.SetRecord(at, s.RecordAt(at) with { Held = Cargo.Counts(Stores.For(s, Data, _game.Zone.Physics.Zone.Strength).Items) });
+            return s;
+        }
+        Structure own = Held(_drive.Harness.Skiff(Data));
         own.Name = "Stocked Skiff";
         LibraryEntry mine = Tab.Library.Save(own, own.Name, out string why) ?? throw new InvalidOperationException($"SET-UP MISS: the Skiff isn't saved: {why}");
         var starters = Tab.Library.Starters.ToList();
         bool Guns(LibraryEntry e) => e.Plan.Blocks().Any(b => Data.Mounts.OfItem(e.Plan.TypeOf(b.block).Id) != null);
         LibraryEntry small = starters.Where(Guns).OrderBy(e => e.Blocks).First(), post = starters.First(e => e.Plan.Mode == CoreMode.Base && !Guns(e));
-        LibraryEntry given = _given == null ? null : Tab.Library.Save(_given, _given.Name, out why) ?? throw new InvalidOperationException($"SET-UP MISS: {_given.Name} isn't saved: {why}");
+        LibraryEntry given = _given == null ? null : Tab.Library.Save(Held(_given), _given.Name, out why) ?? throw new InvalidOperationException($"SET-UP MISS: {_given.Name} isn't saved: {why}");
         foreach (LibraryEntry e in new[] { small, post, given, mine }.Where(e => e != null))
         {
             Vessel none = null, full = null;
             foreach (int x in Place(e, false, v => none = v)) yield return x;
-            Check(none.Storage.Contents.IsEmpty, $"{e.Name} set down EMPTY holds nothing ({Held(none)})");
+            Check(none.Storage.Contents.IsEmpty, $"{e.Name} set down EMPTY holds nothing ({Aboard(none)})");
             none.Zone.Remove(none);
             foreach (int x in Place(e, true, v => full = v)) yield return x;
             Bill due = Stores.For(e.Plan, Data, _game.Zone.Physics.Zone.Strength).Items;
             Check(!due.IsEmpty && full.Storage.Contents.Equals(due),
-                $"{e.Name} set down STOCKED holds what its devices are due ({Held(full)})");
+                $"{e.Name} set down STOCKED holds what its devices are due, once ({Aboard(full)})");
             if (Guns(e)) foreach (int x in Fire(full)) yield return x;
             if (e != mine) { full.Zone.Remove(full); continue; }
             foreach (int x in Travel(full)) yield return x;

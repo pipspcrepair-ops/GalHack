@@ -470,6 +470,33 @@ public partial class TerrainStreamer
     /// </summary>
     public bool CollidesAt(Vector3 p) => CollisionEnabled && _live.ContainsKey(ColumnOf(p));
 
+    /// <summary>Whether all the ground under a box has: every column it is over or under.</summary>
+    public bool CollidesUnder(Vector3 min, Vector3 max)
+    {
+        if (!CollisionEnabled) return false;
+        var (x0, z0) = ColumnOf(min);
+        var (x1, z1) = ColumnOf(max);
+        for (int cz = z0; cz <= z1; cz++)
+        for (int cx = x0; cx <= x1; cx++)
+            if (!_live.ContainsKey((cx, cz))) return false;
+        return true;
+    }
+
+    /// <summary>Whether a collider is the ground's own, not something standing on it.</summary>
+    public bool IsGround(GodotObject collider) => collider is StaticBody3D body && body.GetParent() == this;
+
+    /// <summary>Which ground under a box and a plant's reach round it has now, to be asked later as it is on this tick (<see cref="CollidesAt"/>).</summary>
+    public Func<Vector3, bool> Collided(Vector3 min, Vector3 max)
+    {
+        var live = new HashSet<(int, int)>();
+        var (x0, z0) = ColumnOf(min - Vector3.One * TreeMargin);
+        var (x1, z1) = ColumnOf(max + Vector3.One * TreeMargin);
+        for (int cz = z0; cz <= z1; cz++)
+        for (int cx = x0; cx <= x1; cx++)
+            if (CollisionEnabled && _live.ContainsKey((cx, cz))) live.Add((cx, cz));
+        return p => live.Contains(ColumnOf(p));
+    }
+
     /// <summary>Whether a chunk has live collision (tests).</summary>
     public bool Collides(Int3 key) => _live.TryGetValue((key.X, key.Z), out LiveColumn c) && c.Chunks.ContainsKey(key.Y);
 

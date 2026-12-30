@@ -22,7 +22,6 @@ public sealed class PoiBuilds : IDisposable
     /// <summary>How a place that fails to build is reported (its world's one fault path); the place is kept as it was, never built.</summary>
     readonly Action<string, Exception> _fault;
     readonly AutoResetEvent _wake = new(false);
-    readonly Thread _thread;
     volatile bool _stop;
     double _fx, _fz;
     readonly object _focusLock = new();
@@ -50,8 +49,7 @@ public sealed class PoiBuilds : IDisposable
         (_fx, _fz) = (focusX, focusZ);
         // Normal priority, one thread: below normal, a busy machine starved it, and every garbage collection waited on it
         // to reach a safe point (a 138 ms pause in one frame). One thread of sixteen costs the frame nothing.
-        _thread = new Thread(Run) { Name = "Place builds", IsBackground = true };
-        _thread.Start();
+        GalHack.WorkLine.Counted("Place builds", Run);
     }
 
     /// <summary>Where the sleeper (or the camera) is: nearer places are built first.</summary>

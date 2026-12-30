@@ -19,10 +19,13 @@ namespace Slice.Vessels;
 /// over ground lower than that hangs. Without legs, or with none that reaches past its hull, it rests on its hull. A spot fits a craft where nothing is left under any foot (<see cref="On"/>),
 /// and where none fits it may be set down on one that leaves less than <see cref="Past"/>.
 /// </summary>
-public sealed class Standing
+public sealed partial class Standing
 {
     /// <summary>The hull is kept this far off the ground, m: its sweep's own margin; and a foot this far off it reaches it.</summary>
     const float Clear = 0.02f, Short = 0.05f;
+
+    /// <summary>Less than this left is nothing left, m. A length a processor counts: a graphics driver may have ours take the tiniest numbers for nothing, and then nothing is less than they are.</summary>
+    public const float Any = 0.0001f;
 
     /// <summary>The underside of the hull at each corner and middle of its columns, lowest first, and its lowest layer's count of them.</summary>
     readonly Vector3[] _under;
@@ -44,8 +47,11 @@ public sealed class Standing
     /// <summary>The most it may leave under a foot, m, by its size (data/slice.json build.craftGap); without legs, how far the ground may lie under its lowest layer, and such a spot fits it.</summary>
     public readonly float Most;
 
+    /// <summary>The most PLACE turns it off level to a slope, radians (<see cref="Turned"/>).</summary>
+    public readonly float MostTurn;
+
     /// <summary>What it leaves on a spot (<see cref="On"/>) has to be less than this for it to be set down there: just over <see cref="Most"/>, or without legs anything at all, as that has the most taken off.</summary>
-    public float Past => _legs.Length > 0 ? MathF.BitIncrement(Most) : float.Epsilon;
+    public float Past => _legs.Length > 0 ? MathF.BitIncrement(Most) : Any;
 
     readonly Structure _of;
     /// <summary>The top of each of its columns, at the middle and corners of it: worked out where a roof is first asked of.</summary>
@@ -58,6 +64,7 @@ public sealed class Standing
         _legs = legs ?? Array.Empty<GearLeg>();
         _under = Array.Empty<Vector3>();
         Pad = s.Grid.CellSize * 0.5f;
+        MostTurn = Mathf.DegToRad(rules.Turn);
         if (s.Count == 0) return;
         // On a grid of twice the columns, so a corner two of them share is one point: at the lower of their undersides.
         var (min, max) = s.Bounds();
@@ -140,14 +147,15 @@ public sealed class Standing
     /// </summary>
     float? Feet(Func<float, float, float> top, Basis basis, float x, float z, Span<float> full, out float lowest)
     {
-        // No lower than this: its pads' faces, with their legs folded away, are out of the ground; without legs, its lowest layer.
+        // No lower than this: its pads' faces, with their legs folded away, are out of the ground; without legs, its lowest layer. (Its legs reach along its own down: turned, a foot isn't under its hip.)
         float least = float.NegativeInfinity;
         lowest = float.PositiveInfinity;
         for (int i = 0; i < _legs.Length; i++)
         {
             Vector3 hip = basis * _legs[i].Hip.ToGodot();
             float face = top(x + hip.X, z + hip.Z) - hip.Y;
-            full[i] = face + _legs[i].Length;
+            Vector3 foot = hip + basis * Vector3.Down * _legs[i].Length;
+            full[i] = foot.X == hip.X && foot.Z == hip.Z ? face + _legs[i].Length : top(x + foot.X, z + foot.Z) - foot.Y;
             least = MathF.Max(least, face);
         }
         if (_legs.Length > 0) return float.IsNegativeInfinity(least) ? null : Reached(full, least);
