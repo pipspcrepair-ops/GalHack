@@ -222,6 +222,7 @@ public sealed class HullCopies
         foreach (Thing t in _things)
         {
             t.Held.Clear();
+            (t.Body, t.Binding) = (null, null); // (one left over holds nobody: a wreck let go of stayed in memory by it, with all its blocks)
             _pool.Add(t);
         }
         _things.Clear();
