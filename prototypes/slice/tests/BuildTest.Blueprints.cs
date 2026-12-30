@@ -103,6 +103,37 @@ public partial class BuildTest
         library.Refresh();
     }
 
+    /// <summary>Each ready-made design's page and ghost give the one count of its blocks, a block of many cells once; what it costs is told in items.</summary>
+    IEnumerable<int> Counted()
+    {
+        var wrong = new List<string>();
+        var said = new List<string>();
+        foreach (int x in StandAt(_play.FlatSpot(_game.Start, 140f, 0f, 0.5f, span: 14f))) yield return x;
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
+        _game.Survivor.Pitch = -0.5f; // (the ghost stands where you look: on the open ground ahead)
+        Gui.Measure = true;
+        foreach (LibraryEntry e in Tab.Library.Starters.ToList())
+        {
+            foreach (int x in _play.OpenMenu(MenuTab.Blueprints)) yield return x;
+            foreach (int x in _drive.ClickWidget($"bp:entry:{Tab.Library.All.ToList().IndexOf(e)}")) yield return x;
+            foreach (int x in _drive.Wait(3)) yield return x;
+            List<string> page = _game.Menu.Root.Gui.Texts.Select(t => t.Text).ToList();
+            foreach (int x in _drive.ClickWidget("bp:place")) yield return x;
+            for (int t = 0; t < 60 && !_game.Builder.PlanShown; t++) yield return 0;
+            foreach (int x in _drive.Wait(2)) yield return x; // (shown, and its line written)
+            string ghost = _game.Builder.Verdict ?? "";
+            _game.Builder.StopProjecting();
+            int blocks = e.Plan.Blocks().Count(), items = BlueprintLibrary.Cost(_game.Zone.Data.Items, e.Plan).Sum(kv => kv.Value);
+            int at = page.IndexOf("BLOCKS");
+            string number = at >= 0 && at + 1 < page.Count ? page[at + 1] : "no BLOCKS on its page";
+            said.Add($"{e.Name} {number}, {items:N0} items");
+            if (number != $"{blocks:N0}" || !page.Contains($"{items:N0} ITEMS") || page.Any(t => t.EndsWith(" BLOCKS")) || !ghost.StartsWith($"{e.Name} · {blocks} BLOCKS · ")) wrong.Add($"{e.Name}, {blocks} blocks and {items} items: \"{number}\", {string.Join(" / ", page.Where(t => t.EndsWith(" BLOCKS") || t.EndsWith(" ITEMS")))}, its ghost \"{ghost}\"");
+        }
+        Gui.Measure = false;
+        _game.Survivor.Pitch = 0f;
+        Check(wrong.Count == 0 && said.Count == Tab.Library.Starters.Count, $"each design's page and its ghost give the same count of its blocks, and its cost is in items ({string.Join("; ", wrong.Count > 0 ? wrong : said)})");
+    }
+
     /// <summary>
     /// Whatever stands on a ready-made design, a player can put up by hand (the owner, 27 Dec): each block's and device's item has its place in the tech
     /// tree and is made somewhere, and the gallery offers each fitting and decoration, with the whole tree open. Every design in the folder, in the library or not.
@@ -232,6 +263,7 @@ public partial class BuildTest
         Check(_game.Builder.Projecting && _game.Builder.Plan == skiff.Plan && _game.Builder.Underway == null && !_game.Menu.IsOpen,
             "with them unlocked, Survival's PLACE starts the projector on the Skiff and closes the menu");
         _game.Builder.StopProjecting();
+        foreach (int x in Counted()) yield return x;
         BuiltByHand();
         _game.Progress.AllOpen = false;
 

@@ -33,6 +33,8 @@ public sealed class LibraryEntry
     /// <summary>Its bounding box, metres (x across, y up, z long).</summary>
     public Vector3 Size;
     public double MassT;
+
+    /// <summary>Its blocks, each counted once however many cells it fills.</summary>
     public int Blocks;
 
     /// <summary>The four numbers in its own mode on the library's gravity; null in Base Mode, which never moves.</summary>
@@ -166,7 +168,7 @@ public sealed class BlueprintLibrary
         {
             File = file, Source = source, Plan = plan, Text = source == BlueprintSource.Yours ? text : null,
             Size = new Vector3(max.X - min.X + 1, max.Y - min.Y + 1, max.Z - min.Z + 1) * cell,
-            MassT = st.Mass, Blocks = plan.Count, Flies = plan.Mode == CoreMode.Base ? null : new StructureVessel(plan, _data.Handling), Cost = Cost(_data.Items, plan),
+            MassT = st.Mass, Blocks = plan.BlockCount, Flies = plan.Mode == CoreMode.Base ? null : new StructureVessel(plan, _data.Handling), Cost = Cost(_data.Items, plan),
             Families = BuildingBridge.BlocksOf(plan).Select(b => (b.BlockId, b.Count))
                 .Concat(plan.Fields.SelectMany(f => BuildingBridge.FieldItems(plan, f)).GroupBy(kv => kv.Key).Select(g => (g.Key, g.Sum(kv => kv.Value))))
                 .OrderByDescending(f => f.Item2).ThenBy(f => f.Item1, StringComparer.Ordinal).ToList(),

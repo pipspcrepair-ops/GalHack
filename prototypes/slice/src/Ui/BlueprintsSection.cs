@@ -344,7 +344,7 @@ public sealed class BlueprintsSection : IMenuSection
             ItemDef item = _game.Zone.Data.Items.BlockItem(f.BlockId) ?? (_game.Zone.Data.Items.TryGet(f.BlockId, out ItemDef part) ? part : null); // (a force field's component is no block)
             return new BillRow(item, item?.Name ?? e.Plan.Catalogue.Type(f.BlockId).Name, f.Count, item == null ? 0 : _game.Pack[item.Id], Locked: locked.Contains(f.BlockId));
         }
-        Bills(g, r, y, e.Families.Select(Family).ToList(), $"{cost.Sum(kv => kv.Value):N0} BLOCKS", Stocked(e) ? CargoRows(e, cost) : new(), $"{Cargo.All(e.Cargo).Total:N0} ITEMS");
+        Bills(g, r, y, e.Families.Select(Family).ToList(), $"{cost.Sum(kv => kv.Value):N0} ITEMS", Stocked(e) ? CargoRows(e, cost) : new(), $"{Cargo.All(e.Cargo).Total:N0} ITEMS");
 
         // How it comes, if it has cargo to come with, then PLACE.
         if (e.Cargo.Count > 0) Toggle(g, r, Stocked(e), stocked => Comes(e, stocked));
@@ -361,7 +361,7 @@ public sealed class BlueprintsSection : IMenuSection
         numbers.Add(("DISTANCE", $"{Away(v):N0} m", C.Text));
         float y = Numbers(g, r, b.Done ? "BUILT" : "BUILDING", numbers);
         var (hull, cargo) = Owed(v);
-        Bills(g, r, y, hull, $"{hull.Sum(row => row.Count):N0} BLOCKS LEFT", cargo, b.Done ? "" : $"{b.Loading?.Left ?? 0:N0} ITEMS LEFT");
+        Bills(g, r, y, hull, $"{hull.Sum(row => row.Count):N0} ITEMS LEFT", cargo, b.Done ? "" : $"{b.Loading?.Left ?? 0:N0} ITEMS LEFT");
         if (b is { Done: false, Loading.Done: false }) Toggle(g, r, b.Stocked, stocked => _game.Builder.ComeEmpty(v, !stocked));
         float end = b.Done ? r.Size.X : 110;
         if (!b.Done && g.Button("bp:goon", new Rect2(r.Position.X, r.End.Y - 60, r.Size.X - end - 6, 58), "GO ON", C.Good, size: 22)) GoOn(v);
@@ -580,7 +580,7 @@ public sealed class BlueprintsSection : IMenuSection
         if (t != null)
         {
             g.Text("STRUCTURE", inner.Position + new Vector2(0, 56), C.Dim, 14);
-            g.TextIn($"{t.Name.ToUpperInvariant()} · {ModeLabel(t.Structure.Mode)} · {t.Structure.Count:N0} BLOCKS",
+            g.TextIn($"{t.Name.ToUpperInvariant()} · {ModeLabel(t.Structure.Mode)} · {t.Structure.BlockCount:N0} BLOCKS",
                 new Rect2(inner.Position.X + 130, inner.Position.Y + 50, inner.Size.X - 130, 26), C.Text, 15, HorizontalAlignment.Right, UiTheme.Mono);
         }
         g.Text("NAME", inner.Position + new Vector2(0, 104), C.Dim, 14);
