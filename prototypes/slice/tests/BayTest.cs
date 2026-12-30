@@ -391,15 +391,21 @@ public partial class BayTest : FocusScene
     /// <summary>With -Window: the bay from outside its mouth, saved as a picture.</summary>
     protected IEnumerable<int> Look(Vessel big, Room room, string name)
     {
+        Vector3 At(float x, float y, float z) => big.Body.WorldPoint(new N.Vector3(x, y, z)).ToGodot();
+        foreach (int x in Look(At(room.Wide * 0.9f, room.High * 0.75f, -room.Long - 1.6f * MathF.Max(room.High, 2 * room.Wide)), At(0f, room.High * 0.45f, 0f), At(0f, room.High * 0.6f, -room.Long - 1f), name)) yield return x;
+    }
+
+    /// <summary>With -Window: what is seen from one place towards another, a lamp near it, saved as a picture.</summary>
+    protected IEnumerable<int> Look(Vector3 from, Vector3 to, Vector3 light, string name)
+    {
         if (FailShots == null) yield break;
         Camera3D was = GetViewport().GetCamera3D();
         var cam = new Camera3D { Fov = 60f, Far = 2000f };
         var lamp = new OmniLight3D { OmniRange = 40f, LightEnergy = 3f };
         AddChild(cam);
         AddChild(lamp);
-        Vector3 at = big.Body.WorldPoint(new N.Vector3(room.Wide * 0.9f, room.High * 0.75f, -room.Long - 1.6f * MathF.Max(room.High, 2 * room.Wide))).ToGodot();
-        cam.LookAtFromPosition(at, big.Body.WorldPoint(new N.Vector3(0f, room.High * 0.45f, 0f)).ToGodot());
-        lamp.Position = big.Body.WorldPoint(new N.Vector3(0f, room.High * 0.6f, -room.Long - 1f)).ToGodot();
+        cam.LookAtFromPosition(from, to);
+        lamp.Position = light;
         for (int i = 0; i < 6; i++)
         {
             cam.MakeCurrent();
