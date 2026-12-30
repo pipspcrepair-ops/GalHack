@@ -166,7 +166,8 @@ public partial class BuildTest : Node
         }
         if (only == "blueprints")
         {
-            // -- --only=blueprints: the BLUEPRINTS tab's scenario alone.
+            // -- --only=blueprints: the library's checks and the BLUEPRINTS tab's scenario alone.
+            BlueprintChecks();
             foreach (int x in Blueprints()) yield return x;
             yield break;
         }
