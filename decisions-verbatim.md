@@ -998,3 +998,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (29 Dec), on the rocket turret and the cannon drawn in shape B, then on the drills' pictures: "Looks good, big improvement. on the handheld mining tools, they need to be more big and heavy duty. They're industrial machinery!"
 - To Planning (30 Dec), on the ship guns and turrets built into the game in shape B, two pages of pictures: "They look good."
 - To Planning (30 Dec), on the bigger mining and plasma drills, asked which build for both, 0.95 m, a stouter 0.95 m (Planning's and the designer's pick) or 1.2 m: "Yeah the 0.95 stout"
+- To Planning (30 Dec), after hearing how the new crouch looks and how tall it is: "We're going to have to update the crouch so it allows through 1m gaps"
