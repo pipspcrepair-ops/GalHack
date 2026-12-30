@@ -77,10 +77,17 @@ public sealed class PictureStudio
         File.WriteAllText(PrintsFile, string.Concat(prints.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}\t{p.Value}\n")));
 
     /// <summary>
-    /// Every picture that isn't as it should be: missing, drawn from a look its object no longer has, or belonging to nothing.
-    /// <paramref name="now"/>: what each object's look is now, by its picture's name. Needs no window.
+    /// Whether a picture drawn from <paramref name="was"/> is to be drawn again for a look that is <paramref name="now"/>. For the tool that draws
+    /// (<paramref name="drawing"/>) any difference counts; a check allows for another machine's sums (<see cref="PicturePrint.Matches"/>).
     /// </summary>
-    public List<PictureFault> Faults(IReadOnlyList<Picture> wanted, out Dictionary<string, PicturePrint> now)
+    public static bool Stale(PicturePrint was, PicturePrint now, bool drawing) => drawing ? !now.Same(was) : !was.Matches(now);
+
+    /// <summary>
+    /// Every picture that isn't as it should be: missing, drawn from a look its object no longer has, or belonging to nothing.
+    /// <paramref name="now"/>: what each object's look is now, by its picture's name. <paramref name="drawing"/>: asked by the tool that draws them, for which
+    /// any difference counts (<see cref="PicturePrint.Same"/>); a check may run on another machine than drew them. Needs no window.
+    /// </summary>
+    public List<PictureFault> Faults(IReadOnlyList<Picture> wanted, out Dictionary<string, PicturePrint> now, bool drawing = false)
     {
         Dictionary<string, PicturePrint> drawn = Prints();
         HashSet<string> files = ItemIcons.Files().Select(f => $"{f.Key.Folder}/{f.Key.Id}").ToHashSet();
@@ -95,7 +102,7 @@ public sealed class PictureStudio
             finally { view.Free(); }
             if (!files.Remove(p.Name)) faults.Add(new(p.Name, "has no picture", p));
             else if (!drawn.TryGetValue(p.Name, out PicturePrint was)) faults.Add(new(p.Name, "has a picture nothing says the look of", p));
-            else if (!was.Matches(now[p.Name])) faults.Add(new(p.Name, $"no longer looks as its picture does ({was} drawn, {now[p.Name]} now)", p));
+            else if (Stale(was, now[p.Name], drawing)) faults.Add(new(p.Name, $"no longer looks as its picture does ({was} drawn, {now[p.Name]} now)", p));
         }
         var looks = now;
         foreach (string left in files.Union(drawn.Keys.Where(k => !looks.ContainsKey(k) && !files.Contains(k)))) faults.Add(new(left, "is a picture of nothing in the game", null));

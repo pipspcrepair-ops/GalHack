@@ -100,6 +100,8 @@ public partial class SkyLight : Node
     public double WorstFloodMs { get; private set; }
     public double LastUploadMs { get; private set; }
     public double WorstUploadMs { get; private set; }
+    /// <summary>Told as an upload begins (true) and as it is done, for who times its work apart from the clock's (tests). None in the game.</summary>
+    public Action<bool> Uploads { get; set; }
     /// <summary>Fields creatures came to see by, and those not ready on the tick they should have, with the most ticks one was behind it.</summary>
     public int Floods { get; private set; }
     public int Late { get; private set; }
@@ -617,12 +619,14 @@ public partial class SkyLight : Node
             else ShowGround(ground.Result.Heights, ground.Result.X, ground.Result.Z);
         }
         if (_toShow == null) return;
+        if (Uploads != null) Uploads(true);
         long t = System.Diagnostics.Stopwatch.GetTimestamp();
         Show(_toShow);
         _toShow = null;
         Shown++;
         LastUploadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         WorstUploadMs = Math.Max(WorstUploadMs, LastUploadMs);
+        if (Uploads != null) Uploads(false);
     }
 
     // ---- The shaders' copy ----------------------------------------------------------------------

@@ -450,10 +450,19 @@ const int SYMBOL_B[" + Symbols.Length + @"] = { " + sb + @" };
 " + Common + @"
 // How open to the day a surface facing n is at a spot in the structure, 0 cut off to 1: by the daylight coming at it in the air round
 // the spot, solid cells left out (they hold none, from no way).
-float day_at(sampler3D field, sampler3D air, vec3 at, vec3 n) {
+// (at: half a cell out from the surface; back: that half cell. Where it is in a wall as close as that, the surface's own spot, one fading into the other.)
+float day_at(sampler3D field, sampler3D air, vec3 at, vec3 back, vec3 n) {
     float a = textureLod(air, at, 0.0).r;
     vec4 l = textureLod(field, at, 0.0);
-    float lit = a > 0.002 ? clamp((l.r + dot(l.gba - 0.5, n)) / a, 0.0, 1.0) : 0.0;
+    float lit = a > 0.002 ? clamp((l.r + dot(l.gba - 128.0 / 255.0, n)) / a, 0.0, 1.0) : 0.0;
+    if (a < 0.5) {
+        float b = textureLod(air, at - back, 0.0).r;
+        vec4 k = textureLod(field, at - back, 0.0);
+        float there = l.r + dot(l.gba - 128.0 / 255.0, n), here = k.r + dot(k.gba - 128.0 / 255.0, n);
+        // (A spot with no air in it knows nothing: what little there is at both is gone by, and with next to none at either, what is half a cell out alone.)
+        float own = mix(a + b > 0.02 ? clamp((there + here) / (a + b), 0.0, 1.0) : lit, b > 0.02 ? clamp(here / b, 0.0, 1.0) : 0.0, smoothstep(0.02, 0.06, b));
+        lit = mix(own, lit, smoothstep(0.02, 0.5, a));
+    }
     return lit * lit;
 }
 // The eight cells round the spot being lit, read once for all its lamps: each one's lamps as bits (LampSight), and how near each cell is.
@@ -962,8 +971,8 @@ void fragment() {
     float day_is = 1.0, day_was = 1.0;
     if (dark_on > 0.5) {
         vec3 at = v_dark_at / dark_cell + 0.5, n = normalize(v_dark_n);
-        day_is = day_was = day_at(dark_field, dark_air, ((at - dark_min) / dark_size).xzy, n);
-        if (dark_turn < 1.0) day_was = day_at(dark_was, dark_was_air, ((at - dark_was_min) / dark_was_size).xzy, n);
+        day_is = day_was = day_at(dark_field, dark_air, ((at - dark_min) / dark_size).xzy, (n * 0.5 / dark_size).xzy, n);
+        if (dark_turn < 1.0) day_was = day_at(dark_was, dark_was_air, ((at - dark_was_min) / dark_was_size).xzy, (n * 0.5 / dark_was_size).xzy, n);
     }
     AO = mix(day_was, day_is, dark_turn);
     if (lamp_own > 0.5) {
