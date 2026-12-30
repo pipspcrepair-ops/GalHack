@@ -1011,3 +1011,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (30 Dec), shown combat plating D as picked beside the long key (whole plates, a key across each joint; the designer and Planning advising as picked) and asked which: "Yeah long key"
 - To Planning (31 Dec), on the landing gear: "Are the landing gear set for replacement? I'm still seeing the old goofy ones a liot"
 - To Planning (31 Dec), told the goofy part looked to be the thin pole with a yellow disc under each gear, and that block and leg would be redrawn as one machine: "Yes, you nailed it"
+- To Planning (31 Dec), with a picture of a ridden work bike's rear fan: "Hover bike decorations, such as propellors here, should animate, faster depending on speed."
