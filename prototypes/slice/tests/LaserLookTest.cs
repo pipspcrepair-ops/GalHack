@@ -136,7 +136,7 @@ public partial class LaserLookTest : FocusScene
                         Block b = v.Structure.Get(at);
                         var lit = Pieces(look).Where(p => p.Style == PartStyle.Glow && p.Shows(b)).ToList();
                         N.Vector3 lens = Middle(lit.Single(p => IsLens(p, front)));
-                        return lit.Where(p => (Middle(p) - lens) is var d && (d - front * N.Vector3.Dot(d, front)).Length() < 0.005f).Select(p => ChunkMesher.Rgb(p.Finish.Color.Value)).ToArray();
+                        return lit.Where(p => (Middle(p) - lens) is var d && N.Vector3.Dot(d, front) is > -0.005f and var on && (d - front * on).Length() < 0.005f).Select(p => ChunkMesher.Rgb(p.Finish.Color.Value)).ToArray();
                     }
                     Color[] still = Lit(); // (at once, before it works)
                     for (int t = 0; t < 120; t++) { Hold(game, v); yield return 0; }
