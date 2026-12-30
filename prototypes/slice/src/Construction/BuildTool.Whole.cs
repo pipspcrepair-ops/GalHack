@@ -151,6 +151,10 @@ public sealed partial class BuildTool
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
         Started?.Invoke(v);
+        // Its look from the next tick on: the frame it is stood up in has its power, its tables and its first collision to make already.
+        v.View?.SetProcess(false);
+        yield return true;
+        if (GodotObject.IsInstanceValid(v.View)) v.View.SetProcess(true);
         if (!v.IsBase) yield break;
         // A base meets the ground flush and its rooms are empty of it: the blocks and rooms at and under it clear it, a 16 m column of ground a tick.
         using IEnumerator<int> steps = v.ClearGroundInSteps().GetEnumerator();

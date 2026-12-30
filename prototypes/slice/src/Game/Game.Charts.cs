@@ -24,6 +24,14 @@ public partial class Game
     public IEnumerable<(Vessel Carrier, HoloTable Table)> HoloTables =>
         _tables.SelectMany(kv => kv.Value.Tables.Select(t => (kv.Key, t.Table)));
 
+    /// <summary>One table made and let go while the game loads: the first of a session has the hologram's shader to read and compile, 25 to 130 ms of the frame a ship with one is set down in.</summary>
+    void WarmTables()
+    {
+        var table = new HoloTable { Name = "HoloTable", Map = _orrery ??= new SystemOrrery(this), Pedestal = false, Game = this };
+        AddChild(table);
+        table.QueueFree();
+    }
+
     /// <summary>Each structure's tables, redone when it changed: one per holo-table block, hung under its drawn structure.</summary>
     void KeepHoloTables()
     {
