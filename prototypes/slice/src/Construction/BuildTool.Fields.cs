@@ -191,7 +191,7 @@ public sealed partial class BuildTool
             RemoveResult r = Building.Remove(s, c, null);
             v.ReleaseGround(c);
             v.Hits.Worked.Remove(c);
-            foreach (Structure piece in r.Wrecks) v.Sever(piece);
+            v.BreakOff(r.Wrecks);
         }
         TakeDecos(v, v.ToWorld(Middle(s, f)));
         s.Fields.Remove(f);

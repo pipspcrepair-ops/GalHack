@@ -421,9 +421,6 @@ public sealed partial class Structure
     /// <summary>Every cell's change, in order.</summary>
     public readonly ChangeRecord Changes = new();
 
-    /// <summary>Where its changes were last looked through for pieces cut loose (<see cref="Connectivity.SplitOff"/>): up to there it holds together.</summary>
-    internal long? Whole;
-
     /// <summary>
     /// Moves on whenever an opening does: a door swung, and every edit. What reads openings (the rooms and their air, the world's
     /// light) is worked out again by this; all else by <see cref="Version"/>, which a swing leaves alone.

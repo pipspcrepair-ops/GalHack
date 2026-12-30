@@ -226,7 +226,10 @@ public sealed class Ground
                 if (had._x + i % had._across - _x is var x and >= 0 && x < _across && had._z + i / had._across - _z is var z and >= 0 && z < deep) _squares[x + _across * z] = had._squares[i];
         }
 
-        static int Of(float v) => (int)MathF.Floor((v - 0.5f) / S);
+        internal static int Of(float v) => (int)MathF.Floor((v - 0.5f) / S);
+
+        /// <summary>One of its squares as it was read, by its place on the world; null where nobody has read it.</summary>
+        internal PlanetTerrainSource.Column Known(int x, int z) => (x - _x, z - _z) is var (i, k) && i >= 0 && k >= 0 && i < _across && i + _across * k < Squares && Read(i + _across * k) ? _squares[i + _across * k] : null;
 
         public int Squares => _squares.Length;
 
@@ -237,6 +240,15 @@ public sealed class Ground
         public bool Read(int square) => (_squares[square] ??= _source.ColumnIfRead(_x + square % _across, _z + square / _across)) != null;
 
         public float Most(int square) => (_squares[square] ??= _source.ColumnAt(_x + square % _across, _z + square / _across)).Max + OverNatural;
+
+        /// <summary>Whether the ground could come up to a height anywhere under a rectangle within it, as far as its squares have been read: a square nobody has read could hold any.</summary>
+        public bool Reaches(float x0, float z0, float x1, float z1, float y)
+        {
+            for (int z = Of(z0) - _z; z <= Of(z1) - _z; z++)
+                for (int x = Of(x0) - _x; x <= Of(x1) - _x; x++)
+                    if (!Read(x + _across * z) || Most(x + _across * z) >= y) return true;
+            return false;
+        }
 
         public float At(float x, float z)
         {
@@ -250,6 +262,19 @@ public sealed class Ground
     /// <summary>How high the ground can stand over a rectangle of columns (<see cref="Bound"/>).</summary>
     /// <param name="had">One asked for before whose squares are likely the same: what was read for it isn't read again, whoever has forgotten it since.</param>
     public Bound Over(float x0, float z0, float x1, float z1, in Bound had = default) => new(Source, x0, z0, x1, z1, had);
+
+    /// <summary>
+    /// Has the ground under a rectangle of <paramref name="over"/> made by a worker for a tick soon to come, all that <see cref="Top"/> walks where nothing is dug, as far as its squares
+    /// have been read: at most <paramref name="most"/> chunks of it now, and that is left what remains. Asked each tick for as long as it is wanted (<see cref="BaseCache.Ahead"/>).
+    /// </summary>
+    public void Ahead(in Bound over, float x0, float z0, float x1, float z1, ref int most)
+    {
+        for (int z = Bound.Of(z0); z <= Bound.Of(z1); z++)
+            for (int x = Bound.Of(x0); x <= Bound.Of(x1); x++)
+                if (over.Known(x, z) is { } land)
+                    for (int y = (int)MathF.Floor((land.Min - 1f) / S); y <= (int)MathF.Floor((land.Max + OverNatural) / S); y++)
+                        if (Store.Base.Ahead(CanonicalChunk(new Int3(x, y, z)), most > 0)) most--;
+    }
 
     /// <summary>
     /// A height the ground of a rectangle is well under, without reading its squares: the most of the undug surface on a lattice over it and a step past it, and what can stand between the lattice's points.
