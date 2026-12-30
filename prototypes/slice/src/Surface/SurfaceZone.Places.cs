@@ -12,6 +12,8 @@ public partial class SurfaceZone
     public PoiPlaces Places { get => Has(_places, "places"); private set => _places = value; }
     public RuinLoot RuinLoot { get => Has(_ruinLoot, "ruin loot"); private set => _ruinLoot = value; }
     public Hulks Hulks { get => Has(_hulks, "hulks"); private set => _hulks = value; }
+    /// <summary>Its crashed hulls, or null in space and before they are made (<see cref="Slice.Worlds.WorldManager.Holders"/> asks every world).</summary>
+    internal Hulks CrashSites => _hulks;
     /// <summary>Its lone trader or scout in the sky.</summary>
     public SkyTraffic Traffic { get => Has(_traffic, "sky traffic"); private set => _traffic = value; }
     public Caves Caves { get => Has(_caves, "caves"); private set => _caves = value; }
