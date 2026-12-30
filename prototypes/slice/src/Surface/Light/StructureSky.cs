@@ -255,6 +255,39 @@ public sealed class StructureSky
     /// <summary>How open a spot in the structure's own metres is, 0 to 1, or null past what it answers for: its box less the outermost cells.</summary>
     public float? OpenAt(Vector3 p) => Holds(p.X / _cell, p.Y / _cell, p.Z / _cell, out _, out _, out _) ? Mean(p / _cell, out _, out _) : null;
 
+    /// <summary>
+    /// How lit its daylight leaves one of its own faces at a spot in its metres, facing <paramref name="n"/>, 0 to 1: the shaders' own sum (BlockMaterials,
+    /// day_at), worked here for whoever has no picture to read it from.
+    /// </summary>
+    public float Facing(Vector3 p, Vector3 n)
+    {
+        var (there, a) = Says(p + n * (0.5f * _cell), n);
+        float lit = a > 0.002f ? Math.Clamp(there / a, 0f, 1f) : 0f;
+        if (a < 0.5f)
+        {
+            var (here, b) = Says(p, n);
+            float own = Mathf.Lerp(a + b > 0.02f ? Math.Clamp((there + here) / (a + b), 0f, 1f) : lit, b > 0.02f ? Math.Clamp(here / b, 0f, 1f) : 0f, Mathf.SmoothStep(0.02f, 0.06f, b));
+            lit = Mathf.Lerp(own, lit, Mathf.SmoothStep(0.02f, 0.5f, a));
+        }
+        return lit * lit;
+    }
+
+    /// <summary>The light its field holds at a spot in its metres for a surface facing <paramref name="n"/>, not shared out over the air there yet, and how much of what is blended there is air.</summary>
+    public (float Light, float Air) Says(Vector3 p, Vector3 n)
+    {
+        Vector3 f = p / _cell, low = f.Floor();
+        float light = 0f, air = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            float cx = low.X + (i & 1), cy = low.Y + ((i >> 1) & 1), cz = low.Z + ((i >> 2) & 1), w = (1f - Math.Abs(f.X - cx)) * (1f - Math.Abs(f.Y - cy)) * (1f - Math.Abs(f.Z - cz));
+            int x = Math.Clamp((int)cx - _min.X, 0, _size.X - 1), y = Math.Clamp((int)cy - _min.Y, 0, _size.Y - 1), z = Math.Clamp((int)cz - _min.Z, 0, _size.Z - 1), at = Index(x, y, z);
+            if (_air[at] == 0) continue;
+            air += w;
+            light += w * (_shown[at * 4] + (_shown[at * 4 + 1] - 128f) * n.X + (_shown[at * 4 + 2] - 128f) * n.Y + (_shown[at * 4 + 3] - 128f) * n.Z) / 255f;
+        }
+        return (light, air);
+    }
+
     /// <summary>Whether something that stops light is at a spot in the structure's own metres.</summary>
     public bool Stops(Vector3 p) => Holds(p.X / _cell, p.Y / _cell, p.Z / _cell, out int x, out int y, out int z) && _air[Index(x, y, z)] == 0;
 
@@ -424,7 +457,7 @@ public sealed class StructureSky
 
     /// <summary>
     /// Its light into the world's field, for what is in it and isn't its own blocks (sleepers, items, the dirt of its floor): each cell of air
-    /// whose middle is in its box shows its answer there. One in a wall, its own or not, goes on holding none, as the field's own do.
+    /// whose middle is in its box shows its answer there, if it has one (<see cref="Knows"/>). One in a wall, its own or not, goes on holding none, as the field's own do.
     /// </summary>
     public void Into(SkyField f, Transform3D from)
     {
@@ -451,7 +484,7 @@ public sealed class StructureSky
         }
     }
 
-    /// <summary>Its light on the world's metres as it last stood on them: what the field gets in each from <paramref name="Low"/> to <paramref name="High"/>, 0 where its box has no say.</summary>
+    /// <summary>Its light on the world's metres as it last stood on them: what the field gets in each from <paramref name="Low"/> to <paramref name="High"/>, 0 where it has no say: out of its box, or where none of its air is (<see cref="Knows"/>).</summary>
     sealed record Cast(Transform3D From, SInt3 Low, SInt3 High, byte[] Open, uint[] Shown);
 
     Cast _cast;
@@ -462,10 +495,13 @@ public sealed class StructureSky
         {
             if (of.Even(qx, qy, qz, out byte all)) // most are: out in the open, or in the dark
             {
+                if (all == 0 && !of.Knows(qx, qy, qz)) return;
                 (cast.Open[i], cast.Shown[i]) = (all, 0x80808000u | all);
                 return;
             }
-            cast.Open[i] = of.Blend(qx, qy, qz, out float lit, out float wx, out float wy, out float wz);
+            byte open = of.Blend(qx, qy, qz, out float lit, out float wx, out float wy, out float wz);
+            if (open == 0 && lit == 0f && !of.Knows(qx, qy, qz)) return;
+            cast.Open[i] = open;
             cast.Shown[i] = (uint)MathF.Round(lit) | (uint)Way(turn.Row0.X * wx + turn.Row0.Y * wy + turn.Row0.Z * wz) << 8
                 | (uint)Way(turn.Row1.X * wx + turn.Row1.Y * wy + turn.Row1.Z * wz) << 16 | (uint)Way(turn.Row2.X * wx + turn.Row2.Y * wy + turn.Row2.Z * wz) << 24;
             static byte Way(float along) => (byte)Math.Clamp((int)MathF.Round(along + 128f), 0, 255);
@@ -501,6 +537,20 @@ public sealed class StructureSky
         byte even = _even[Index((int)MathF.Floor(fx) - _min.X, (int)MathF.Floor(fy) - _min.Y, (int)MathF.Floor(fz) - _min.Z)];
         all = even == 0xff ? (byte)255 : (byte)0;
         return even != 0;
+    }
+
+    /// <summary>
+    /// Whether any of its air is about a spot it answers for. Where there is none (a corner of the world's air between a wall's face and the ground, whose
+    /// middle is in its cell of rock) it knows nothing of the light there, and what the world's field has stands: that saw its blocks too.
+    /// </summary>
+    bool Knows(float fx, float fy, float fz)
+    {
+        float bx = MathF.Floor(fx), by = MathF.Floor(fy), bz = MathF.Floor(fz), x1 = fx - bx, y1 = fy - by, z1 = fz - bz, weight = 0f;
+        int low = Index((int)bx - _min.X, (int)by - _min.Y, (int)bz - _min.Z), up = _size.X * _size.Z;
+        for (int n = 0; n < 8 && weight <= 1e-4f; n++)
+            if (_air[low + (n & 1) + (n >> 1 & 1) * up + (n >> 2) * _size.X] != 0)
+                weight += ((n & 1) != 0 ? x1 : 1f - x1) * ((n & 2) != 0 ? y1 : 1f - y1) * ((n & 4) != 0 ? z1 : 1f - z1);
+        return weight > 1e-4f;
     }
 
     /// <summary>For each cell as the low one of eight: 0x0f all dark, 0xff all open sky, 0 neither.</summary>
