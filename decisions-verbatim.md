@@ -1007,3 +1007,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (30 Dec), asked 1. "Should combat plating stop looking like bricks? I'd say yes, with a few options drawn for you." and 2. "Should you have to stop before you can shoot while crawling? I'd say yes.": "1. Agree." / "2. Hmm, ideally not. How tall is our guy by default?"
 - To the Director (30 Dec), on the drawings of crawling with a gun up: "Yeah those crawls with guns look pretty bad. Okay, when crawling when we should we can't move."
 - To Planning (30 Dec), asked "Is kneeling to shoot all right, sat back on your heels with both hands on the gun?": "Yes, looks acceptable"
+- To Planning (30 Dec), shown four looks for combat plating (A plate on plate, B solid bars, C folded faces, D keyed plates; Planning's pick D) and asked whether iron plating's rows should be lined up too: "I agree with d, and yes"
