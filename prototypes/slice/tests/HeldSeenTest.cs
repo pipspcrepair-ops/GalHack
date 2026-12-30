@@ -55,7 +55,8 @@ public partial class HeldSeenTest : Node
             Check(false, $"scenario threw: {e}");
             more = false;
         }
-        if (_game?.Suit != null) _game.Suit.Vitals.Health = _game.Suit.Sim.Data.Vitals.Health.Max;
+        // (Both stand here longer than anyone lives through some worlds' heat or cold.)
+        foreach (Sleeper who in _game?.Sleepers.Where(s => s.Suit is { Dead: false }) ?? []) who.Suit.Vitals.Health = who.Suit.Sim.Data.Vitals.Health.Max;
         if (more) return;
         GD.Print(Checks.Failures == 0 ? $"ALL PASSED ({Checks.Passes} checks in {_clock.Elapsed.TotalSeconds:F1} s)" : $"{Checks.Failures} CHECK(S) FAILED ({Checks.Passes} passed)");
         SetPhysicsProcess(false);
@@ -95,6 +96,15 @@ public partial class HeldSeenTest : Node
         foreach (int x in OnALadder()) yield return x;
         _game.QueueFree();
         yield return 0;
+    }
+
+    CrouchRig _pad;
+
+    /// <summary>A level pad with a bulkhead on it, on flat ground this far off, the one before it taken away: on some worlds the flat ground is the same, and its bulkhead stood right behind the next one's doors.</summary>
+    CrouchRig Pad(float off)
+    {
+        _pad?.Clear();
+        return _pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, off, span: 10f));
     }
 
     /// <summary>A slope faced uphill (its rise a metre: 20 degrees) and a step up, m, that what is held may dip into; told, not checked.</summary>
@@ -150,7 +160,7 @@ public partial class HeldSeenTest : Node
     IEnumerable<int> UnderARoof(Sleeper b)
     {
         GD.Print("-- a bow drawn under a low roof --");
-        CrouchRig pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 80f, span: 10f));
+        CrouchRig pad = Pad(80f);
         _game.Survivor.PlaceOutside((pad.Start + Vector3.Back * 3f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         float open = 0f, stood = 0f;
@@ -320,7 +330,7 @@ public partial class HeldSeenTest : Node
     IEnumerable<int> AtAWall(Sleeper b)
     {
         GD.Print("-- against a wall, in a corner, at one, in a low passage and at its dead end --");
-        CrouchRig rig = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 60f, span: 10f));
+        CrouchRig rig = Pad(60f);
         float mid = rig.Start.X, half = CrouchRig.Width / 2f, high = 3.4f;
         var side = new Aabb(new Vector3(mid + 3.9f, rig.Top, rig.Near - 0.5f), new Vector3(1f, high, 2.5f)); // (with the bulkhead, an inner corner)
         var wall = new StaticBody3D { CollisionLayer = GalHack.Physics.Layers.World, CollisionMask = 0, Position = side.GetCenter() };
@@ -621,7 +631,7 @@ public partial class HeldSeenTest : Node
     IEnumerable<int> Follows(Sleeper b)
     {
         foreach (int x in Take("line-rifle")) yield return x;
-        Check(!b.Suit.Dead, $"the other sleeper is alive ({b.Suit.Vitals.Health:F0} health; lost since they came: {string.Join(", ", b.Suit.Lost.Select(l => $"{l.Key} {l.Value:F0}").DefaultIfEmpty("nothing"))}; {_game.Suit.Sim.Data.Vitals.Health.Max:F0} is death)");
+        if (b.Suit.Dead) throw new InvalidOperationException($"SET-UP MISS: the other sleeper is dead (lost since they came: {string.Join(", ", b.Suit.Lost.Select(l => $"{l.Key} {l.Value:F0}"))})");
         b.Holds = new HeldSight("tack-pistol");
         foreach (int x in _drive.Wait(5)) yield return x;
         HeldModel theirs = CharacterModel.HeldOf(_game.FigureOf(b)), ours = CharacterModel.HeldOf(_game.Figure);
@@ -740,7 +750,7 @@ public partial class HeldSeenTest : Node
     IEnumerable<int> BeforeAnOpening(Sleeper b)
     {
         GD.Print("-- right before an opening --");
-        CrouchRig pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 70f, span: 10f));
+        CrouchRig pad = Pad(70f);
         var (wall, doors, near, solid) = Doorways(_game.Zone, pad.Start with { Y = pad.Top });
         Vector3 at = pad.Start with { Z = near + 0.5f };
         _game.Survivor.PlaceOutside((at + Vector3.Back * 6f).ToNumerics());
@@ -799,7 +809,7 @@ public partial class HeldSeenTest : Node
         built.DirtyChunks.Clear();
         float cell = built.Grid.CellSize;
         Survivor me = _game.Survivor;
-        CrouchRig pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 80f, span: 10f));
+        CrouchRig pad = Pad(80f);
         me.PlaceOutside(pad.Start.ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
         var v = Slice.Vessels.Vessel.SpawnBase(_game.Zone, built, (pad.Start + new Vector3(4f, cell * 0.5f, 0f)).ToNumerics(), 0f);
