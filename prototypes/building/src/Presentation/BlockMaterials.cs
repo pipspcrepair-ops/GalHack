@@ -603,10 +603,10 @@ void polymer_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inout
     shade *= 1.0 + (noise3(vec3(uv * 40.0, seed * 9.0)) - 0.5) * 0.07 * fine;
 }
 
-// Iron: small plates, a quarter block each, lapped in staggered rows, a rivet at each plate's corners.
+// Iron: small plates, a quarter block each, in straight rows, a rivet at each plate's corners.
 void iron_detail(vec2 uv, float seed, float fine, inout float shade, inout vec2 slope) {
     float row = floor(uv.y * 4.0);
-    float across = uv.x * 4.0 + mod(row, 2.0) * 0.5;
+    float across = uv.x * 4.0;
     vec2 q = vec2(fract(across), fract(uv.y * 4.0));
     float e = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)) * 0.25;
     shade *= mix(1.0, mix(0.5, 1.0, aastep(0.005, e)), fine);
