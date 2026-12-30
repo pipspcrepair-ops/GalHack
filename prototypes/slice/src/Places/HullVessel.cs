@@ -71,8 +71,8 @@ public sealed partial class HullVessel
         public Plan Plan;
         public ulong Seed;
         public PoiState State;
-        /// <summary>Its collision, worked out where it was built (off the main thread), or null.</summary>
-        public List<GalHack.Physics.ChunkColliders> Colliders;
+        /// <summary>What standing it up takes, worked out where it was built (off the main thread), till it stands.</summary>
+        public Slice.Vessels.Readied Ready;
     }
 
     readonly Plan H;

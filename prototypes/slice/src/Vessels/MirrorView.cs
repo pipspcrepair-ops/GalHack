@@ -25,7 +25,9 @@ public partial class MirrorView : Node3D
     /// <summary>How long it takes to come and go over the last half metre of <see cref="Near"/>, m.</summary>
     const float Fades = 0.6f;
 
-    readonly Dictionary<Vessel, (int Version, List<Glass> Of)> _known = new();
+    /// <summary>The runs of mirrors on each structure met, as its blocks were then; none is kept by it once it has left the game.</summary>
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Vessel, Found> _known = new();
+    sealed record Found(int Version, List<Glass> Of);
     SubViewport _view;
     Camera3D _eye;
     MeshInstance3D _pane;
@@ -65,7 +67,7 @@ void fragment() {
     /// <summary>The runs of mirrors on <paramref name="v"/>, found again only when its blocks change.</summary>
     List<Glass> On(Vessel v)
     {
-        if (_known.TryGetValue(v, out var k) && k.Version == v.Structure.Version) return k.Of;
+        if (_known.TryGetValue(v, out Found k) && k.Version == v.Structure.Version) return k.Of;
         Structure s = v.Structure;
         var of = new List<Glass>();
         var left = new Dictionary<Int3, Block>();
@@ -85,7 +87,7 @@ void fragment() {
             N.Vector3 mid = (new N.Vector3(a.X, a.Y, a.Z) + new N.Vector3(z.X, z.Y, z.Z)) * 0.5f * s.Grid.CellSize;
             of.Add(new Glass(v, mid + front * (Looks.MirrorFace - 0.5f) + up * ((Looks.MirrorLow + Looks.MirrorHigh) * 0.5f - 0.5f), front, up, cells - 2f * Looks.MirrorEdge, Looks.MirrorHigh - Looks.MirrorLow));
         }
-        _known[v] = (s.Version, of);
+        _known.AddOrUpdate(v, new Found(s.Version, of));
         return of;
     }
 

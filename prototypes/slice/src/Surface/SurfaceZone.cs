@@ -819,13 +819,35 @@ public partial class SurfaceZone : Node3D
         if (vessel.IsBase) vessel.LetGoOfGround(); // (its blocks let go of theirs one by one as they went; its rooms go with it)
         foreach (Vessel v in Vessels)
             if (v.Body.Frame == vessel.Body) Riding.Move(v.Body, vessel.Body.Frame);
-        vessel.Attached.Detach();
-        Physics.Unregister(vessel.Body);
+        TakeOut(vessel);
         vessel.Drawn.Leave();
-        vessel.Node.TreeExiting += vessel.HullShapes.Free; // (as its body goes, at the frame's end)
-        vessel.Cabin.TreeExiting += vessel.Cabin.Shapes.Free;
         vessel.Node.QueueFree();
         vessel.Cabin.QueueFree();
+    }
+
+    /// <summary>A vessel out of the world's play: off its lists, its body out of the physics, its shapes to go with its nodes.</summary>
+    void TakeOut(Vessel vessel)
+    {
+        vessel.Attached.Detach();
+        Physics.Unregister(vessel.Body);
+        vessel.Node.TreeExiting += vessel.HullShapes.Free; // (as its body goes, at the frame's end)
+        vessel.Cabin.TreeExiting += vessel.Cabin.Shapes.Free;
+    }
+
+    /// <summary>
+    /// Lets go of a wreck nobody is near and nothing is in or on (<see cref="Hulks"/>, which asks): out of play at once, whole and unseen, and freed over the
+    /// frames after (<see cref="Slice.Places.GoingDown"/>). It isn't gone (<see cref="Remove"/>): its record says how it stands, or its plan makes it the same, and nothing is reported.
+    /// </summary>
+    internal void LetGo(Vessel vessel, Slice.Places.GoingDown into)
+    {
+        if (!Vessels.Contains(vessel)) return;
+        TakeOut(vessel);
+        vessel.Drawn.Visible = false;
+        foreach (Node n in new Node[] { vessel.Drawn, vessel.Node, vessel.Cabin })
+        {
+            n.ProcessMode = ProcessModeEnum.Disabled;
+            into.Add(n, vessel.Name);
+        }
     }
 
     public Vessel VesselOf(Body body)
@@ -945,7 +967,7 @@ public partial class SurfaceZone : Node3D
     /// <summary>
     /// A tick's collision still to build: <see cref="ShapesPerTick"/> chunks of the one of its <see cref="Vessels"/> with any to build that is nearest a sleeper
     /// (by where both are this tick, so on every machine; the first of them where nobody is): what somebody could touch never waits behind a crash site further off. At
-    /// most one structure's compound goes into the physics space a tick (its last chunk's, <see cref="Vessel.BuildPendingShapes"/>); and the next deco
+    /// most one compound goes into the physics space a tick (a structure's hull once its last chunk is built, its cabin the tick after, <see cref="Vessel.BuildPendingShapes"/>); and the next deco
     /// piece one came with is stood up.
     /// </summary>
     public void BuildShapes()
@@ -954,10 +976,11 @@ public partial class SurfaceZone : Node3D
         Vessel next = Nearest(static v => v.PendingShapes);
         if (next == null) return;
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        bool chunks = next.PendingChunks > 0;
         next.BuildPendingShapes(ShapesPerTick); // (all of it in, it tells what stands on it: TurnedSolid)
         double ms = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         ShapesWorstTickMs = Math.Max(ShapesWorstTickMs, ms);
-        if (next.PendingShapes > 0) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
+        if (chunks) ShapesWorstChunksMs = Math.Max(ShapesWorstChunksMs, ms);
     }
 
     /// <summary>Of its <see cref="Vessels"/> with any to come, the one nearest a sleeper.</summary>

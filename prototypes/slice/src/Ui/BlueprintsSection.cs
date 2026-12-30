@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using DiegeticUi.Theme;
 using GalHack.Items;
 using GalHack.Items.Bridge;
@@ -38,6 +39,8 @@ public sealed class BlueprintsSection : IMenuSection
     static Palette C => UiTheme.Colors;
     readonly Game.Game _game;
     BlueprintLibrary _library;
+    /// <summary>The library being read, on a worker from the moment the menu is made, while the world loads.</summary>
+    readonly Task<BlueprintLibrary> _reading;
     BlueprintPreview _preview;
     string _selected;
     /// <summary>The half-built craft picked in the list, by its ID, or 0 for a blueprint of the library's.</summary>
@@ -62,19 +65,25 @@ public sealed class BlueprintsSection : IMenuSection
     /// <summary>The bottom of the library's column, left clear for the alerts' row (the toolbar's line at the far left).</summary>
     const float AlertsRoom = 140f;
 
-    public BlueprintsSection(Game.Game game) => _game = game;
+    public BlueprintsSection(Game.Game game)
+    {
+        _game = game;
+        GameData data = GameData.Shared;
+        _reading = Task.Run(() => new BlueprintLibrary(data, Units.StandardGravity));
+    }
+
     public Vector2 PreferredSize => new(1560, 790);
 
-    /// <summary>
-    /// The library, read when first wanted and again when the zone's gravity changes, since its numbers are on that
-    /// gravity (tests point its saved folder elsewhere, and keep it).
-    /// </summary>
+    /// <summary>It is read: opening the tab waits for nothing.</summary>
+    public bool Read => _reading.IsCompleted;
+
+    /// <summary>The library, its numbers on the zone's gravity (asked for before the worker has read it, it waits for the rest).</summary>
     public BlueprintLibrary Library
     {
         get
         {
-            float g = _game.Zone.Physics.Zone.Strength;
-            if (_library == null || _library.Gravity != g) _library = new BlueprintLibrary(_game.Zone.Data, g, _library?.Folder);
+            _library ??= _reading.GetAwaiter().GetResult();
+            _library.On(_game.Zone.Physics.Zone.Strength);
             return _library;
         }
     }
@@ -328,14 +337,14 @@ public sealed class BlueprintsSection : IMenuSection
         float y = Numbers(g, r, "NUMBERS", numbers);
 
         // What it takes: each block item, how many, what you carry, and its lock; and apart from it, for one that comes with its cargo, what that takes.
-        Bill cost = BlueprintLibrary.Cost(_game.Zone.Data.Items, e.Plan);
+        Bill cost = e.Cost;
         List<string> locked = Creative ? new List<string>() : Locked(e);
         BillRow Family((string BlockId, int Count) f)
         {
             ItemDef item = _game.Zone.Data.Items.BlockItem(f.BlockId) ?? (_game.Zone.Data.Items.TryGet(f.BlockId, out ItemDef part) ? part : null); // (a force field's component is no block)
             return new BillRow(item, item?.Name ?? e.Plan.Catalogue.Type(f.BlockId).Name, f.Count, item == null ? 0 : _game.Pack[item.Id], Locked: locked.Contains(f.BlockId));
         }
-        Bills(g, r, y, e.Families.Select(Family).ToList(), $"{cost.Sum(kv => kv.Value):N0} BLOCKS", Stocked(e) ? CargoRows(e, cost) : new(), $"{Cargo.All(e.Cargo).Total:N0} ITEMS");
+        Bills(g, r, y, e.Families.Select(Family).ToList(), $"{cost.Sum(kv => kv.Value):N0} ITEMS", Stocked(e) ? CargoRows(e, cost) : new(), $"{Cargo.All(e.Cargo).Total:N0} ITEMS");
 
         // How it comes, if it has cargo to come with, then PLACE.
         if (e.Cargo.Count > 0) Toggle(g, r, Stocked(e), stocked => Comes(e, stocked));
@@ -352,7 +361,7 @@ public sealed class BlueprintsSection : IMenuSection
         numbers.Add(("DISTANCE", $"{Away(v):N0} m", C.Text));
         float y = Numbers(g, r, b.Done ? "BUILT" : "BUILDING", numbers);
         var (hull, cargo) = Owed(v);
-        Bills(g, r, y, hull, $"{hull.Sum(row => row.Count):N0} BLOCKS LEFT", cargo, b.Done ? "" : $"{b.Loading?.Left ?? 0:N0} ITEMS LEFT");
+        Bills(g, r, y, hull, $"{hull.Sum(row => row.Count):N0} ITEMS LEFT", cargo, b.Done ? "" : $"{b.Loading?.Left ?? 0:N0} ITEMS LEFT");
         if (b is { Done: false, Loading.Done: false }) Toggle(g, r, b.Stocked, stocked => _game.Builder.ComeEmpty(v, !stocked));
         float end = b.Done ? r.Size.X : 110;
         if (!b.Done && g.Button("bp:goon", new Rect2(r.Position.X, r.End.Y - 60, r.Size.X - end - 6, 58), "GO ON", C.Good, size: 22)) GoOn(v);
@@ -571,7 +580,7 @@ public sealed class BlueprintsSection : IMenuSection
         if (t != null)
         {
             g.Text("STRUCTURE", inner.Position + new Vector2(0, 56), C.Dim, 14);
-            g.TextIn($"{t.Name.ToUpperInvariant()} · {ModeLabel(t.Structure.Mode)} · {t.Structure.Count:N0} BLOCKS",
+            g.TextIn($"{t.Name.ToUpperInvariant()} · {ModeLabel(t.Structure.Mode)} · {t.Structure.BlockCount:N0} BLOCKS",
                 new Rect2(inner.Position.X + 130, inner.Position.Y + 50, inner.Size.X - 130, 26), C.Text, 15, HorizontalAlignment.Right, UiTheme.Mono);
         }
         g.Text("NAME", inner.Position + new Vector2(0, 104), C.Dim, 14);

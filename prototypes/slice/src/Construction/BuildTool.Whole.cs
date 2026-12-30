@@ -134,7 +134,7 @@ public sealed partial class BuildTool
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
         foreach (CargoLot lot in job.Cargo ?? Array.Empty<CargoLot>()) v.PutIn(lot.At, lot.Items);
-        Placed += s.Count;
+        Placed += s.BlockCount;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
         Started?.Invoke(v);

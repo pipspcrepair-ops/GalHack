@@ -262,7 +262,7 @@ public partial class DecoGoesTest : FocusScene
         var site = lib.Sites.Values.First(s => s.Parts.Count > 0 && s.Parts[0].Arg("what") == "capital");
         var plan = CapitalHull.Plan(lib.Kits[site.Style], WorldProfile.Parse(site.Parts[0].Arg("tech", "mid")), new CapitalHull.Spec("liner", "huge", "long"), seed);
         Slice.Places.HullVessel.Result hull = Slice.Places.Hulks.Build(plan, _game.Zone.Data.Catalogue, PoiState.Abandoned, seed, _game.Zone.Decor).MaxBy(r => r.Decor.Count);
-        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, hull.Structure, spot.ToNumerics() + new N.Vector3(0f, 60f, 0f), N.Quaternion.Identity, hull.Colliders, seed);
+        Vessel v = Vessel.SpawnGroundWreck(_game.Zone, hull.Structure, spot.ToNumerics() + new N.Vector3(0f, 60f, 0f), N.Quaternion.Identity, Readied.Of(hull.Structure), seed);
         foreach (int x in v.DressSteps(hull.Decor, _game.Zone.Decor)) yield return x;
         Structure s = v.Structure;
         GD.Print($"  (timed on {s.Name}: {s.BlockCount} blocks, {v.Decos.Count} pieces, {v.Decos.Sum(d => d.Footing.Count)} blocks they are set against)");
