@@ -887,14 +887,15 @@ public sealed partial class HumanRig : Rig
     public override void Hang(Transform3D[] pose)
     {
         if (_string0 < 0 || _string1 < 0) return;
-        Transform3D bow = _prop >= 0 ? pose[_prop] : CarriedAt;
         if (!_bowman)
         {
-            pose[_string0] = pose[_string1] = Collapsed(bow.Origin);
-            if (_arrow >= 0) pose[_arrow] = Collapsed(bow.Origin);
+            // (Inside the trunk: what goes by every piece, as a seat's fit does, finds nothing there that the body isn't. Where a bow would be is in the chair of one who sits.)
+            pose[_string0] = pose[_string1] = Collapsed(pose[_body].Origin);
+            if (_arrow >= 0) pose[_arrow] = pose[_string0];
             Drawn = false;
             return;
         }
+        Transform3D bow = _prop >= 0 ? pose[_prop] : CarriedAt;
         int hand = _handP[HandMake.Shapes + (int)_handShape[1]];
         Vector3 fist = hand >= 0 ? pose[hand] * (HandMake.Fist * _handSize[1]) : FistOf(1);
         Vector3 rest = bow * new Vector3(0f, 0f, HumanBody.BowTip(_f, 1).Z), nock = rest.Lerp(fist, _pull);
