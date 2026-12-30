@@ -408,24 +408,7 @@ public partial class DaylightTest : Node
     }
 
     /// <summary>How lit a face of its blocks is drawn by its own light, as their shader works it out (BlockMaterials' day_at).</summary>
-    static float Facing(StructureSky sky, Vector3 p, Vector3 n)
-    {
-        byte[] shown = (byte[])Of(sky, "_shown"), air = (byte[])Of(sky, "_air");
-        var (min, size) = ((Int3)Of(sky, "_min"), (Int3)Of(sky, "_size"));
-        Vector3 at = p + n * 0.5f - new Vector3(min.X, min.Y, min.Z), low = at.Floor();
-        float sum = 0f, by = 0f;
-        for (int i = 0; i < 8; i++)
-        {
-            Vector3 c = (low + new Vector3(i & 1, i >> 1 & 1, i >> 2)).Clamp(Vector3.Zero, new Vector3(size.X - 1, size.Y - 1, size.Z - 1)), off = Vector3.One - (at - low - new Vector3(i & 1, i >> 1 & 1, i >> 2)).Abs();
-            int k = ((int)c.Y * size.Z + (int)c.Z) * size.X + (int)c.X;
-            if (air[k] == 0) continue;
-            float w = off.X * off.Y * off.Z;
-            by += w;
-            sum += w * (shown[k * 4] + new Vector3(shown[k * 4 + 1] - 127.5f, shown[k * 4 + 2] - 127.5f, shown[k * 4 + 3] - 127.5f).Dot(n)) / 255f;
-        }
-        float lit = by > 0.002f ? Math.Clamp(sum / by, 0f, 1f) : 0f;
-        return lit * lit;
-    }
+    static float Facing(StructureSky sky, Vector3 p, Vector3 n) => sky.Facing(p, n);
 
     // ---- Lifting off and setting down ----------------------------------------------------------------
 
