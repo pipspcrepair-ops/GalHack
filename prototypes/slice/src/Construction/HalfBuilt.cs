@@ -164,7 +164,7 @@ public sealed class HalfBuilt
     /// <summary>An empty structure with a plan's mode, gravity and paints (so its blocks' paint slots mean the same).</summary>
     public static Structure Like(Structure plan)
     {
-        var s = new Structure(plan.Catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn };
+        var s = new Structure(plan.Catalogue) { Name = plan.Name, Mode = plan.Mode, GravityOn = plan.GravityOn, Bar = (string[])plan.Bar?.Clone() };
         for (int i = 1; i < plan.Palette.Count; i++) s.Palette.Intern(plan.Palette[(ushort)i], plan.Palette.NameOf((ushort)i));
         return s;
     }

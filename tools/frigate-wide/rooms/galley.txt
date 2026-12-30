@@ -1,0 +1,74 @@
+# The galley: the work places in recesses, each under its own set-in lamp.
+# shells\galley-2-recesses.png; paper.md 16, page 2; galley.py recess
+in "Galley"
+view "Galley" 1 7 -2 -4 8.2 -1.5
+view "Galley" -3 7 -1 1.5 8.3 -3
+
+out -4 7 -3 shelf
+out -1 7 -3 counter-1x1x1
+out 0 7 -3 counter-1x1x1
+out -4 7 -2 refrigeration
+out -4 7 0 replicator-galley
+out -3 7 0 counter-2x1x1
+out -1 7 0 sink
+out 0 7 0 fridge
+out -1..0 9 0 base-block
+
+block -4 7 -3 counter-1x1x1 b rot=+y+x
+block -1 7 -3 sink b rot=+y+z
+block 0 7 -3 fridge rot=+y+z
+block -4 7 -2 replicator-galley rot=+y+x
+block -4 7 -1 counter-1x1x1 b rot=+y+x
+block -4 7 0 base-block
+block -3 7 0 refrigeration
+block -2 7 0 counter-2x1x1 b
+block 0 7 0 shelf b
+block -4 8 0 base-block
+block -4 9 -3 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -2 9 -3 light rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -4 9 -2 base-block
+block -4 9 -1 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -4..-3 9 0 base-block
+block -2 9 0 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block -1 9 0 light c rot=+z-y light=ffe2b0:steady:0.5:0:-1
+block 0 9 0 base-block
+
+# ---- colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the mess's walls carried on, but a pale stone floor to wash down
+# light on its floor, darkest / middle / brightest: today 1.23 / 2.08 / 2.47, here 0.47 / 0.87 / 1.08
+# whole blocks, by side
+face -4..0 6 -3..-1 +y paint=b9b4a6 lined=+y:c11
+face -3..0 6 0 +y paint=b9b4a6 lined=+y:c11
+face -5 8 -3..-1 +x paint=bone lined=+x:s02
+face -4 8 0 +x paint=bone lined=+x:s02
+face -4 9 -2 +x paint=bone lined=+x:s02
+face -5 7 -3..-1 +x paint=64493a lined=+x:s02
+face -4 7 0 +x paint=64493a lined=+x:s02
+face 1 8 0 -x paint=bone lined=-x:s02
+face 1 7 0 -x paint=64493a lined=-x:s02
+face -4 8 -4 +z paint=bone lined=+z:s02
+face -1..0 8..9 -4 +z paint=bone lined=+z:s02
+face -3..-2 9 -4 +z paint=bone lined=+z:s02
+face -4 7 -4 +z paint=64493a lined=+z:s02
+face -1..0 7 -4 +z paint=64493a lined=+z:s02
+face -4 8 0 -z paint=bone lined=-z:s02
+face -3..0 8 1 -z paint=bone lined=-z:s02
+face -3 9 0 -z paint=bone lined=-z:s02
+face 0 9 0 -z paint=bone lined=-z:s02
+face -4 7 0 -z paint=64493a lined=-z:s02
+face -3..0 7 1 -z paint=64493a lined=-z:s02
+face -4 9 -2 -y paint=bone lined=-y:s03
+face -3 9 0 -y paint=bone lined=-y:s03
+face 0 9 0 -y paint=bone lined=-y:s03
+face -3..0 10 -3 -y paint=bone lined=-y:s03
+face -3..0 10 -1 -y paint=bone lined=-y:s03
+# thin shapes
+face -3..-1 9 -2 all paint=bone
+face 0 9 -2 -x paint=bone
+face 0 9 -2 +y paint=bone
+face 0 9 -2 -y paint=bone
+face 0 9 -2 +z paint=bone
+face 0 9 -2 -z paint=bone
+# lamps
+out -2 9 -1 light
+block -2 9 -1 light rot=+z-y light=ffe2b0:steady:0.5:0:-1

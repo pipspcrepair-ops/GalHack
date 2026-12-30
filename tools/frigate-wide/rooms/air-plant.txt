@@ -1,0 +1,108 @@
+# The air plant and the main hold, one room: the wall between them out, one round air main over the life support and the stores.
+# shells\owner\air-2-main.png; paper.md 32, page 2; airroom.py shut. The main is there for the look only. The owner, 25 Dec: "It can come out, and it's fine that people can look in"; the page: "Yes, they both look good."
+# Not as drawn: the lamp (-3,5,-6) is a step higher, so that the ways to the lobby and the reactor room have 0.22 on the floor (the coordinator, 25 Dec); as drawn they had 0.11 to 0.16.
+in "Air plant"
+box "Air plant" -18..-12 2..5 -7..-3
+joined "Air plant" "Main hold"
+view "Air plant" -9 2 -5 -17 3.4 -4
+view "Air plant" -17 2 -7 -17 3.2 -4
+view "Air plant" -13 2 -6 -13.5 3.2 -3.5
+view "Main hold" -7 2 -7 -9.4 3.1 -2.9
+view "Main hold" -2 2 -6 -10 3.2 -4
+view "Main hold" -3 2 0 -4.6 3.35 -6.5
+
+out -12 2 -7 door-plain-2x2x1
+out -12 2 -5..-3 combat-plated
+out -12 3 -5..-3 combat-plated
+out -12 4 -7..-3 combat-plated
+out -12 5 -7..-3 combat-plated
+out -14 5 -6 light
+out -9 5 -5 light
+out -4 5 -5 light
+out -14 5 -4 light
+out -9 5 -2 light
+out -4 5 -2 light
+
+block -12 2 -4 base-block cylinder rot=+y+x
+block -5 2 -4 base-block cylinder rot=+y+x
+block -2 2 -4 base-block cylinder rot=+y+x
+block -12 2 -3 base-block
+block -5 2 -3..0 base-block
+block -2 2 -3..0 base-block
+block -12 3 -4 base-block cylinder rot=+y+x
+block -5 3 -4 base-block cylinder rot=+y+x
+block -2 3 -4 base-block cylinder rot=+y+x
+block -12 3 -3 base-block
+block -5 3 -3..0 base-block
+block -2 3 -3..0 base-block
+block -12 4 -4 base-block cylinder rot=+y+x
+block -5 4 -4 base-block cylinder rot=+y+x
+block -2 4 -4 base-block cylinder rot=+y+x
+block -15 4 -3 light light=e6edf4:steady:0.5:0
+block -12 4 -3 base-block
+block -5 4 -3..0 base-block
+block -2 4 -3..0 base-block
+block -4 4 0 light light=e6edf4:steady:0.5:0:-1
+block -3 4 0 light light=e6edf4:steady:0.5:0:-1
+block -18..-9 5 -7 base-block cove rot=-y+z
+block -4..-2 5 -7 base-block cove rot=-y+z
+block -17 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
+block -13 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0:-1
+block -10 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
+block -7 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
+block -3 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
+block -15..-14 5 -4 base-block cylinder rot=+x+y
+block -13..-12 5 -4 base-block cylinder-tee rot=+x+y
+block -11..-6 5 -4 base-block cylinder rot=+x+y
+block -5 5 -4 base-block cylinder-tee rot=+x+y
+block -4..-3 5 -4 base-block cylinder rot=+x+y
+block -2 5 -4 base-block cylinder-elbow rot=+x+y
+block -14..-5 5 -3 base-block
+block -4 5 -3..0 base-block cove rot=-y+x
+block -3 5 -3..0 base-block cove rot=-y-x
+block -2 5 -3..0 base-block
+block -11..-5 5 -2..0 base-block
+
+# behind the container's side, where the two rooms' colours of today met
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# working grey, dark ceiling; the big round air main is pale, not red, so it is no second reactor room
+# light on its floor, darkest / middle / brightest: today 0.03 / 0.18 / 0.38, here 0.25 / 0.43 / 0.59
+# whole blocks, by side
+face -18..-12 1 -7 +y paint=5b6068 lined=+y:c13
+face -18..-13 1 -6..-3 +y paint=5b6068 lined=+y:c13
+face -12 1 -5..-4 +y paint=5b6068 lined=+y:c13
+face -15 1 -2 +y paint=5b6068
+face -19 2..5 -7..-3 +x paint=7e7a76 lined=+x:h11
+face -16 2..3 -2 +x paint=7e7a76
+face -14 2..3 -2 -x paint=7e7a76
+face -12 2..4 -3 -x paint=7e7a76 lined=-x:h11
+face -14 5 -3 -x paint=7e7a76 lined=-x:h11
+face -18..-12 2..5 -8 +z paint=7e7a76 lined=+z:h11
+face -12 2..5 -3 -z paint=7e7a76 lined=-z:h11
+face -18..-16 2..5 -2 -z paint=7e7a76 lined=-z:h11
+face -14..-13 2..4 -2 -z paint=7e7a76 lined=-z:h11
+face -15 4..5 -2 -z paint=7e7a76 lined=-z:h11
+face -14..-13 5 -3 -z paint=7e7a76 lined=-z:h11
+face -14..-13 5 -3 -y paint=3a4150 lined=-y:c13
+face -18..-12 6 -7..-4 -y paint=3a4150 lined=-y:c13
+face -18..-15 6 -3 -y paint=3a4150 lined=-y:c13
+face -15 4 -2 -y paint=7e7a76
+# thin shapes
+face -18..-13 5 -7 all paint=3a4150
+face -15..-13 5 -4 all paint=c9cdd1
+face -12 5 -7 -x paint=3a4150
+face -12 5 -7 +y paint=3a4150
+face -12 5 -7 -y paint=3a4150
+face -12 5 -7 +z paint=3a4150
+face -12 5 -7 -z paint=3a4150
+face -12 2..5 -4 +x paint=c9cdd1          # (the side the main hold sees)
+face -12 2..5 -4 -x paint=c9cdd1
+face -12 2..5 -4 +y paint=c9cdd1
+face -12 2..5 -4 -y paint=c9cdd1
+face -12 2..5 -4 +z paint=c9cdd1
+face -12 2..5 -4 -z paint=c9cdd1
+# under the floor lines
+face -12 1 -6 +y base=3a4150 lined=+y:c13
+# doors, this side
+face -15 2 -2 -z paint=yellow

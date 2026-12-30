@@ -1,0 +1,19 @@
+# Grav shaft 2: colours and lamps (the ship as one set, step-a/colours-2.txt, 27 Dec)
+in "Grav shaft 2"
+view "Grav shaft 2" 7 7 -9 7.6 9.6 -12
+
+# the edge one could fall from is yellow
+# light on its floor, darkest / middle / brightest: today 0.00 / 0.25 / 0.32, here 0.29 / 0.57 / 0.63
+# whole blocks, by side
+face 6 6 -9 +y paint=5b6068
+face 5 7..9 -9 +x paint=7e7a76 lined=+x:h10
+face 5 12 -11..-10 +x paint=7e7a76 lined=+x:h10
+face 9 7..9 -11..-9 -x paint=7e7a76 lined=-x:h10
+face 9 10..12 -11..-10 -x paint=7e7a76 lined=-x:h10
+face 6..8 12 -12 +z paint=yellow lined=+z:h10
+face 6..8 10..12 -9 -z paint=7e7a76 lined=-z:h10
+face 6..8 10 -9 -y paint=3a4150 lined=-y:s03
+# under the floor lines
+face 7..8 6 -9 +y base=3a4150
+# doors, this side
+face 6 7 -8 -z paint=747a82

@@ -1,0 +1,63 @@
+# Cabin 1: the berth, a hollow along the hull with the bed in it.
+# shells\cabin-3-berth.png; paper.md 17, page 3, the window as built (28); cabin.py beside(1). The lamps keep the cabins' warm colour and step of today; the two on the walls are strips, not caged ones, which stood out over the desk (the owner, 27 Dec)
+in "Cabin 1"
+view "Cabin 1" 24 7 -5 27 7.8 -5.4
+view "Cabin 1" 25 7 -6 23 8 -4.6
+
+out 26 7 -7 desk-1x1x1
+out 24 7 -6 deco floor-rug
+out 26 7 -6 seat
+out 26 7 -5 bed
+out 25 7 -4 planter
+out 25 8 -7 light
+out 26 8 -7 shelf
+out 26 9 -6..-5 base-block
+out 26 9 -4 light
+
+block 24 7 -7 desk-1x1x1 c rot=+y+z
+block 25 7 -7 shelf e rot=+y+z                       # the ship's display over a cupboard, beside the desk (the owner, 29 Dec)
+block 26 7 -7 base-block slope-2-high rot=+y+z
+block 24 7 -6 seat c
+block 26 7 -6 bed c
+block 25 7 -4 chest b
+block 26 7 -4 base-block slope-2-high
+block 24 8 -7 light d rot=+y+z light=ffcf8f:steady:0.5:0:-1
+block 26 8 -4 light d light=ffcf8f:steady:0.5:0:-1
+block 26 9 -7 base-block slope-2-high rot=-y+z
+block 26 9 -6..-5 base-block half rot=-y-z
+block 26 9 -4 base-block slope-2-high rot=-y-z
+
+# carpet, the lounge's brown, on every floor block one sees: the owner's yes, 25 Dec
+face 24..25 6 -7 +y paint=7a5040 lined=+y:k00
+face 24..26 6 -6..-5 +y paint=7a5040 lined=+y:k00
+face 24..25 6 -4 +y paint=7a5040 lined=+y:k00
+face 27 7 -7..-4 +y lined=+y:s00                 # the window's sill, as on the bridge
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# as the owner saw it: bone over brown, rust carpet, yellower lamps
+# light on its floor, darkest / middle / brightest: today 0.70 / 0.98 / 1.05, here 0.70 / 0.98 / 1.05
+# whole blocks, by side
+face 23 8..9 -7..-6 +x paint=bone lined=+x:s02
+face 23 8..9 -4 +x paint=bone lined=+x:s02
+face 23 9 -5 +x paint=bone lined=+x:s02
+face 23 7 -7..-6 +x paint=64493a lined=+x:s02
+face 23 7 -4 +x paint=64493a lined=+x:s02
+face 27 9 -7..-4 -x paint=bone lined=-x:s02
+face 27 7 -7..-4 -x paint=64493a lined=-x:s02
+face 24..27 8 -8 +z paint=bone lined=+z:s02
+face 24..25 9 -8 +z paint=bone lined=+z:s02
+face 24..25 7 -8 +z paint=64493a lined=+z:s02
+face 24..27 8 -3 -z paint=bone lined=-z:s02
+face 24..25 9 -3 -z paint=bone lined=-z:s02
+face 24..25 7 -3 -z paint=64493a lined=-z:s02
+face 27 9 -7..-4 -y paint=bone lined=-y:s13
+face 25 10 -7..-4 -y paint=bone lined=-y:s13
+# thin shapes
+face 26 7 -7 all paint=64493a
+face 26 7 -4 all paint=64493a
+face 24 9 -7..-4 all paint=bone
+face 26 9 -7..-4 all paint=bone
+
+# set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
+out 24 7 -4 locker
+block 24 7 -4 locker b
