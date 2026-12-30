@@ -25,9 +25,10 @@ namespace Slice.Tests;
 /// - Three crates stacked at 5 g, the most any world has: they come to rest and stay there.
 /// - A sleeping pile wakes at once when one of it is struck, pushed over its friction or dug under, all of it, and nothing that
 ///   doesn't touch it; what lies on a landed craft wakes as it lifts off. (Wind on a thing at rest: WindTest, LooseTest.)
+/// - A long wreck asleep across a hollow wakes when the ground under one end is dug away, far from its middle, and that end comes down.
 /// - Sixty loose things in ten piles all sleep; what they cost a tick, while they settle and once they sleep, is printed.
 ///
-/// Run: tools\test.ps1 -Scene res://tests/RestTest.tscn [-Extra '--part=alone|stack|wake|yard','--ticks=36000','--shots=DIR']
+/// Run: tools\test.ps1 -Scene res://tests/RestTest.tscn [-Extra '--part=alone|stack|wake|yard|undermined','--ticks=36000','--shots=DIR']
 /// (--shots with -Window saves each group as it lies, what has moved over a millimetre drawn in red where it lay.)
 /// </summary>
 public partial class RestTest : FocusScene
@@ -216,6 +217,7 @@ public partial class RestTest : FocusScene
         if (part is "all" or "stack") foreach (int x in Stacks()) yield return x;
         if (part is "all" or "yard") foreach (int x in Yard()) yield return x;
         if (part is "all" or "wake") foreach (int x in Wakes()) yield return x;
+        if (part is "all" or "undermined") foreach (int x in Undermined()) yield return x;
         if (part is "all" or "wake" or "back") foreach (int x in LiftOff()) yield return x;
     }
 

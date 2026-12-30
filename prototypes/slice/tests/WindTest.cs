@@ -27,7 +27,8 @@ namespace Slice.Tests;
 /// ground: a hurricane slides a standing survivor but not a crouched one; a tornado tosses a landed
 /// light craft, which lands with hull damage where it strikes, and leaves a hover tank where it is;
 /// a fling's landing hurts in full, and firing the jetpack on the way down lands you slower; the
-/// jetpack can't fight out of a strong core; creatures are thrown by their mass.
+/// jetpack can't fight out of a strong core; creatures are thrown by their mass. --part=far: only craft and a loose piece
+/// nobody is near.
 ///
 /// Run: --headless --fixed-fps 60 --quit-after 72000 --path prototypes/slice res://tests/WindTest.tscn
 /// </summary>
@@ -83,6 +84,13 @@ public partial class WindTest : Node
         foreach (int x in _drive.Wait(30)) yield return x;
         _home = Me.WorldFeet;
 
+        bool all = !OS.GetCmdlineUserArgs().Contains("--part=far");
+        if (all) foreach (int x in Near()) yield return x;
+        foreach (int x in WithNobodyNear()) yield return x;
+    }
+
+    IEnumerable<int> Near()
+    {
         MassTable();
         foreach (int x in Footing()) yield return x;
         foreach (int x in TossedCraft()) yield return x;
@@ -157,9 +165,8 @@ public partial class WindTest : Node
             if (g.Forest < 0.05f && Regions.High(Sim.Data.Regions, g) < 0.05f) return p;
             if (g.Forest < leastWood) (leastWood, best) = (g.Forest, p); // the least wooded there is, on a world of woods
         }
-        if (best is { } wooded) return wooded;
-        Fail($"SET-UP MISS: no flat dry ground within 670 m of {near}");
-        return near;
+        // (None within 670 m, on islands all of canyons say: the nearest anywhere on the world.)
+        return best ?? new Playthrough(_game).FlatSpot(near, clear is { } off ? Apart + near.DistanceTo(off) : 0f);
     }
 
     /// <summary>How far the survivor stands from what a part throws about, m: out of the tornado's own reach.</summary>
@@ -568,6 +575,81 @@ public partial class WindTest : Node
     }
 
     static float TiltOf(N.Quaternion q) => N.Vector3.Transform(N.Vector3.UnitY, q).ToGodot().AngleTo(Vector3.Up);
+
+    static readonly System.Reflection.MethodInfo _spawnLoose = typeof(Vessel).GetMethod("SpawnLoose", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+    /// <summary>
+    /// Where nobody is near and no ground is solid: a tornado takes a parked craft, its power on or off, as it does one beside a sleeper (the first), whether or not something has changed beside it since. A loose piece
+    /// held there stays where it lies, off the weather (SurfaceZone.Held).
+    /// </summary>
+    IEnumerable<int> WithNobodyNear()
+    {
+        if (Sim.IsStill)
+        {
+            GD.Print("  (no air there: no tornado to take anything)");
+            yield break;
+        }
+        var taken = new List<(float Went, string How)>();
+        foreach (string what in new[] { "one beside a sleeper", "a craft parked", "a craft without power", "a craft something has changed beside", "a craft without power something has changed beside", "a loose piece" })
+        {
+            Calm();
+            float off = taken.Count == 0 ? 25f : 180f;
+            // (Between lava and water the open ground nearest a point may be a long way from it: the spot with some about as far from it as the case asks, beside it and well off.)
+            Vector3? Round(Vector3 p, float d) => Enumerable.Range(0, 12).Select(k => OpenNear(p + new Vector3(MathF.Cos(k * MathF.Tau / 12f), 0f, MathF.Sin(k * MathF.Tau / 12f)) * d))
+                .Where(q => MathF.Abs(new Vector2(q.X - p.X, q.Z - p.Z).Length() - d) < 0.4f * d).Select(q => (Vector3?)q).FirstOrDefault();
+            Vector3 at = default, stands = default;
+            bool there = false;
+            for (int k = 0; k < 6 && !there; k++)
+            {
+                at = OpenSpot(-120f + 160f * taken.Count + 640f * k, 420f);
+                if (Round(at, 25f) is not { } beside || Round(at, off) is not { } where) continue;
+                (stands, there) = (where, true);
+                Me.PlaceOutside((beside + Vector3.Up * 0.1f).ToNumerics());
+            }
+            if (!there) throw new InvalidOperationException($"SET-UP MISS: no open spot with more of it 25 and {off:F0} m off");
+            foreach (int x in _drive.UntilSettled()) yield return x;
+            Vessel v;
+            if (what == "a loose piece")
+            {
+                var s = new Structure(Zone.Data.Catalogue) { Name = "Plate" };
+                for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) s.Set(new Int3(x, 0, z), Building.Make(s, Zone.Data.Catalogue.Type("iron-plated")));
+                v = (Vessel)_spawnLoose.Invoke(null, new object[] { Zone, s, (at + Vector3.Up * 1.5f).ToNumerics(), N.Quaternion.Identity, 0UL });
+            }
+            else
+            {
+                Structure plan = TestRows.Ours(Zone.Data.Blueprint(Zone.Data.Rules.Build.StarterBlueprint));
+                v = Vessel.Spawn(Zone, plan, (at + Vector3.Up * 3f).ToNumerics(), 0f, landed: true);
+                foreach (int x in _drive.Wait(90)) yield return x;
+                v.PowerOn = !what.Contains("without power");
+            }
+            foreach (int x in _drive.Wait(240)) yield return x;
+            Me.PlaceOutside((stands + Vector3.Up * 0.1f).ToNumerics());
+            foreach (int x in _drive.UntilSettled()) yield return x;
+            bool Solid() => Zone.Streamer.CollidesUnder(v.Body.WorldRound.Min.ToGodot(), v.Body.WorldRound.Max.ToGodot());
+            for (int t = 0; t < 1800 && Solid() != off < 100f; t++) yield return 0;
+            if (Solid() != off < 100f) throw new InvalidOperationException($"SET-UP MISS: the ground under it is {(Solid() ? "still" : "not")} solid with the sleeper {(Me.WorldFeet - v.Body.WorldPosition.ToGodot()).Length():F0} m off");
+            if (what.Contains("changed")) Zone.Physics.NotifyChanged(Region.Around(v.Body.WorldPosition, 0.5f));
+            foreach (int x in _drive.Wait(180)) yield return x;
+            N.Vector3 was = v.Body.WorldPosition;
+            string lay = $"{(v.Controller is { Frozen: true } || v.Body.Asleep ? "at rest" : "awake")}{(Zone.Held.Contains(v.Body) ? ", held" : "")}";
+            Bridge.Calm = false;
+            TornadoAt(was.ToGodot() + new Vector3(2f, 0f, 0f), TornadoShape.Cone);
+            float went = 0f;
+            for (int t = 0; t < 60 * 20; t++)
+            {
+                yield return 0;
+                went = MathF.Max(went, N.Vector3.Distance(v.Body.WorldPosition, was));
+            }
+            taken.Add((went, $"{what} ({lay}) {went:F2} m"));
+            GD.Print($"  ({taken[^1].How})");
+            Sim.ClearTornadoes();
+            Remove(v);
+            foreach (int x in _drive.Wait(5)) yield return x;
+        }
+        Calm();
+        float near = taken[0].Went;
+        Check(near > 0.2f && taken.Skip(1).Take(4).All(t => t.Went > 0.5f * near && t.Went < 2f * near) && taken[5].Went < 0.05f, $"where nobody is near a tornado carries a parked craft as far as one beside a sleeper, with power and without, one something has changed beside too, and leaves a loose piece where it lies ({string.Join("; ", taken.Select(t => t.How))})");
+    }
 
     /// <summary>
     /// A hovercraft and a hover bike, landed and parked: a hurricane's gale doesn't tip them (their plates

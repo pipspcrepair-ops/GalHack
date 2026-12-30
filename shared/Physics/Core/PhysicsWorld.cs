@@ -35,6 +35,9 @@ public sealed class PhysicsWorld
     /// <summary>Where the water is (seas, rivers, lakes): a volume bodies go into. Null: a dry zone.</summary>
     public IWaterField Water { get; set; }
 
+    /// <summary>The land where it isn't solid just now, for the feet of a craft left there. Null: what isn't solid isn't there.</summary>
+    public ILand Land { get; set; }
+
     /// <summary>The planet's trees, which a structure breaks (<see cref="ResolveContacts"/>). Null: flora holds like the ground.</summary>
     public IFloraField Flora { get; set; }
 
@@ -66,8 +69,11 @@ public sealed class PhysicsWorld
     /// <summary>A body changed how it is moved (a vessel out of hull points became a free wreck).</summary>
     public event Action<Body> MotionChanged;
 
-    /// <summary>Terrain or a structure changed here: sleeping bodies nearby must wake (engines don't wake them by themselves).</summary>
+    /// <summary>Terrain, a tree or a structure changed here.</summary>
     public event Action<Region> RegionChanged;
+
+    /// <summary>What changed touches this body: asleep, it must wake (engines don't wake a body by themselves when what is under it goes).</summary>
+    public event Action<Body> Stirred;
 
     public event Action<Body> Registered, Unregistered;
 
@@ -615,23 +621,26 @@ public sealed class PhysicsWorld
     }
 
     /// <summary>
-    /// Terrain or a structure changed in this region, or a zone was loaded into it: wake
-    /// everything nearby (a landed ship whose ground was dug out must fall, not hover), and
-    /// check it for being stuck now rather than next tick. <paramref name="footingGone"/>: something
-    /// a craft may have stood on is gone (a tree broken), and a craft that did comes down again.
+    /// Terrain, a tree or a structure changed in this region, or a zone was loaded into it: wake
+    /// what it touches, and check it for being stuck now rather than next tick. A landed craft looks at its
+    /// feet first (<see cref="VesselController.Changed"/>): it is woken only if one of them has lost what it stood on.
     /// </summary>
-    public void NotifyChanged(Region region, bool footingGone = false)
+    public void NotifyChanged(Region region)
     {
-        Region near = region.Grow(2f);
+        Region near = region.Grow(Beside);
         foreach (Body b in _bodies)
         {
-            if (b.Frame != null && !IsStructure(b) || !near.Contains(b.WorldPosition) && !near.Contains(b.WorldCenterOfMass)) continue;
-            if (b.Controller is VesselController v && (v.Frozen || v.Settling)) v.Wake(b, footingGone);
+            if (b.Frame != null && !IsStructure(b) || !b.Touches(near) && !(b.Controller is VesselController { Gear: { } gear } && gear.StandsIn(near, b))) continue;
+            if (b.Controller is VesselController v) v.Changed(b, region);
             else b.Asleep = false;
             Stuck.Check(b);
+            Stirred?.Invoke(b);
         }
-        RegionChanged?.Invoke(near);
+        RegionChanged?.Invoke(region);
     }
+
+    /// <summary>What changes this near a body, m, may have borne it up: a foot counts as on what is within <see cref="LandingGear.Touch"/> of it.</summary>
+    const float Beside = 0.25f;
 
     /// <summary>A whole zone was (re)loaded: check every body at once.</summary>
     public void NotifyZoneLoaded()

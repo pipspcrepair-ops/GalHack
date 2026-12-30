@@ -100,7 +100,7 @@ public sealed class ScatterSolids
             {
                 if (met.ContainsKey(s.Id)) continue;
                 float r = Outline(s);
-                if (Meets(points, r, lo, hi) && (parts == null || parts.Any(p => Meets(points, r, p.Lo, p.Hi)))) met[s.Id] = planet.NearestCopy(new Vector3(s.RootX + 0.5f, s.Center.Y, s.RootZ + 0.5f), middle).ToNumerics();
+                if (Meets(points, r, lo, hi) && (parts == null || In(parts, r))) met[s.Id] = planet.NearestCopy(new Vector3(s.RootX + 0.5f, s.Center.Y, s.RootZ + 0.5f), middle).ToNumerics();
             }
             var tops = new Dictionary<long, float>();
             foreach (FloraSolid s in near.Result)
@@ -110,6 +110,18 @@ public sealed class ScatterSolids
                     tops[s.Id] = MathF.Max(tops.GetValueOrDefault(s.Id, float.MinValue), points.Max(p => p.Y) + r);
                 }
             return met.Select(m => (m.Key, m.Value, tops[m.Key])).ToList();
+
+            // Whether it is in one of the boxes: the box round it first, a big hull having thousands.
+            bool In(IReadOnlyList<(Vector3 Lo, Vector3 Hi)> of, float r)
+            {
+                Vector3 least = points.Aggregate((a, p) => a.Min(p)) - Vector3.One * r, most = points.Aggregate((a, p) => a.Max(p)) + Vector3.One * r;
+                for (int i = 0; i < of.Count; i++)
+                {
+                    var (a, b) = of[i];
+                    if (a.X <= most.X && b.X >= least.X && a.Y <= most.Y && b.Y >= least.Y && a.Z <= most.Z && b.Z >= least.Z && Meets(points, r, a, b)) return true;
+                }
+                return false;
+            }
 
             // A solid's outline in the box's frame, into points; the radius that goes round it.
             float Outline(FloraSolid s)
