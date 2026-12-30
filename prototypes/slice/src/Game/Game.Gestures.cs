@@ -154,9 +154,8 @@ public partial class Game
             if (m.Swimming) place *= new Transform3D(Basis.Identity, Vector3.Up * 1.1f) * new Transform3D(new Basis(Vector3.Right, -1.2f), Vector3.Zero) * new Transform3D(Basis.Identity, Vector3.Down * 1.1f);
         }
         figure.GlobalTransform = place;
-        // Crouched, it squats with the eye.
-        float squat = Mathf.Clamp((s.EyeAbove - Slice.Player.Survivor.CrouchEyeHeight) / (Slice.Player.Survivor.EyeHeight - Slice.Player.Survivor.CrouchEyeHeight), 0f, 1f);
-        figure.Scale = new Vector3(1f, Mathf.Lerp(Slice.Player.Survivor.CrouchHeight / Slice.Player.Survivor.Height, 1f, squat), 1f);
+        // Crouched, it squats as low as the body is.
+        figure.Scale = new Vector3(1f, s.Tall / Slice.Player.Survivor.Height, 1f);
         Slice.Player.CharacterModel.Drive(figure, m, local ? LastGesture : null, local ? SinceGesture : 99f, (float)delta);
         Slice.Player.CharacterModel.SetHelmet(figure, !who.Suit.Sim.Player.Gear.HelmetOn);
     }

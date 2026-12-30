@@ -154,6 +154,7 @@ public sealed class SleeperTarget : ITarget
     public Vector3 Position => Body.Zone.Wildlife.LocalOf(this, Body.WorldFeet);
     public Vector3 Forward => Body.WorldLook();
     public bool Crouched => Body.Crouched && OnFoot;
+    public float Low => OnFoot ? Body.Low : 0f;
     public float Lamp => Sleeper.Lamp ? 1f : 0f;
 
     /// <summary>A gun in their hands (not a blow's weapon or bare fists): people read it, aimed at them, as a threat.</summary>

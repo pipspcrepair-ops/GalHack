@@ -659,8 +659,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             Sleeper s = Game.Sleepers[si];
             Survivor b = s.Body;
             if (s == ignore || s.Id == source && age <= 0.12f || s.Suit.Dead || b.Seated != null || b.Zone != Zone) continue;
-            Vector3 p = b.WorldFeet + b.WorldUp() * 0.3f, q = b.WorldEye();
-            if (!SegmentNear(a, a + dir * reach, p, q, out float t, out float dist) || dist > 0.36f || t * reach >= distance) continue;
+            Vector3 p = b.WorldFeet + b.WorldUp() * 0.3f, q = b.WorldMet();
+            if (!SegmentNear(a, a + dir * reach, p, q, out float t, out float dist) || dist > Survivor.MetRound || t * reach >= distance) continue;
             distance = t * reach;
             met = s;
         }
@@ -1170,7 +1170,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
         {
             Sleeper s = Game.Sleepers[si];
-            if (!s.Suit.Dead && s.Body.Zone == Zone && SegmentNear(p, p, s.Body.WorldFeet, s.Body.WorldEye(), out _, out float pd) && pd < radius) return true;
+            if (!s.Suit.Dead && s.Body.Zone == Zone && SegmentNear(p, p, s.Body.WorldFeet, s.Body.WorldMet(), out _, out float pd) && pd < radius) return true;
         }
         foreach (Vessel v in Zone.Vessels)
         {
