@@ -664,7 +664,6 @@ public sealed class Survivor
     /// <summary>The body's up in the world.</summary>
     public Vector3 WorldUp() => Body.WorldUp.ToGodot();
 
-    /// <summary>The eye in the world (not interpolated: for aiming).</summary>
     /// <summary>The point of the body that is this high over the feet as it stands, world: crouched, the same share of the way up it, so always within it.</summary>
     public Vector3 WorldOn(float standing) => WorldFeet + WorldUp() * Wildlife.LowBody.On(standing, Low);
 
@@ -674,6 +673,7 @@ public sealed class Survivor
     /// <summary>Where the body bends to lean to its work, world.</summary>
     public Vector3 WorldHips() => WorldEye() - WorldUp() * HipsBelowEye;
 
+    /// <summary>The eye in the world (not interpolated: for aiming).</summary>
     public Vector3 WorldEye()
     {
         if (Seated is Vessel seat) return seat.Body.WorldPoint(seat.Eye).ToGodot();

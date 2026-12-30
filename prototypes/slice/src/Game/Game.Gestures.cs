@@ -138,6 +138,9 @@ public partial class Game
             SeatDrop = s.Seated?.SeatDrop ?? 0f,
             Sit = s.Seated?.Sitter ?? default,
             Pitch = s.Pitch,
+            Holds = who.Holds,
+            Room = who.Room,
+            Weapon = who.Holds.Item is { Length: > 0 } held ? s.Zone.Arms.Table.OfItem(held) : null,
         };
         Transform3D place;
         if (s.OnBike is Slice.Vehicles.HoverBike bike)
@@ -156,6 +159,7 @@ public partial class Game
         figure.GlobalTransform = place;
         // Crouched, it squats as low as the body is.
         figure.Scale = new Vector3(1f, s.Tall / Slice.Player.Survivor.Height, 1f);
+        if (who.Holds.Up) m.HeldAt = figure.GlobalTransform.AffineInverse() * who.Holds.At; // (as the figure is squashed: so it points there as it is drawn)
         Slice.Player.CharacterModel.Drive(figure, m, local ? LastGesture : null, local ? SinceGesture : 99f, (float)delta);
         Slice.Player.CharacterModel.SetHelmet(figure, !who.Suit.Sim.Player.Gear.HelmetOn);
     }

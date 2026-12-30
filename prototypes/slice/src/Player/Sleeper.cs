@@ -48,6 +48,13 @@ public sealed class Sleeper : IDamageSink
     /// <summary>Their death has been met (their corpse and bag left where they fell), and they wait to wake again.</summary>
     public bool Down;
 
+    /// <summary>What they are seen to hold, set each tick (<see cref="HeldSight"/>), and how long it stays up yet with the trigger let go, s.</summary>
+    public HeldSight Holds;
+    public float UpFor;
+
+    /// <summary>How far it is from their middle to a wall before them, m, while they hold something (0: not looked for): what they hold is kept out of it.</summary>
+    public float Room;
+
     /// <summary>Their head torch is on: creatures see the light they carry.</summary>
     public bool Lamp;
 

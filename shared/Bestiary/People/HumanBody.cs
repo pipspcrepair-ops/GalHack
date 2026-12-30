@@ -160,17 +160,19 @@ public static class HumanBody
             // (A weapon the game draws, as the player's own model in this hand, leaves the piece empty: the rig still places it.)
             if (!Weapons.DrawnByGame(f.Prop)) Prop(prop, f);
             layout.Add(prop);
+        }
+        if (f.Prop == "bow" || f.AnyWeapon)
+        {
             // A bow's string: two pieces the rig draws from the limb tips to the nock (unit length along +Y).
-            if (f.Prop == "bow")
-                for (int bs = 0; bs < 2; bs++)
-                {
-                    var str = new Piece($"string{bs}");
-                    str.Taper(Vector3.Zero, Vector3.Up, 0.0035f * u, 0.0035f * u, new Color(0.75f, 0.72f, 0.62f));
-                    str.Shadow = false;
-                    layout.Add(str);
-                }
+            for (int bs = 0; bs < 2; bs++)
+            {
+                var str = new Piece($"string{bs}");
+                str.Taper(Vector3.Zero, Vector3.Up, 0.0035f * u, 0.0035f * u, new Color(0.75f, 0.72f, 0.62f));
+                str.Shadow = false;
+                layout.Add(str);
+            }
             // And the arrow on it, from its nock along +Y: the rig has it on the string only while that is drawn.
-            if (f.Prop == "bow") layout.Add(Arrow(f, u));
+            layout.Add(Arrow(f, u));
         }
         Ride(layout, f);
         FolkBody.Tail(layout, f);

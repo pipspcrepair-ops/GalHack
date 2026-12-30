@@ -203,6 +203,7 @@ public sealed partial class Staging
             "wanderers" => WanderersView(),
             "clash" => ClashView(),
             "archer" => ArcherView(),
+            "held" => HeldView(),
             "fieldfight" => FieldFightView(),
             "husk-worms" => HuskWorms(),
             "husk-carrier" => HuskCarrier(),

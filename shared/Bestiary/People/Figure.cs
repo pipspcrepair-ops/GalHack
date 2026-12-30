@@ -79,6 +79,8 @@ public sealed class Figure
     public Locale Home;
     /// <summary>What they carry: "", rifle, club, hoe, cane, bottle.</summary>
     public string Prop = "";
+    /// <summary>Any weapon may come into its hands while it lives (a sleeper): the body has a bow's string and arrow with it, folded away till it holds one (<see cref="HumanRig.Carry"/>).</summary>
+    public bool AnyWeapon;
     /// <summary>A Husk: taken by the worms, which come out of the mouth, the nose, the eyes and the ears. Gaunt and slack, moved like a puppet.</summary>
     public bool Husk;
     /// <summary>Their clothes are torn: rents and hanging strips, skin showing through.</summary>

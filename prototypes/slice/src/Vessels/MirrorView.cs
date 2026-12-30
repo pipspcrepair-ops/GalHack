@@ -129,7 +129,7 @@ void fragment() {
         float fine = Mathf.Min(Fine, Most / Mathf.Max(best.Wide, best.High));
         var size = new Vector2I(Mathf.Max(16, Mathf.RoundToInt(best.Wide * fine)), Mathf.Max(16, Mathf.RoundToInt(best.High * fine)));
         if (_view.Size != size) _view.Size = size;
-        _eye.CullMask = by.CullMask | 1u << (Slice.Player.CharacterModel.BodyLayer - 1) | 1u << (Slice.Player.CharacterModel.HeadLayer - 1); // the sleeper whole, as the eye itself never sees it
+        _eye.CullMask = by.CullMask & ~(1u << (Slice.Player.Hands.Layer - 1)) | 1u << (Slice.Player.CharacterModel.BodyLayer - 1) | 1u << (Slice.Player.CharacterModel.HeadLayer - 1); // the sleeper whole, as the eye itself never sees it, and not the hands before that eye
         // (A quad faces its own +z, its u along its +x: turned to face out, its x runs against the eye's image's, so its picture is laid the other way round.)
         _pane.GlobalTransform = new Transform3D(new Basis(-turned.X * best.Wide, turned.Y * best.High, n), mid + n * 0.002f);
         _face.SetShaderParameter("shown", Mathf.Clamp((Near - nearest) / Fades, 0f, 1f));

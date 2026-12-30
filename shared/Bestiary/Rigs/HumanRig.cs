@@ -43,6 +43,14 @@ public struct Gesture
     public bool Dead;
     /// <summary>The weapon is empty, what was in it shot: a bow has no arrow on it and its string is let go.</summary>
     public bool Loosed;
+    /// <summary>What they carry is in the hand lowered too, never holstered (a sleeper's pistol or tool).</summary>
+    public bool Out;
+    /// <summary>0..1: the left hand is at something else (a rung), so a weapon of two hands is in the right alone.</summary>
+    public float LeftAway;
+    /// <summary>How much shorter than it is posed the body is drawn, a share of its height (a crouched sleeper's); 0 for everyone else. What it carries keeps its own size.</summary>
+    public float Short;
+    /// <summary>How far it is from the body's middle to what stands before it, m (0: nobody looked), and how far what is held goes past its grip, m (<see cref="HumanRig.Fit"/>).</summary>
+    public float Room, Long;
     /// <summary>
     /// What a raised weapon is aimed at, in the rig's frame (null: along the look): the barrel points
     /// at it, the head comes round behind the sights and the upper body turns to it.
@@ -67,7 +75,11 @@ public sealed partial class HumanRig : Rig
     readonly Figure _f;
     readonly int _body, _head, _prop, _string0, _string1, _arrow;
     /// <summary>How the gun they carry is held (<see cref="GunHolds"/>).</summary>
-    readonly GunHold _gun;
+    GunHold _gun;
+    /// <summary>What is in their hands, by the names <see cref="Weapons"/> has: the figure's own from the start; a sleeper's changes while it lives (<see cref="Carry"/>).</summary>
+    public string Carried { get; private set; }
+    /// <summary>Where the weapon in hand is, its grip the origin, along +Y (<see cref="Weapons"/>' prop space): also on a body with no piece for it.</summary>
+    public Transform3D CarriedAt { get; private set; } = Transform3D.Identity;
     readonly Vector3[] _wrist = new Vector3[2], _knee = new Vector3[2];
     /// <summary>Where each hand is to hold the carried thing this frame, and how far it's on it (0..1): the right (1) and the left (0).</summary>
     public Vector3 GripRight, GripLeft;
@@ -87,6 +99,22 @@ public sealed partial class HumanRig : Rig
     /// <summary>How far aslant of the way the body faces its stride runs, radians, eased.</summary>
     float _aslant;
     readonly float _offset;
+    /// <summary>
+    /// Takes this up instead of what is in the hands (by its name as <see cref="Weapons"/> has it; "" for nothing). The body is as it
+    /// was: only the hold changes, from the next <see cref="Drive"/>.
+    /// </summary>
+    public void Carry(string prop)
+    {
+        if (prop == Carried) return;
+        Carried = prop;
+        _kind = Weapons.HoldOf(prop);
+        _gun = _kind == HoldKind.Hip ? GunHolds.AtHip(prop) : GunHolds.Of(Weapons.ItemOf(prop));
+        _bowman = prop == "bow";
+        _carryRow = prop.Length > 0 && _kind == HoldKind.None ? "carry-" + prop : null;
+    }
+
+    HoldKind _kind;
+
     /// <summary>How far through its stride the body is (cycles), how fast that goes now (strides a second), and how far it had walked when last posed.</summary>
     float _stride, _cadence, _walkedWas = float.NaN;
     /// <summary>The sim's view of the ground, when in the sim.</summary>
@@ -103,7 +131,6 @@ public sealed partial class HumanRig : Rig
         _string0 = pieces.FindIndex(p => p.Name == "string0");
         _string1 = pieces.FindIndex(p => p.Name == "string1");
         _arrow = pieces.FindIndex(p => p.Name == HumanBody.ArrowPiece);
-        _gun = GunHolds.Of(Weapons.ItemOf(_f.Prop));
         for (int i = 0; i < 2; i++)
         {
             int side = i;
@@ -123,8 +150,7 @@ public sealed partial class HumanRig : Rig
             }
         }
         _ = HandTable.At("stand", 0); // (the table builds with the first body, not in the middle of a frame)
-        _bowman = _f.Prop == "bow";
-        _carryRow = _f.Prop.Length > 0 && Weapons.HoldOf(_f.Prop) == HoldKind.None ? "carry-" + _f.Prop : null;
+        Carry(_f.Prop);
         int bones = s.Mechanical ? 0 : FolkBody.TailBones(_f);
         _tail = new int[bones];
         for (int i = 0; i < bones; i++)
@@ -542,7 +568,9 @@ public sealed partial class HumanRig : Rig
         _drop = _dt > 0f ? Geo.Smooth(_drop, drop, DropRate, _dt) : drop;
         hipY -= _drop;
         hipY = Mathf.Lerp(hipY, f.LowerLeg + 0.05f, g.Sit);
-        hip += Vector3.Up * hipY;
+        // Stooped to work below with something heavy at the hip: the hips sink and go back, the feet stay.
+        float stoop = Stoop(g, g.Aim);
+        hip += Vector3.Up * (hipY - stoop * StoopSink * f.Height / 1.72f) - fwd * (stoop * StoopBack * f.Height / 1.72f);
 
         // The torso leans into a run and over work, bows with age and drink, rolls with the stride.
         float pitch = 0.05f + 0.26f * run + f.Stoop * 0.55f + g.Work * (0.5f + 0.2f * MathF.Sin(g.Clock * 1.7f)) + g.Crouch * 0.5f + g.Retch * 0.8f - g.Sit * 0.1f - g.Aim * 0.03f + g.Reach * 0.3f + stalk * 0.62f + blowPitch;
@@ -554,17 +582,20 @@ public sealed partial class HumanRig : Rig
             BodyAct.Greet when g.Style == 2 => 0.22f,
             _ => 0f,
         };
+        pitch += stoop * StoopLean;
         float roll = -sway * 1.2f + staggerSide * 2.2f;
         float twist = moving * (0.1f + 0.1f * run) * MathF.Sin(cycle) + blowTwist;
         if (g.Act == BodyAct.WaveOff) twist -= act * 0.25f; // turned half away from them
         // A weapon up: the left shoulder comes round toward the target (an archer's side-on stance).
-        HoldKind kind = Weapons.HoldOf(f.Prop);
+        HoldKind kind = _kind;
         if (kind == HoldKind.None && Species.Mount.Length > 0) kind = HoldKind.Pistol; // a machine's gun on its right forearm: the arm comes up to aim it, as a pistol's
         float squareOff = 0f; // the upper body turned to a weapon (the hips and legs stay square)
         StrikeCurve(_blowAt, out float blowWind, out float blowHit);
         float strikeOn = _blow == StrikeKind.None ? 0f : MathF.Max(blowWind, blowHit); // (as far as the blow is thrown: a hand lets go of a weapon by degrees)
         float busy = Math.Clamp(MathF.Max(MathF.Max(act, g.Reach), strikeOn), 0f, 1f);
         float aimW = kind == HoldKind.None ? 0f : Math.Clamp(g.Aim, 0f, 1f) * (1f - busy);
+        float room = Room(g);
+        if (kind == HoldKind.Bow && room < float.MaxValue) aimW = MathF.Min(aimW, Math.Clamp((room - 0.35f) / 0.55f, 0f, 1f)); // (no room to draw it)
         squareOff -= aimW * kind switch { HoldKind.Bow => 1.45f, HoldKind.Spear => 0.3f, _ => 0f };
         // Aimed at something: the upper body turns to it (as far as a waist turns; the rest is the body's to turn).
         float aimYaw = 0f;
@@ -572,9 +603,9 @@ public sealed partial class HumanRig : Rig
         {
             Vector3 to = WildSim.Flat(aimAt - g.Feet);
             aimYaw = Math.Clamp(Geo.WrapAngle(MathF.Atan2(-to.X, -to.Z) - g.Yaw), -1.1f, 1.1f);
-            if (kind is HoldKind.LongGun or HoldKind.Pistol or HoldKind.Bow or HoldKind.Palm) squareOff += aimW * aimYaw;
+            if (kind is HoldKind.LongGun or HoldKind.Pistol or HoldKind.Bow or HoldKind.Palm or HoldKind.Tool or HoldKind.Hip) squareOff += aimW * aimYaw;
         }
-        if (kind is HoldKind.LongGun or HoldKind.Spear or HoldKind.Pistol or HoldKind.Bow) twist *= 1f - 0.8f * aimW; // steady on the target, even walking
+        if (kind is HoldKind.LongGun or HoldKind.Spear or HoldKind.Pistol or HoldKind.Bow or HoldKind.Tool or HoldKind.Hip) twist *= 1f - 0.8f * aimW; // steady on the target, even walking
         if (kind == HoldKind.LongGun)
         {
             // A long gun in both hands, carried or up; a short reach past a thick chest turns further, the left shoulder to the fore-end.
@@ -646,6 +677,7 @@ public sealed partial class HumanRig : Rig
 
         // Arms: each hand has a place to be, and the elbow follows it.
         Hold hold = Grips(g, kind, aimW, busy, turn, torso, hip, chest, neck, headBasis);
+        Fit(ref hold, g, kind, aimW, room, turn * Vector3.Forward, turn * Vector3.Right, f.ChestD * f.Padding, chest - torso.X * f.ShoulderW * 0.94f, f.UpperArmOf(0) + f.ForearmOf(0), HumanBody.ArmScale(f));
         (WeaponLine, WeaponGrip) = (hold.Line, hold.Prop.Origin);
         if (kind != HoldKind.None && !g.Far) KeepFistsClear(ref hold, kind, torso);
         GripRight = hold.R;
@@ -803,7 +835,11 @@ public sealed partial class HumanRig : Rig
             _elbow[i] = elbow;
             _shoulder[i] = shoulder;
         }
-        if (_prop >= 0) Pose[_prop] = PropPose(g, kind, hold, torso, fwd, right, sip, sipAxis, kind == HoldKind.None ? rightOff : rightOff * hold.RW); // (a holstered weapon stays put)
+        if (_prop >= 0 || kind != HoldKind.None)
+        {
+            CarriedAt = OwnSize(g, PropPose(g, kind, hold, torso, fwd, right, sip, sipAxis, kind == HoldKind.None ? rightOff : rightOff * hold.RW)); // (a holstered weapon stays put)
+            if (_prop >= 0) Pose[_prop] = CarriedAt;
+        }
         (_pull, _side) = (g.Loosed ? 0f : hold.RW, right);
         Hang(Pose);
 
@@ -830,7 +866,14 @@ public sealed partial class HumanRig : Rig
     public override void Hang(Transform3D[] pose)
     {
         if (_string0 < 0 || _string1 < 0) return;
-        Transform3D bow = pose[_prop];
+        Transform3D bow = _prop >= 0 ? pose[_prop] : CarriedAt;
+        if (!_bowman)
+        {
+            pose[_string0] = pose[_string1] = Collapsed(bow.Origin);
+            if (_arrow >= 0) pose[_arrow] = Collapsed(bow.Origin);
+            Drawn = false;
+            return;
+        }
         int hand = _handP[HandMake.Shapes + (int)_handShape[1]];
         Vector3 fist = hand >= 0 ? pose[hand] * (HandMake.Fist * _handSize[1]) : FistOf(1);
         Vector3 rest = bow * new Vector3(0f, 0f, HumanBody.BowTip(_f, 1).Z), nock = rest.Lerp(fist, _pull);
@@ -938,24 +981,24 @@ public sealed partial class HumanRig : Rig
                 (h.RHand, h.LHand) = (HandTable.Mix("rifle-low", "rifle-aim", aim, 1), post ? HandTable.At("foregrip", 0) : HandTable.Mix("rifle-low", "rifle-aim", aim, 0));
                 break;
             }
-            case HoldKind.Pistol:
+            case HoldKind.Pistol or HoldKind.Tool:
             {
-                // Holstered on the right hip, muzzle down, the grip back and up.
+                // Holstered on the right hip, muzzle down, the grip back and up; or never holstered, held low before the hip.
                 Vector3 holster = hip + up * T * 0.12f + torso.X * 0.09f * u + ahead * (d + 0.07f * u); // (in front of the belt, out of the way of the hands swinging by the hips)
                 Vector3 holsterDir = (Vector3.Down + fwd * 0.12f).Normalized();
-                float drawn = Math.Clamp((aim - Grab) / (1f - Grab), 0f, 1f);
+                float drawn = g.Out ? aim : Math.Clamp((aim - Grab) / (1f - Grab), 0f, 1f);
                 Vector3 low = hip + up * T * 0.45f + torso.X * 0.12f * u + ahead * (d + 0.2f * u);
                 Vector3 lowDir = (fwd * 0.6f + Vector3.Down * 0.8f).Normalized();
                 Vector3 raised = chest + Vector3.Up * 0.02f * u + right * 0.03f * u + look * armR * 0.85f;
                 Vector3 off = raised - shoulderR;
                 if (off.Length() > armR * 0.95f) raised = shoulderR + off.Normalized() * armR * 0.95f;
-                float clear = Math.Min(1f, drawn * 2.5f);
+                float clear = g.Out ? 1f : Math.Min(1f, drawn * 2.5f);
                 grip = holster.Lerp(low, clear).Lerp(raised, drawn);
                 dir = holsterDir.Lerp(lowDir, clear).Lerp(look, drawn).Normalized();
                 h.R = grip;
-                h.RW = MathF.Min(1f, aim / Grab); // (taken in hand over a share of the raise, not in a frame or two)
+                h.RW = g.Out ? 1f : MathF.Min(1f, aim / Grab); // (taken in hand over a share of the raise, not in a frame or two)
                 h.L = grip - right * 0.045f * u + Vector3.Down * 0.03f * u;
-                h.LW = Mathf.SmoothStep(0.5f, 1f, drawn);
+                h.LW = kind == HoldKind.Tool ? 0f : Mathf.SmoothStep(0.5f, 1f, drawn);
                 h.Prop = new Transform3D(Geo.AlongY(dir, torso.X.Lerp(right, Math.Clamp((aim - 0.05f) / 0.2f, 0f, 1f))), grip); // (rolled with the hips holstered, with the shoulders drawn, by degrees)
                 h.Line = dir;
                 h.RAxis = h.LAxis = h.Prop.Basis.Z;
@@ -968,6 +1011,9 @@ public sealed partial class HumanRig : Rig
                 }
                 break;
             }
+            case HoldKind.Hip:
+                h = AtHip(g, aim, chest, torso, fwd, right, shoulderL, armL, u);
+                break;
             case HoldKind.Palm:
             {
                 // Lying level on the open right hand, out before the belly; up before the chest to set or throw it.
@@ -1006,7 +1052,14 @@ public sealed partial class HumanRig : Rig
                 // Hanging in the left hand, string side in; drawn: the bow arm straight at the target,
                 // the bow upright across the arrow's line, the string hand back to the cheek along it.
                 Vector3 hang = shoulderL + Vector3.Down * armL * 0.84f + ahead * 0.14f * u - torso.X * 0.09f * u;
-                Vector3 hangDir = (Vector3.Up * 0.95f + fwd * 0.2f - right * 0.12f).Normalized();
+                Vector3 hangDir = (Vector3.Up * 0.95f + fwd * 0.2f - right * 0.12f).Normalized(), hangFacing = fwd;
+                if (g.Short > 0f)
+                {
+                    // Low down it would hang into the ground: laid level beside the leg, the string up, the hand a little higher.
+                    hang += Vector3.Up * (0.4f * g.Short * u);
+                    var laid = new Basis(-right, Tilt(g, hang, hangDir, u));
+                    (hangDir, hangFacing) = (laid * hangDir, laid * hangFacing);
+                }
                 Vector3 cheek = neck + head.Y * (f.Neck + f.HeadRadius * 0.55f) + head.X * f.HeadRadius * 0.85f - head.Z * f.HeadRadius * 0.35f;
                 Vector3 skull = neck + head.Y * (f.Neck + f.HeadRadius);
                 Vector3 fistAt = cheek + (cheek - skull).Normalized() * (HandMake.Extent(HandShape.Fist).hi.Z - HandMake.Fist.Z + 0.01f) * _handSize[1]; // (the string hand's fist, palm to the face: off the cheek by the depth of its curled fingers)
@@ -1016,9 +1069,10 @@ public sealed partial class HumanRig : Rig
                 if (aimed) held = fistAt + (g.AimAt.Value - fistAt).Normalized() * held.DistanceTo(fistAt);
                 Vector3 arrow = (held - fistAt).Normalized();
                 Vector3 heldDir = (Vector3.Up - arrow * Vector3.Up.Dot(arrow)).Normalized() + right * 0.08f;
+                if (g.Short > 0f) heldDir = new Basis(arrow, Tilt(g, held, heldDir.Normalized(), u)) * heldDir; // (canted to the string hand's side, as one kneeling does)
                 grip = hang.Lerp(held - heldDir.Normalized() * ArrowRest * u, aim);
                 dir = hangDir.Lerp(heldDir.Normalized(), aim).Normalized();
-                Vector3 facing = fwd.Lerp(arrow, aim).Normalized();
+                Vector3 facing = hangFacing.Lerp(arrow, aim).Normalized();
                 h.L = grip;
                 h.LW = 1f;
                 h.R = fistAt;
@@ -1048,6 +1102,7 @@ public sealed partial class HumanRig : Rig
                 break;
             }
         }
+        h.LW *= 1f - g.LeftAway;
         return h;
     }
 
@@ -1117,7 +1172,7 @@ public sealed partial class HumanRig : Rig
         Vector3 fist = FistOf(1), along = _handAt[1].Basis.Y, thumb = _handAt[1].Basis.X;
         if (kind == HoldKind.Bow) return h.Prop;
         // Along the fist, whichever end of it the thing lay toward last frame: what the fist holds turns with it and never swaps ends.
-        Vector3 was = Pose[_prop].Basis.Y;
+        Vector3 was = _prop >= 0 ? Pose[_prop].Basis.Y : CarriedAt.Basis.Y;
         Vector3 Ends(Vector3 v) => v.Dot(was) < 0f ? -v : v;
         // A gun, a spear or a blade in a blow goes with the fist (a butt stroke, a thrust, a swing): turned to it in the hand's own frame.
         if (kind != HoldKind.None && busy > 0f)
@@ -1128,11 +1183,42 @@ public sealed partial class HumanRig : Rig
             Transform3D swung = hand * (back * h.Prop).InterpolateWith(back * new Transform3D(Geo.AlongY(lead, kind == HoldKind.Blade ? right : thumb.Cross(lead)), fist), busy);
             return InFist(swung.Basis, swung.Origin);
         }
+        if (kind == HoldKind.Palm && g.Short > 0f)
+        {
+            // Low down the forearm slopes to the hand and the palm with it: it lies on the palm there too.
+            Transform3D lies = h.Prop.InterpolateWith(new Transform3D(Geo.AlongY(along, thumb), fist - _handAt[1].Basis.Z * OnPalm(HumanBody.ArmScale(_f))), Math.Min(1f, g.Short * 5f));
+            return InFist(lies.Basis.Orthonormalized(), lies.Origin, false);
+        }
         if (kind != HoldKind.None) return InFist(h.Prop.Basis, h.Prop.Origin, false); // (as held: noted, so a blow turns it from there)
         Vector3 axis = PropAxis(g, torso, fwd, right, sip, sipAxis), line = axis.LengthSquared() > 0f ? Ends(thumb) : thumb; // (a thing with no way of its own to lie goes the thumb's way)
         float firm = axis.Length() * (1f - busy);
         return InFist(Geo.AlongY(firm > 0f ? HandSpec.Turn(line, axis / axis.Length(), firm) : line, right), fist); // (turned to its axis the short way, never through nothing)
     }
+
+    /// <summary>What is carried as it is drawn: on a body drawn shorter than it is posed the grip stays in the hand and it lies the way the arm there holds it, at its own size and shape.</summary>
+    static Transform3D OwnSize(in Gesture g, in Transform3D carried)
+    {
+        if (g.Short <= 0f) return carried;
+        var body = Transform3D.Identity.Scaled(new Vector3(1f, 1f - g.Short, 1f));
+        Vector3 along = (body.Basis * carried.Basis.Y).Normalized(), up = (body.Basis * carried.Basis.Z).Slide(along).Normalized();
+        return body.AffineInverse() * new Transform3D(new Basis(along.Cross(up), along, up), body * carried.Origin);
+    }
+
+    /// <summary>How far a bow's lower tip stays off the ground a body drawn shorter stands on, m.</summary>
+    const float BowClear = 0.15f;
+
+    /// <summary>How far a bow held here, its limbs this way, is tilted over for its lower tip to stay <see cref="BowClear"/> off the ground, as drawn (radians, in the pose).</summary>
+    static float Tilt(in Gesture g, Vector3 grip, Vector3 dir, float u)
+    {
+        float s = 1f - g.Short, rise = s * dir.Y / new Vector3(dir.X, s * dir.Y, dir.Z).Length();
+        float most = ((grip.Y - g.Feet.Y) * s - BowClear * u) / (BowLimb * u);
+        if (rise <= most) return 0f;
+        float t = MathF.Acos(Math.Clamp(most / rise, 0f, 1f));
+        return MathF.Atan2(s * MathF.Sin(t), MathF.Cos(t));
+    }
+
+    /// <summary>From a bow's grip to the end of its limb, m, on a body of the common size (its tip and the nock past it).</summary>
+    const float BowLimb = 0.6f;
 
     /// <summary>The carried thing's turn in the fist as last posed (zero: not yet), and how fast it turns in it at most, radians a second.</summary>
     Quaternion _inFist;

@@ -139,10 +139,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// Where a sleeper's shots leave: just ahead of their eye, low and right; the local sleeper's from the gun drawn in their hands
     /// when it shows (the view's), so a round leaves the barrel seen.
     /// </summary>
-    public Vector3 Muzzle(Sleeper by) => by == Game.Local ? Game.Hands?.BarrelTip ?? Game.Tool.Muzzle() : SleeperTool.MuzzleOf(by.Body);
+    public Vector3 Muzzle(Sleeper by) => by == Game.Local ? Game.Hands?.BarrelTip ?? SleeperTool.MuzzleOf(by.Body) : SleeperTool.MuzzleOf(by.Body);
 
-    /// <summary>What a sleeper's flash follows: the local sleeper's held barrel tip (the view's hands), else nothing.</summary>
-    Func<Vector3?> HeldBy(Sleeper by) => by == Game.Local ? Game.Tool.HeldMuzzle : null;
+    /// <summary>What a sleeper's flash follows: the barrel's tip as it is drawn (<see cref="Slice.Game.Game.SeenMuzzle"/>).</summary>
+    Func<Vector3?> HeldBy(Sleeper by) => () => Game.SeenMuzzle(by);
 
     /// <summary>The point a sleeper's crosshair is on (a shot from their muzzle flies to it).</summary>
     public Vector3 AimPoint(Sleeper by, float range = 300f)
@@ -157,6 +157,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Survivor sv = by.Body;
         Vector3 look = sv.WorldLook();
         Vector3 muzzle = Muzzle(by);
+        // Seen from outside, the flash and the rounds are drawn from their figure's own gun, which kicks; the rounds leave from the sim's.
+        HeldModel seen = Game.Hands?.BarrelTip != null && by == Game.Local ? null : CharacterModel.HeldOf(Game.FigureOf(by));
+        Vector3? drawn = seen?.Muzzle;
         Vector3 aim = AimPoint(by);
         Vector3 to = aim - muzzle;
         Vector3 dir = to.Length() > 1.5f && to.Normalized().Dot(look) > 0.6f ? to.Normalized() : look;
@@ -168,7 +171,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread);
             Sounds.Hold(d, muzzle);
-            if (Fired % 6 < shots) Flashes.Muzzle(d.Feel, muzzle, dir, default, 1f, HeldBy(by));
+            if (Fired % 6 < shots) Flashes.Muzzle(d.Feel, drawn ?? muzzle, dir, default, 1f, HeldBy(by));
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, by);
             return;
         }
@@ -182,11 +185,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 Vector3 v = Jitter(dir, spread + wide, by.Spread) * speed;
                 if (d.Delivery == Delivery.Placed) v += sv.WorldUp() * 2.5f; // an underarm throw arcs up
-                Pool.Spawn(d, by.Id, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
+                int slot = Pool.Spawn(d, by.Id, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
+                if (slot >= 0 && drawn is { } from) Fx.DrawnFrom(slot, from);
             }
         if (d.Backblast != null) Backblast(d, muzzle, dir, by);
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
-        Flashes.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
+        Flashes.Muzzle(d.Feel, drawn ?? muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
+        if (seen?.Gun != null) GunModel.Kick(seen.Gun, d);
         if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Shake * (1f + stage * 0.35f)); // (the view's kick)
         Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * _rng.Float()) * (1f - stage * 0.06f));
         Zone.Wildlife.Noise(muzzle, d.Noise * (1f + stage * 0.25f), dir, by);
