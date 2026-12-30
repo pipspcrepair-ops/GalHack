@@ -19,7 +19,7 @@ public enum BlueprintSource { Starter, Yours }
 
 /// <summary>
 /// One blueprint in the library: its plan (never built on: placing copies it) and the numbers that
-/// never change with the game's state (size, mass, the four numbers, the blocks it takes).
+/// change with nothing but the gravity they are on (size, mass, the four numbers, the blocks it takes).
 /// </summary>
 public sealed class LibraryEntry
 {
@@ -35,8 +35,14 @@ public sealed class LibraryEntry
     public double MassT;
     public int Blocks;
 
-    /// <summary>The four numbers in its own mode on the zone's gravity; null in Base Mode, which never moves.</summary>
-    public HandlingStats Handling;
+    /// <summary>The four numbers in its own mode on the library's gravity; null in Base Mode, which never moves.</summary>
+    public HandlingStats Handling { get; private set; }
+
+    /// <summary>What it flies on, read once from its plan, or null in Base Mode.</summary>
+    internal StructureVessel Flies;
+
+    /// <summary>The items it uses (<see cref="BlueprintLibrary.Cost"/>), counted once: the page asks at every redraw, and a big ship has 20,000 blocks.</summary>
+    public Bill Cost;
 
     /// <summary>Every block family it uses, by block id, and how many; and by item id its force fields' components and the plates on their emitters.</summary>
     public IReadOnlyList<(string BlockId, int Count)> Families;
@@ -45,6 +51,13 @@ public sealed class LibraryEntry
     public IReadOnlyList<CargoLot> Cargo => _cargo ??= CargoOf();
     IReadOnlyList<CargoLot> _cargo;
     internal Func<IReadOnlyList<CargoLot>> CargoOf;
+
+    /// <summary>Its numbers and its stores on a gravity.</summary>
+    internal void On(float gravity, GameData data)
+    {
+        Handling = Flies == null ? null : HandlingModel.Compute(Flies, new FlightConditions(gravity, true), data.Handling);
+        _cargo = null;
+    }
 }
 
 /// <summary>
@@ -52,12 +65,14 @@ public sealed class LibraryEntry
 /// slice.json's build.library) under Large and Small, and the blueprints the player saved
 /// (build.saved, user://) under Yours. Any structure the player owns can be saved: as a design, at
 /// full hit points, under a name of their own, in a new file (an old one is never overwritten).
+/// Reading it takes a worker a good part of a second, so it is read once, ahead of the tab (<see cref="Ui.BlueprintsSection.Library"/>):
+/// another gravity changes only its numbers (<see cref="On"/>), a blueprint saved or gone only its own entry.
 /// </summary>
 public sealed class BlueprintLibrary
 {
     readonly GameData _data;
     /// <summary>The gravity its numbers are on, m/s².</summary>
-    public float Gravity { get; }
+    public float Gravity { get; private set; }
     readonly List<LibraryEntry> _starters = new();
     readonly List<LibraryEntry> _yours = new();
 
@@ -66,6 +81,9 @@ public sealed class BlueprintLibrary
 
     /// <summary>Files under <see cref="Folder"/> that didn't load, and why (shown nowhere: tests and the log).</summary>
     public readonly List<string> Rejected = new();
+
+    /// <summary>What each file under <see cref="Folder"/> was read as, or why it wasn't, and the file as it was then.</summary>
+    readonly Dictionary<string, (DateTime Written, long Length, LibraryEntry Entry, string Why)> _read = new(StringComparer.Ordinal);
 
     public const int MaxName = 28;
 
@@ -85,6 +103,15 @@ public sealed class BlueprintLibrary
     /// <summary>Changes are counted, so the tab redraws when the library does.</summary>
     public int Version { get; private set; }
 
+    /// <summary>Puts its numbers on a gravity: nothing is read again.</summary>
+    public void On(float gravity)
+    {
+        if (gravity == Gravity) return;
+        Gravity = gravity;
+        foreach (LibraryEntry e in All) e.On(gravity, _data);
+        Version++;
+    }
+
     /// <summary>Reads saved blueprints from another folder (tests use their own).</summary>
     public void UseFolder(string folder)
     {
@@ -92,23 +119,42 @@ public sealed class BlueprintLibrary
         Refresh();
     }
 
-    /// <summary>Reads the saved blueprints again, oldest name first.</summary>
+    /// <summary>The saved blueprints as their files are now, oldest name first: only a file that is new or changed is read.</summary>
     public void Refresh()
     {
         _yours.Clear();
         Rejected.Clear();
         string dir = ProjectSettings.GlobalizePath(Folder);
-        if (Directory.Exists(dir))
-            foreach (string path in Directory.GetFiles(dir, "*.gbp").OrderBy(p => p, StringComparer.Ordinal))
+        string[] files = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.gbp").OrderBy(f => f, StringComparer.Ordinal).ToArray() : Array.Empty<string>();
+        foreach (string gone in _read.Keys.Except(files).ToList()) _read.Remove(gone);
+        foreach (string path in files)
+        {
+            var f = new FileInfo(path);
+            if (!_read.TryGetValue(path, out var was) || (was.Written, was.Length) != (f.LastWriteTimeUtc, f.Length))
             {
-                string text = System.IO.File.ReadAllText(path);
-                Structure s = Blueprint.Load(text, _data.Catalogue, out List<string> errors);
-                errors.AddRange(s?.Fields.Select(_data.Rules.ForceFields.Refuses).Where(why => why != null) ?? Enumerable.Empty<string>());
-                if (errors.Count > 0) { Rejected.Add($"{Path.GetFileName(path)}: {string.Join("; ", errors.Take(3))}"); continue; }
-                s.DirtyChunks.Clear();
-                _yours.Add(Entry(s, path, BlueprintSource.Yours, text));
+                LibraryEntry e = Saved(path, out string why);
+                _read[path] = was = (f.LastWriteTimeUtc, f.Length, e, why);
             }
+            if (was.Entry != null) _yours.Add(was.Entry);
+            else Rejected.Add(was.Why);
+        }
         Version++;
+    }
+
+    /// <summary>A saved blueprint's file read, or null and why not.</summary>
+    LibraryEntry Saved(string path, out string why)
+    {
+        why = null;
+        string text = System.IO.File.ReadAllText(path);
+        Structure s = Blueprint.Load(text, _data.Catalogue, out List<string> errors);
+        errors.AddRange(s?.Fields.Select(_data.Rules.ForceFields.Refuses).Where(no => no != null) ?? Enumerable.Empty<string>());
+        if (errors.Count > 0)
+        {
+            why = $"{Path.GetFileName(path)}: {string.Join("; ", errors.Take(3))}";
+            return null;
+        }
+        s.DirtyChunks.Clear();
+        return Entry(s, path, BlueprintSource.Yours, text);
     }
 
     LibraryEntry Entry(Structure plan, string file, BlueprintSource source, string text)
@@ -116,18 +162,18 @@ public sealed class BlueprintLibrary
         var (min, max) = plan.Bounds();
         float cell = plan.Grid.CellSize;
         StructureStats st = StructureStats.Compute(plan);
-        HandlingStats h = plan.Mode == CoreMode.Base ? null
-            : HandlingModel.Compute(new StructureVessel(plan, _data.Handling), new FlightConditions(Gravity, true), _data.Handling);
-        return new LibraryEntry
+        var entry = new LibraryEntry
         {
             File = file, Source = source, Plan = plan, Text = source == BlueprintSource.Yours ? text : null,
             Size = new Vector3(max.X - min.X + 1, max.Y - min.Y + 1, max.Z - min.Z + 1) * cell,
-            MassT = st.Mass, Blocks = plan.Count, Handling = h,
+            MassT = st.Mass, Blocks = plan.Count, Flies = plan.Mode == CoreMode.Base ? null : new StructureVessel(plan, _data.Handling), Cost = Cost(_data.Items, plan),
             Families = BuildingBridge.BlocksOf(plan).Select(b => (b.BlockId, b.Count))
                 .Concat(plan.Fields.SelectMany(f => BuildingBridge.FieldItems(plan, f)).GroupBy(kv => kv.Key).Select(g => (g.Key, g.Sum(kv => kv.Value))))
                 .OrderByDescending(f => f.Item2).ThenBy(f => f.Item1, StringComparer.Ordinal).ToList(),
             CargoOf = () => source == BlueprintSource.Starter ? Cargo.Stores(plan, _data, Gravity) : Cargo.Recorded(plan, _data.Items),
         };
+        entry.On(Gravity, _data);
+        return entry;
     }
 
     /// <summary>Why a name can't be saved under, or null.</summary>

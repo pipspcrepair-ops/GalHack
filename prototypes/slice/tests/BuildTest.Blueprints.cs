@@ -70,8 +70,37 @@ public partial class BuildTest
         string shut = null;
         Check(carrier != null && Hangar(carrier.Plan, need, out shut), $"the {carrier?.Name}'s hangar takes the Skiff with a metre to spare ({need.X:F1} x {need.Y:F1} x {need.Z:F1} m), open at one end{(shut != null ? $" ({shut})" : "")}");
 
+        ReadOnce(data, library, skiff, g);
         RoundTrip(data, skiff.Plan);
         RoundTrip(data, library.Starters.First(e => e.Plan.Mode == CoreMode.Base).Plan);
+    }
+
+    /// <summary>
+    /// A big ship's file takes a good part of a second to read, so each is read once: another world's gravity, or a blueprint saved, changed or thrown away, reads
+    /// nothing else again, and the numbers are those of a library read afresh.
+    /// </summary>
+    void ReadOnce(GameData data, BlueprintLibrary library, LibraryEntry skiff, float g)
+    {
+        string folder = ProjectSettings.GlobalizePath(TestFolder);
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        library.Refresh();
+        LibraryEntry first = library.Save(skiff.Plan, "Kept", out _), second = library.Save(skiff.Plan, "Changed", out _), third = library.Save(skiff.Plan, "Thrown away", out _);
+        string Numbers(LibraryEntry e) => $"{e.Name} {e.Blocks} {e.MassT:R} {e.Size} {(e.Handling is { } h ? $"{h.LiftMargin:R} {h.Weight:R} {h.TurnRate:R} {h.TopSpeed:R} {h.Accel(Direction.Forward):R}" : "stands")} {Cargo.All(e.Cargo)} {e.Cost}";
+        List<LibraryEntry> before = library.All.ToList();
+        float other = 0.3f * g;
+        library.On(other);
+        var fresh = new BlueprintLibrary(data, other, TestFolder);
+        Check(library.All.SequenceEqual(before) && fresh.Gravity == other && fresh.All.Select(Numbers).SequenceEqual(library.All.Select(Numbers)),
+            $"on another gravity no blueprint is read again, and each has the numbers it is read with there ({before.Count} blueprints)");
+        library.On(g);
+        File.WriteAllText(second.File, BlueprintLibrary.Text(skiff.Plan, "Changed since"));
+        File.Delete(third.File);
+        library.Refresh();
+        Check(library.Starters.SequenceEqual(before.Take(library.Starters.Count)) && library.Yours.Contains(first) && !library.Yours.Contains(second) && library.Yours.Select(y => y.Name).SequenceEqual(new[] { "Changed since", "Kept" }),
+            $"a blueprint changed or thrown away is the only one read again: under Yours {string.Join(", ", library.Yours.Select(y => y.Name))}");
+        Check(library.All.All(e => e.Cost.Equals(BlueprintLibrary.Cost(data.Items, e.Plan))), "each has its bill counted");
+        Directory.Delete(folder, true);
+        library.Refresh();
     }
 
     /// <summary>
@@ -174,7 +203,12 @@ public partial class BuildTest
         GD.Print("-- the BLUEPRINTS tab: the library, PLACE, SAVE --");
         string folder = ProjectSettings.GlobalizePath(TestFolder);
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
-        Tab.Library.UseFolder(TestFolder);
+        bool inTime = Tab.Read;
+        ulong began = PlanetSurface.FrameProbe.Cycles();
+        BlueprintLibrary read = Tab.Library;
+        double ms = (PlanetSurface.FrameProbe.Cycles() - began) / PlanetSurface.FrameProbe.CyclesPerMs;
+        Check(inTime && ms < 5, $"the library is read by the time the tab is first opened, off the main thread, which it costs a few ms at most ({(inTime ? "" : "not read yet, ")}{ms:F1} ms of its own work, {read.Starters.Sum(e => e.Blocks)} blocks in {read.Starters.Count} starters)");
+        read.UseFolder(TestFolder);
         _game.Mode = GameMode.Survival;
         foreach (int x in _play.OpenMenu(MenuTab.Blueprints)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;

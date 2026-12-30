@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using DiegeticUi.Theme;
 using GalHack.Items;
 using GalHack.Items.Bridge;
@@ -38,6 +39,8 @@ public sealed class BlueprintsSection : IMenuSection
     static Palette C => UiTheme.Colors;
     readonly Game.Game _game;
     BlueprintLibrary _library;
+    /// <summary>The library being read, on a worker from the moment the menu is made, while the world loads.</summary>
+    readonly Task<BlueprintLibrary> _reading;
     BlueprintPreview _preview;
     string _selected;
     /// <summary>The half-built craft picked in the list, by its ID, or 0 for a blueprint of the library's.</summary>
@@ -62,19 +65,25 @@ public sealed class BlueprintsSection : IMenuSection
     /// <summary>The bottom of the library's column, left clear for the alerts' row (the toolbar's line at the far left).</summary>
     const float AlertsRoom = 140f;
 
-    public BlueprintsSection(Game.Game game) => _game = game;
+    public BlueprintsSection(Game.Game game)
+    {
+        _game = game;
+        GameData data = GameData.Shared;
+        _reading = Task.Run(() => new BlueprintLibrary(data, Units.StandardGravity));
+    }
+
     public Vector2 PreferredSize => new(1560, 790);
 
-    /// <summary>
-    /// The library, read when first wanted and again when the zone's gravity changes, since its numbers are on that
-    /// gravity (tests point its saved folder elsewhere, and keep it).
-    /// </summary>
+    /// <summary>It is read: opening the tab waits for nothing.</summary>
+    public bool Read => _reading.IsCompleted;
+
+    /// <summary>The library, its numbers on the zone's gravity (asked for before the worker has read it, it waits for the rest).</summary>
     public BlueprintLibrary Library
     {
         get
         {
-            float g = _game.Zone.Physics.Zone.Strength;
-            if (_library == null || _library.Gravity != g) _library = new BlueprintLibrary(_game.Zone.Data, g, _library?.Folder);
+            _library ??= _reading.GetAwaiter().GetResult();
+            _library.On(_game.Zone.Physics.Zone.Strength);
             return _library;
         }
     }
@@ -328,7 +337,7 @@ public sealed class BlueprintsSection : IMenuSection
         float y = Numbers(g, r, "NUMBERS", numbers);
 
         // What it takes: each block item, how many, what you carry, and its lock; and apart from it, for one that comes with its cargo, what that takes.
-        Bill cost = BlueprintLibrary.Cost(_game.Zone.Data.Items, e.Plan);
+        Bill cost = e.Cost;
         List<string> locked = Creative ? new List<string>() : Locked(e);
         BillRow Family((string BlockId, int Count) f)
         {
