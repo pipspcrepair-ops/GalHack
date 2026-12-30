@@ -135,6 +135,7 @@ public sealed partial class Staging
             "flora-trees" => FloraTrees(),
             "florareach" => FloraReachView(),
             "shadows" => ShadowView(),
+            "footshadow" => FootShadowView(),
             "plantshadows" => PlantShadows(),
             "plantshadows-ab" => PlantShadowsAb(),
             "crouch" => CrouchView(),
