@@ -5,8 +5,8 @@ using Godot;
 namespace GalHack.Orrery;
 
 /// <summary>
-/// The figures over a chart's worlds, kept clear of each other as the eye sees them: the nearest stands where it is, and each one
-/// farther off steps up over those it would lie on, with a thin line down to its world.
+/// The figures over a chart's worlds, kept clear of each other and of the star's bright disc as the eye sees them: the nearest stands
+/// where it is, and each one farther off steps up over what it would lie on, with a thin line down to its world.
 /// </summary>
 public partial class HoloTable
 {
@@ -26,6 +26,8 @@ public partial class HoloTable
     const float ReadFrom = 15f;
     /// <summary>Clear air between two figures, m; how quickly one glides to its new height, a second; and the step a line is drawn from, m.</summary>
     const float FigureGap = 0.006f, FigureGlide = 14f, LineFrom = 0.02f;
+    /// <summary>The star's disc with the brightest of its glow, in its radii: no figure can be read on it.</summary>
+    const float StarGlare = 1.15f;
 
     readonly List<Figure> _figures = new();
     readonly List<(Figure F, Vector3 At, Rect2 Box)> _seen = new();
@@ -66,15 +68,14 @@ public partial class HoloTable
         }
         _seen.Sort((a, b) => b.At.Z.CompareTo(a.At.Z));
         _taken.Clear();
+        (Vector2 Mid, float R) star = default;
+        foreach (var (body, (node, radius, _)) in _bodies)
+            if (body.Kind == OrreryKind.Star && toEye * node.GlobalPosition is { Z: < -0.1f } s)
+                star = (new Vector2(s.X, s.Y) / -s.Z, radius * StarGlare / -s.Z);
         foreach (var (f, at, box) in _seen)
         {
             Rect2 now = box;
-            for (int k = 0; k < _taken.Count; k++)
-                if (now.Intersects(_taken[k]))
-                {
-                    now.Position = new Vector2(now.Position.X, _taken[k].End.Y + 1e-5f);
-                    k = -1; // over this one, it may have come to another
-                }
+            while (Lies(now, star.Mid, star.R) is { } top) now.Position = new Vector2(now.Position.X, top + 1e-5f); // over this one, it may have come to another
             _taken.Add(now);
             float up = (now.Position.Y - box.Position.Y) * -at.Z;
             f.Up = float.IsNaN(f.Up) ? up : Mathf.Lerp(f.Up, up, 1 - Mathf.Exp(-FigureGlide * delta));
@@ -87,5 +88,15 @@ public partial class HoloTable
             float low = -f.Half.Y, high = f.Up - f.Half.Y;
             f.Line.Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, way)) * Basis.FromScale(new Vector3(1, high - low, 1)), rest + way * (low + high) / 2);
         }
+    }
+
+    /// <summary>The top of what a figure's box lies on, a figure set already or the star's disc, or null where it lies on nothing.</summary>
+    float? Lies(Rect2 box, Vector2 star, float radius)
+    {
+        foreach (Rect2 set in _taken)
+            if (box.Intersects(set)) return set.End.Y;
+        Vector2 near = star.Clamp(box.Position, box.End);
+        float aside = near.X - star.X;
+        return near.DistanceTo(star) < radius ? star.Y + Mathf.Sqrt(radius * radius - aside * aside) : null;
     }
 }

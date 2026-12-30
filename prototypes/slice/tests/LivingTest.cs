@@ -583,7 +583,7 @@ public partial class LivingTest : Node
         {
             foreach (Int3 c in via.Append(room))
                 foreach (int x in _drive.WalkTo(World(c), 0.45f, 20f, sprint: false, dig: false, hop: false)) yield return x;
-            float off = (_game.Survivor.Body.WorldPosition.ToGodot() - World(room)).Length(); // (aboard, its place in its parent is the base's)
+            float off = (_game.Survivor.WorldFeet - World(room)).Length();
             Check(off < 1.2f, $"walked through the doors to the room at {room} ({off:0.0} m off)");
         }
         Check(v.Powered, $"the cabin's generator runs its lamps ({v.Power.Supply:0.###} MW)");
@@ -716,7 +716,7 @@ public partial class LivingTest : Node
         {
             (table.Visible, full.Visible) = (chart == table, chart == full);
             int sides = 0;
-            string bad = null, least = null;
+            string bad = null, least = null, lit = null;
             foreach (int k in Enumerable.Range(0, 12))
             {
                 float a = k * Mathf.Tau / 12;
@@ -726,6 +726,7 @@ public partial class LivingTest : Node
                 foreach (int x in _drive.Wait(45)) yield return x;
                 sides++;
                 bad ??= HoloTableChecks.Crossed(chart, _game.Camera) is { } c ? $"{k * 30}°: {c}" : null;
+                lit ??= HoloTableChecks.OnStar(chart, _game.Camera) is { } o ? $"{k * 30}°: {o}" : null;
                 least ??= HoloTableChecks.Missing(chart) is { } m ? $"{k * 30}°: {m}" : null;
                 if (_shots != null && k % 3 == 0)
                 {
@@ -734,6 +735,7 @@ public partial class LivingTest : Node
                 }
             }
             Check(bad == null, $"{name}: no two distances on the chart lie over each other from {sides} sides at a standing sleeper's eyes ({chart.Map.Bodies.Count} bodies; {bad ?? "none"})");
+            Check(lit == null, $"{name}: no distance on the chart lies over its star's disc from {sides} sides at a standing sleeper's eyes ({lit ?? "none"})");
             Check(least == null, $"{name}: every world round the star has its distance over it, near it ({least ?? "all"})");
         }
         full.QueueFree();

@@ -41,15 +41,29 @@ public static class HoloTableChecks
         table.FindChildren("*", nameof(Label3D), true, false).OfType<Label3D>()
             .Where(l => l.IsVisibleInTree() && l.Text.Length > 0 && l.GetParent() is Node3D).Select(l => (l, l.GetParent<Node3D>())).ToList();
 
+    /// <summary>The distances a chart shows, each figure's box as <paramref name="eye"/> sees it (across and up, over the way off).</summary>
+    static System.Collections.Generic.List<(string Text, Rect2 Box)> Seen(HoloTable table, Camera3D eye) => Shown(table).Select(s =>
+    {
+        Vector3 at = eye.GlobalTransform.AffineInverse() * s.Label.GlobalPosition; // it faces the eye's own plane
+        var half = new Vector2(s.Label.Font.GetStringSize(s.Label.Text, HorizontalAlignment.Left, -1, s.Label.FontSize).X, 0.7f * s.Label.FontSize) * s.Label.PixelSize / 2;
+        return (s.Label.Text, new Rect2((new Vector2(at.X, at.Y) - half) / -at.Z, half * 2 / -at.Z));
+    }).ToList();
+
+    /// <summary>A distance whose figure lies over the star's own disc as <paramref name="eye"/> sees them, or null.</summary>
+    public static string OnStar(HoloTable table, Camera3D eye)
+    {
+        OrreryBody star = table.Map.Bodies.First(b => b.Kind == OrreryKind.Star);
+        Vector3 at = eye.GlobalTransform.AffineInverse() * table.Shown(star);
+        Vector2 mid = new Vector2(at.X, at.Y) / -at.Z;
+        foreach (var (text, box) in Seen(table, eye))
+            if (mid.DistanceTo(mid.Clamp(box.Position, box.End)) < star.Radius / -at.Z) return $"{text} on the star";
+        return null;
+    }
+
     /// <summary>Two of the chart's distances whose figures lie over each other as <paramref name="eye"/> sees them, or null.</summary>
     public static string Crossed(HoloTable table, Camera3D eye)
     {
-        var seen = Shown(table).Select(s =>
-        {
-            Vector3 at = eye.GlobalTransform.AffineInverse() * s.Label.GlobalPosition; // it faces the eye's own plane
-            var half = new Vector2(s.Label.Font.GetStringSize(s.Label.Text, HorizontalAlignment.Left, -1, s.Label.FontSize).X, 0.7f * s.Label.FontSize) * s.Label.PixelSize / 2;
-            return (s.Label.Text, Box: new Rect2((new Vector2(at.X, at.Y) - half) / -at.Z, half * 2 / -at.Z));
-        }).ToList();
+        var seen = Seen(table, eye);
         for (int i = 0; i < seen.Count; i++)
             for (int j = 0; j < i; j++)
                 if (seen[i].Box.Intersects(seen[j].Box)) return $"{seen[i].Text} over {seen[j].Text}, {seen.Count} shown";
