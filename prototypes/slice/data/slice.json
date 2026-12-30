@@ -177,7 +177,7 @@
     "craftGap": { "share": 0.2, "least": 0.75, "most": 2, "turn": 15 },
     "starterBlueprint": "starter.gbp",
     // The BLUEPRINTS tab's starter set, in data/blueprints.
-    "library": ["starter.gbp", "rover.gbp", "dart.gbp", "shuttle.gbp", "outpost.gbp", "tank.gbp", "hauler.gbp", "frigate.gbp"],
+    "library": ["starter.gbp", "rover.gbp", "dart.gbp", "shuttle.gbp", "outpost.gbp", "tank.gbp", "hauler.gbp", "frigate.gbp", "frigate-wide.gbp"],
     // Blueprints the player saves, shown under Yours.
     "saved": "user://blueprints",
     // A structure's area: its blocks' bounding box grown by one margin plus a share of half its
