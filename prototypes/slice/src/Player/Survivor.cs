@@ -161,7 +161,7 @@ public sealed class Survivor
     /// </summary>
     public Vessel Within(out Room room)
     {
-        N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.WorldPoint(seat) : (WorldFeet + WorldUp()).ToNumerics();
+        N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.WorldPoint(seat) : WorldOn(1f).ToNumerics();
         Vessel holder = Seated ?? Aboard;
         if ((room = holder?.RoomAt(chest)) != null) return holder;
         foreach (Body b in Body.Inside)
@@ -665,6 +665,9 @@ public sealed class Survivor
     public Vector3 WorldUp() => Body.WorldUp.ToGodot();
 
     /// <summary>The eye in the world (not interpolated: for aiming).</summary>
+    /// <summary>The point of the body that is this high over the feet as it stands, world: crouched, the same share of the way up it, so always within it.</summary>
+    public Vector3 WorldOn(float standing) => WorldFeet + WorldUp() * Wildlife.LowBody.On(standing, Low);
+
     /// <summary>Where the line up the body ends that a shot meets it by, <see cref="MetRound"/> thick, world (in a chair, the eye).</summary>
     public Vector3 WorldMet() => Seated != null ? WorldEye() : WorldFeet + WorldUp() * Wildlife.LowBody.Shot.At(Low);
 

@@ -1042,7 +1042,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
         {
             Sleeper sl = Game.Sleepers[si];
-            Vector3 middle = sl.Body.WorldFeet + sl.Body.WorldUp() * 1f;
+            Vector3 middle = sl.Body.WorldOn(1f);
             float pd = p.DistanceTo(middle);
             if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * reaches.Share(middle.ToNumerics()), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
         }

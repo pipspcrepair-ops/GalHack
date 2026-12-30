@@ -62,6 +62,9 @@ public static class LowBody
 
     /// <summary>The head that is seized; where they are sighted (low cover hides a crouched one); how high on them a strike lands at the most.</summary>
     public static readonly Stature Seized = new(Seizing.StandingHead, 1.05f), Sighted = new(1.4f, 0.95f), Struck = new(1.3f, 0.9f);
+
+    /// <summary>The point that is this high on them standing: crouched, the same share of the way up their body, so always within it.</summary>
+    public static float On(float standing, float low) => new Stature(standing, standing * (Crouched / Standing)).At(low);
 }
 
 /// <summary>A target the tests (and the screenshot staging) can place by hand.</summary>
