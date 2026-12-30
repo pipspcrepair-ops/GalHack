@@ -27,7 +27,8 @@ public partial class VehicleGroundTest
     /// <summary>
     /// The ridden bike set 14 m out from a trunk, and from the edge of a crown at its body's height (<see cref="Low"/> to
     /// <see cref="High"/> over the ground), with nothing else in the way, and ridden at it for four seconds: it comes up to it
-    /// (within 3 m, or the ride said nothing and the next is tried), stops short and never goes into it. The trunk is one of the
+    /// on its cushion (within 3 m, or the ride said nothing and the next is tried; so too where the ground fell away and it flew
+    /// off it, past a trunk that leans), stops short and never goes into it. The trunk is one of the
     /// world's, looked for round the open ground, then round flat spots further out (the bike and rider set there, the trees
     /// streamed in), five places in all; the crown is a tree stood for the case (<see cref="LowCrown"/>).
     /// </summary>
@@ -82,11 +83,13 @@ public partial class VehicleGroundTest
             bike.Velocity = Vector3.Zero;
             bike.SetUpright();
             float nearest = float.MaxValue, deepest = 0f;
+            float? over = null; // how high over the ground it was as it came up to the target, before it could meet it
             _game.Controls.Hold(Key.W);
             for (int i = 0; i < 240; i++)
             {
                 yield return 0;
                 nearest = MathF.Min(nearest, new Vector2(bike.Position.X - target.X, bike.Position.Z - target.Z).Length());
+                if (nearest < stop + 2.5f) over ??= bike.Position.Y - _game.Bikes.SurfaceAt(bike.Position.X, bike.Position.Z, bike.Position.Y + 0.5f, out bool _);
                 deepest = MathF.Max(deepest, Sunk(bike, Layers.Flora | Layers.Canopy));
             }
             _game.Controls.Hold(Key.W, false);
@@ -94,6 +97,11 @@ public partial class VehicleGroundTest
             if (nearest > stop + 3f)
             {
                 GD.Print($"  ({mode}: ridden at a {name} at {target}, it came no nearer than {nearest:F1} m: the next)");
+                continue;
+            }
+            if (over > HoverBike.Hover + 0.5f && deepest < BikeTolerance) // (into the flora is a fault however it came to it)
+            {
+                GD.Print($"  ({mode}: ridden at a {name} at {target}, it came to it in the air, {over:F1} m over the ground: the next)");
                 continue;
             }
             report((seen, clear, true));
@@ -110,14 +118,17 @@ public partial class VehicleGroundTest
     /// </summary>
     (long id, Vector3 at, Vector3 low, float stem)? _lowCrown;
 
+    /// <summary>How far out from its axis that tree's crown reaches, m.</summary>
+    float _crownReach;
+
     /// <summary>
     /// Set-up (printed): one of this world's own trees, of a species and a size in its kind's range on this world that hang a point of
     /// its crown, half a metre or more out from its stem, at the ridden bike's body height (its lowest that can), stood on dry, flat
     /// ground a rider can come at from three sides or more (so the crown hangs that high over the ground ridden), 1.8 km from
     /// the start or the nearest farther out that has any (toward the world's middle first, then round; beyond the ground streamed in at full detail so far) the way the world
     /// stands a ruin's trees: in the ground palette's planted set, which the streamer builds, trunk and crown colliders and all, as it
-    /// brings that ground in. Anything else solid within 20 m felled for a clear run. The bike and rider are taken there and the tree
-    /// waited for (a minute at most).
+    /// brings that ground in. Anything else solid within 20 m felled for a clear run. The bike and rider are taken there, to a spot clear
+    /// of its crown and of everything else, and the tree waited for (a minute at most).
     /// </summary>
     IEnumerable<int> LowCrown(HoverBike bike)
     {
@@ -177,10 +188,17 @@ public partial class VehicleGroundTest
             long id = FarBuilder.ScatterIdAt(c.X, c.Z);
             pal.Planted[id] = new PlantedFlora(kind, c.X, c.Z, planet.Source.SurfaceHeight(c.X, c.Z), size, 0f, book.Tint(species, 0.5f, c.X, c.Z), species);
             GD.Print($"  (set-up: a {kind} of this world's, scale {size:F2}, its crown {species.Canopy[0].SelectMany(h => h).Min(v => v.Y) * size - FloraSolidRules.Sink:F2} to {species.Canopy[0].SelectMany(h => h).Max(v => v.Y) * size - FloraSolidRules.Sink:F2} m over the ground, stood at {spot}, {spot.DistanceTo(_game.Start):F0} m from the start)");
+            _crownReach = species.Canopy[0].SelectMany(h => h).Max(v => MathF.Sqrt(v.X * v.X + v.Z * v.Z)) * size;
             _lowCrown = (id, spot, spot + new Vector3(point.X, point.Y, point.Z) * size + Vector3.Down * FloraSolidRules.Sink, species.TrunkRadius * size + 0.5f);
         }
         var (tree, at, _, _) = _lowCrown.Value;
-        foreach (int x in BikeTo(bike, at)) yield return x;
+        // Beside it, 4 m clear of its crown, on whichever side has nothing else there: not on its own spot, where the tree would come in round the bike.
+        float Met() => Sunk(bike, Layers.World | Layers.Hull | Layers.Flora | Layers.Canopy);
+        for (int k = 0; k < 8 && (k == 0 || Met() > 0f); k++)
+        {
+            Vector3 aside = Vector3.Right.Rotated(Vector3.Up, k * Mathf.Tau / 8f) * (_crownReach + 4f);
+            foreach (int x in BikeTo(bike, zone.Grounds.NaturalAt(at.X + aside.X, at.Z + aside.Z))) yield return x;
+        }
         bool Stands() => streamer.SolidsNear(at, 3f, canopies: true).Any(s => s.solid.Id == tree);
         for (int i = 0; i < 3600 && !Stands(); i++) yield return 0;
         if (!Stands())
@@ -195,6 +213,7 @@ public partial class VehicleGroundTest
         // Felling sends the ground's flora back to be built again: the tree is waited for once more.
         for (int i = 0; i < 3600 && !(streamer.SolidsReady && Stands()); i++) yield return 0;
         foreach (int x in _drive.Wait(30)) yield return x;
+        if (Met() is > 0f and var deep) Fail($"SET-UP MISS: the bike waits for its crown case {deep * 100f:F0} cm in something, {new Vector2(bike.Position.X - at.X, bike.Position.Z - at.Z).Length():F1} m from the tree (its crown reaches {_crownReach:F1} m)");
     }
 
     /// <summary>
