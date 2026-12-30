@@ -1013,3 +1013,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (31 Dec), told the goofy part looked to be the thin pole with a yellow disc under each gear, and that block and leg would be redrawn as one machine: "Yes, you nailed it"
 - To Planning (31 Dec), with a picture of a ridden work bike's rear fan: "Hover bike decorations, such as propellors here, should animate, faster depending on speed."
 - To Planning (31 Dec), told the bike's fans would keep turning slowly while it hovers in place: "Yes, absolutely. Also, the seating doesn't look comfortable, with the foot rests almost level with the seat"
+- To Planning (31 Dec), on the wide frigate: "On the underside of the frigate ramp, there's no smoothing corner block on the interior, which makes it noncomforming to out design standard"

@@ -243,6 +243,7 @@ Every issue a core structure's design turns up is added here the day it's found,
 | **To test it** | Take every bare block away in the script: each turret and device is still joined to the hull, and every force field still seals |
 | **Searchlights** | |
 | The front corners' lamps overlapped while the ground beside the bow and the stern stayed dark (owner) | Place them by script for the most ground lit and the least lit twice, and picture it from all four corners |
+| The ramp's back met the hull's underside in a bare square corner, seen only from below (owner, 31 Dec) | Look at every ship from underneath too; a slope goes in the inner corner where a ramp meets the hull |
 | None was placed high or aimed up for nearing hulks (owner) | Some high at the front, ahead and up, for nearing hulks |
 | Placed for cover alone, the lamps looked chaotic (owner) | Start from mirrored rows, then tune them by script |
 | Overlap was counted only near the hull and above a set brightness, so the figure passed while the eye saw plenty | Count any light that can be seen, on all the ground |
