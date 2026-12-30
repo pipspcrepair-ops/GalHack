@@ -102,6 +102,7 @@ public partial class HoloTable : Node3D
     {
         _holo?.QueueFree();
         _bodies.Clear();
+        _figures.Clear();
         _built = Map.Bodies;
         _holo = new Node3D { Name = "Hologram", Position = new Vector3(0, HoloY, 0) };
         AddChild(_holo);
@@ -156,6 +157,7 @@ public partial class HoloTable : Node3D
                     Position = new Vector3(0, radius + 0.045f, 0),
                 };
                 node.AddChild(label);
+                AddFigure(label, node, radius + 0.045f, known ? colour : dark);
             }
             _bodies[body] = (node, radius, label);
         }
@@ -177,6 +179,7 @@ public partial class HoloTable : Node3D
             Position = new Vector3(0, -0.06f, 0),
         };
         _you.AddChild(_youLabel);
+        AddFigure(_youLabel, _you, -0.06f, UiTheme.Colors.Accent2);
 
         _selection = new MeshInstance3D
         {
@@ -218,6 +221,7 @@ public partial class HoloTable : Node3D
             _you.Rotation = new Vector3(0, yaw, 0);
         }
         _youLabel.Text = Map.Label(null) ?? "";
+        KeepApart((float)delta);
 
         OrreryBody selected = Map.Selected;
         _selection.Visible = _dropLine.Visible = selected != null && _bodies.ContainsKey(selected);
