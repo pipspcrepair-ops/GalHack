@@ -92,7 +92,7 @@ public partial class DustStormTest : Node
         int badInside = 0, badOutside = 0, warnedInside = 0, warnedBeside = 0, readsAllocated = 0;
         float oldest = 0f;
         var notes = new List<string>();
-        for (int tries = 0; dry < 3 && tries < 12; tries++)
+        for (int tries = 0; (dry < 3 || probed < 3) && tries < 12; tries++) // (a world may have no grown storm in fair weather in all its six hours: then another is looked over)
         {
             World w = RollOf(dusty);
             WeatherSim sim = Sim(w);
@@ -167,7 +167,7 @@ public partial class DustStormTest : Node
         Check(bornOff == 0, $"every one formed over dry loose ground ({bornOff} off it)");
         Check(reread > 0 && rereadOff == 0, $"the same world read only at those times has the same storms, where and as strong ({rereadOff} of {reread} reads differed)");
         Check(offPace == 0, $"each rolls on at its own speed the way its wind blows, no drift ({offPace} samples off pace)");
-        Check(probed >= dry, $"grown storms probed in and out while the world's own weather was fair ({probed})");
+        Check(probed >= 3, $"three grown storms or more probed in and out while the world's own weather was fair ({probed} on {dry} worlds)");
         Check(badInside == 0, $"inside one: depth 1, visibility under 60 m, dust, its gale, solar cut to its own, heat ({badInside} not){Note(notes, "inside")}");
         Check(badOutside == 0, $"600 m outside it the world's own: visibility over 5 km, no dust, no gale, solar panels at 60% or more, no heat ({badOutside} not){Note(notes, "outside")}");
         Check(warnedInside == probed, $"the visor's dust storm sign inside every one ({warnedInside} of {probed})");

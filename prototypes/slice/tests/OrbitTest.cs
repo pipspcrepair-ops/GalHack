@@ -247,16 +247,22 @@ public partial class OrbitTest : Node
         }
         if (!_game.InOrbit) foreach (int x in watch.End()) yield return x;
         float airAtCrossing = lastAir;
-        for (int i = 0; i < 10; i++)
+        // The land is hidden a little a frame, the sheet before it the while: how long that takes is the land's size, so it is waited for, and the sheet asked for at every step.
+        int hiding = 0;
+        bool sheetBefore = true;
+        for (int i = 0; i < 10 || _game.Spaceflight.GroundTurning && i < 600; i++)
         {
             airStep = MathF.Max(airStep, MathF.Abs(_game.Spaceflight.AirGone - lastAir));
             lastAir = _game.Spaceflight.AirGone;
+            if (_game.Spaceflight.GroundTurning) hiding = i + 1;
+            if (_game.Surface.Streamer.Visible || _game.Surface.Sea.Visible) sheetBefore &= _game.Orbit?.Globe is { Visible: true };
             yield return 0;
         }
         Check(highestFlying <= 1060f + 0.01f && _game.Spaceflight.HighestInAir <= 1060f + 0.01f,
             $"nothing flew over the cap in the atmosphere: {highestFlying:F2} m at the most before the crossing, 1,060 m the limit");
         Check(_game.Spaceflight.TicksHeldAtCap == 0, $"the orbit was ready before the ship got there: it waited {_game.Spaceflight.TicksHeldAtCap} ticks at the cap");
-        Check(_game.InOrbit && !_game.Surface.Streamer.Visible && !_game.Surface.Sea.Visible, "the land and the sea are gone from over the cap: the sheet is all the ground there is");
+        Check(_game.InOrbit && !_game.Surface.Streamer.Visible && !_game.Surface.Sea.Visible, $"the land and the sea are gone from over the cap: the sheet is all the ground there is (hidden over {hiding} frames)");
+        Check(sheetBefore, "and the sheet stands before what is left of them till they are");
         Check(airAtCrossing is > 0.05f and < 0.5f && airStep < 0.02f,
             $"the atmosphere fades with height alone, through the crossing with no step: {airAtCrossing:P0} gone at the crossing, at most {airStep:P1} a tick");
         _game.Controls.ReleaseAll();

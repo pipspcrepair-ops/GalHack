@@ -27,7 +27,8 @@ public partial class VehicleGroundTest
     /// <summary>
     /// The ridden bike set 14 m out from a trunk, and from the edge of a crown at its body's height (<see cref="Low"/> to
     /// <see cref="High"/> over the ground), with nothing else in the way, and ridden at it for four seconds: it comes up to it
-    /// (within 3 m, or the ride said nothing and the next is tried), stops short and never goes into it. The trunk is one of the
+    /// on its cushion (within 3 m, or the ride said nothing and the next is tried; so too where the ground fell away and it flew
+    /// off it, past a trunk that leans), stops short and never goes into it. The trunk is one of the
     /// world's, looked for round the open ground, then round flat spots further out (the bike and rider set there, the trees
     /// streamed in), five places in all; the crown is a tree stood for the case (<see cref="LowCrown"/>).
     /// </summary>
@@ -82,11 +83,13 @@ public partial class VehicleGroundTest
             bike.Velocity = Vector3.Zero;
             bike.SetUpright();
             float nearest = float.MaxValue, deepest = 0f;
+            float? over = null; // how high over the ground it was as it came up to the target, before it could meet it
             _game.Controls.Hold(Key.W);
             for (int i = 0; i < 240; i++)
             {
                 yield return 0;
                 nearest = MathF.Min(nearest, new Vector2(bike.Position.X - target.X, bike.Position.Z - target.Z).Length());
+                if (nearest < stop + 2.5f) over ??= bike.Position.Y - _game.Bikes.SurfaceAt(bike.Position.X, bike.Position.Z, bike.Position.Y + 0.5f, out bool _);
                 deepest = MathF.Max(deepest, Sunk(bike, Layers.Flora | Layers.Canopy));
             }
             _game.Controls.Hold(Key.W, false);
@@ -94,6 +97,11 @@ public partial class VehicleGroundTest
             if (nearest > stop + 3f)
             {
                 GD.Print($"  ({mode}: ridden at a {name} at {target}, it came no nearer than {nearest:F1} m: the next)");
+                continue;
+            }
+            if (over > HoverBike.Hover + 0.5f && deepest < BikeTolerance) // (into the flora is a fault however it came to it)
+            {
+                GD.Print($"  ({mode}: ridden at a {name} at {target}, it came to it in the air, {over:F1} m over the ground: the next)");
                 continue;
             }
             report((seen, clear, true));
