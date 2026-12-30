@@ -87,22 +87,31 @@ public partial class CraftTiltTest
         string who = $"{v.Name}{(v.PowerOn ? "" : " without power")}, turned {Leans(v):F1} degrees";
         Vector3 middle = v.Body.WorldCenterOfMass.ToGodot();
         if (v.Controller is not { Frozen: true }) { wrong($"SET-UP MISS: {who}: not at rest"); yield break; }
+        bool Solid() => Zone.Streamer.CollidesAt(v.Body.WorldPosition.ToGodot());
         Vector3? off = null;
-        for (int way = 0; way < 3 * 72 && off == null; way++)
+        var hidden = new List<string>();
+        for (int way = 0; way < 3 * 72 && off == null && hidden.Count < 12; way++)
         {
             (float s, float c) = MathF.SinCos(way * 5 % 72 * MathF.Tau / 72f);
             float ring = Afar + way / 72 * 20f;
             Vector3 p = Zone.Grounds.NaturalAt(middle.X + c * ring, middle.Z + s * ring);
             if (Zone.Water != null && Zone.Water.LiquidAt(p.X, p.Z, out _)) continue;
-            if (by != Harm.Shot || Clear(p + Vector3.Up * 1.7f, middle) && Sees(p + Vector3.Up * 1.7f, middle, v)) off = p; // (only one that is shot at has to be in sight)
             yield return 0;
+            // (Only one that is shot at has to be in sight: past the land first, and then from the eye of whoever stands there, as what grows between is solid only with somebody near it.)
+            if (by == Harm.Shot && !(Clear(p + Vector3.Up * 1.7f, middle) && Sees(p + Vector3.Up * 1.7f, middle, v))) continue;
+            _game.Survivor.PlaceOutside((p + Vector3.Up * 0.3f).ToNumerics());
+            foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
+            for (int t = 0; t < 900 && Solid(); t++) yield return 0;
+            Vector3 eye = _game.Survivor.WorldFeet + Vector3.Up * 1.7f;
+            if (Solid() || by != Harm.Shot || Clear(eye, middle) && Sees(eye, middle, v)) off = p;
+            else if (_game.Arms.Stops(eye, (middle - eye).Normalized(), eye.DistanceTo(middle), null, out ShotHit met))
+                hidden.Add($"{(met.Thing is Rid ? "a plant or a boulder" : met.Kind.ToString())} {met.Distance:F0} m out, {met.Point.Y - Zone.Grounds.Face(met.Point.X, met.Point.Z):F1} m over the ground");
+            else hidden.Add("the land");
         }
+        if (hidden.Count > 0) GD.Print($"  ({who}: not in sight from {hidden.Count} stands: {string.Join("; ", hidden)})");
         if (off == null && by == Harm.Shot) { another($"{who}: nowhere {Afar:F0} m off or more to shoot it from"); yield break; }
-        if (off is not { } from) { wrong($"SET-UP MISS: {who}: nowhere {Afar:F0} m off to stand"); yield break; }
-        _game.Survivor.PlaceOutside((from + Vector3.Up * 0.3f).ToNumerics());
-        foreach (int x in Play.Drive.UntilSettled(20)) yield return x;
-        for (int t = 0; t < 900 && Zone.Streamer.CollidesAt(v.Body.WorldPosition.ToGodot()); t++) yield return 0;
-        if (Zone.Streamer.CollidesAt(v.Body.WorldPosition.ToGodot())) { wrong($"SET-UP MISS: {who}: its ground is still solid with nobody within {Afar:F0} m"); yield break; }
+        if (off == null) { wrong($"SET-UP MISS: {who}: nowhere {Afar:F0} m off to stand"); yield break; }
+        if (Solid()) { wrong($"SET-UP MISS: {who}: its ground is still solid with nobody within {Afar:F0} m"); yield break; }
 
         var was = (At: v.Body.WorldPosition, Turned: v.Body.WorldRotation);
         List<Vector3> feet = stands.Legs.Select(l => v.Body.WorldPoint(l.Hip + N3.UnitY * -l.Length).ToGodot()).ToList();

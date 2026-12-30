@@ -564,15 +564,15 @@ public partial class FlyOnTest : Node
         foreach (int x in Stand(site + new Vector3(0f, 0f, 12f))) yield return x;
         GD.Print($"  (set-up: {Playthrough.Clearing(Zone, site, 60f)} trees and boulders felled round {site})");
         if (_pictures != null) foreach (int x in Harness.Noon(Zone)) yield return x;
+        Vector3 beside = site + Vector3.Left * 14f;
+        (float Rose, int Landed) near = default, far = default;
+        foreach (int x in StandsUp(beside, true, s => near = s)) yield return x;
         Vessel parked = Craft("rover", site + new Vector3(12f, 0f, 4f), landed: true), coasting = Craft("rover", site, landed: true);
         foreach (int x in _drive.Wait(30)) yield return x;
         if (!_game.Survivor.Sit(coasting)) throw new InvalidOperationException("SET-UP MISS: the sleeper can't sit in the rover");
         foreach (int x in _drive.Wait(5)) yield return x;
-        // One hovering low on its thrusters beside them: nothing to hold, it stays up on its power.
-        float ground = Zone.Grounds.Top(site.X - 14f, site.Z);
-        Vessel low = Craft("starter", new Vector3(site.X - 14f, ground + 8f, site.Z), landed: false);
-        low.Body.InParentPosition = low.Body.InParentPosition with { Y = low.Body.InParentPosition.Y - Clear(low) + 0.4f }; // STAGING: 0.4 m off the ground
-        low.Binding.Teleport();
+        // One hovering low on its thrusters beside them, higher than its legs reach: nothing to hold, it stays up on its power.
+        Vessel low = Low(beside, 0.5f, pastLegs: true);
         float lowAt = low.Body.InParentPosition.Y;
         int blocks = coasting.Structure.BlockCount;
         _game.Controls.Hold(Key.W);
@@ -584,12 +584,43 @@ public partial class FlyOnTest : Node
         Check(!Zone.Streamer.CollidesAt(low.Body.InParentPosition.ToGodot()) && low.Powered && !low.Controller.Frozen && !Zone.Held.Contains(low.Body) && MathF.Abs(low.Body.InParentPosition.Y - lowAt) < 0.1f,
             $"a flyer hovering low on its power beside them, nobody aboard: it is not held, it hovers on ({low.Body.InParentPosition.Y - lowAt:+0.00;-0.00} m in 12 s, held {Zone.Held.Contains(low.Body)}; {State(low)})");
         Zone.Remove(low);
+        foreach (int x in StandsUp(beside, false, s => far = s)) yield return x;
+        Check(near.Landed >= 0 && far.Landed >= 0 && MathF.Abs(near.Rose - far.Rose) < 0.03f && Math.Abs(near.Landed - far.Landed) <= 30,
+            $"a flyer left on its power with the ground in its legs' reach stands up on them where nothing is solid as it does beside its sleeper ({Told(far)} far off, {Told(near)} beside them)");
         var (parkedLay, coastingLay) = (Lying(parked), Lying(coasting));
         foreach (int x in Found(parked, parkedLay, blocks, "a rover left parked")) yield return x;
         foreach (int x in Found(coasting, coastingLay, blocks, "a rover left coasting")) yield return x;
         Zone.Remove(parked);
         Zone.Remove(coasting);
     }
+
+    /// <summary>STAGING: a Skiff in the air on its power with nobody aboard, its hull so high over the ground, or that much higher than its legs reach.</summary>
+    Vessel Low(Vector3 at, float over, bool pastLegs = false)
+    {
+        Vessel v = Craft("starter", at with { Y = Zone.Grounds.Top(at.X, at.Z) + 8f }, landed: false);
+        if (pastLegs) over += v.Spec.Legs.Max(l => l.Length);
+        v.Body.InParentPosition = v.Body.InParentPosition with { Y = v.Body.InParentPosition.Y - Clear(v) + over };
+        v.Binding.Teleport();
+        return v;
+    }
+
+    /// <summary>A flyer left on its power 0.4 m off the ground, where that is solid (its sleeper beside it) or isn't (them far off): how far it comes up in 8 s, m, and the tick it lands at (-1: never).</summary>
+    IEnumerable<int> StandsUp(Vector3 at, bool solid, Action<(float Rose, int Landed)> told)
+    {
+        Vessel v = Low(at, 0.4f);
+        float from = v.Body.InParentPosition.Y;
+        int landed = -1;
+        for (int t = 0; t < 60 * 8; t++)
+        {
+            if (Zone.Streamer.CollidesAt(v.Body.InParentPosition.ToGodot()) != solid) throw new InvalidOperationException($"SET-UP MISS: the ground under the low flyer is {(solid ? "not " : "")}solid at tick {t}");
+            if (landed < 0 && v.Controller.Frozen) landed = t;
+            yield return 0;
+        }
+        told((v.Body.InParentPosition.Y - from, landed));
+        Zone.Remove(v);
+    }
+
+    static string Told((float Rose, int Landed) up) => $"{up.Rose:+0.00;-0.00;0.00} m up, {(up.Landed < 0 ? "never landed" : $"landed after {up.Landed / 60f:F1} s")}";
 
     /// <summary>A flyer left hovering and one left drifting with its assist off: they hold in the air, and come down when their power is gone.</summary>
     IEnumerable<int> LeftFlying(Vector3 site)
