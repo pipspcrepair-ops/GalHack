@@ -153,12 +153,13 @@ public partial class FrigateTest : FocusScene
 
         _game.Mode = GameMode.Survival;
         foreach (int x in Flight("empty")) yield return x;
-        // STAGING: every hold filled to the brim, with the densest thing told as a storage unit is weighed (a kilogram each).
+        // STAGING: every hold filled to the brim with iron plates, four kilograms to a storage unit where the drawing counts one: so it is held against the drawn ship and what was put in it.
         var steel = _game.Zone.Data.Items.Item("iron-plate");
         int n = _v.Storage.Add(steel.Id, (int)(_v.Storage.FreeSu / steel.VolumeSu));
         foreach (int x in _drive.Wait(30)) yield return x;
+        double full = _drawn.Figures.Empty + _v.Storage.Count(steel.Id) * steel.MassKg / 1000.0;
         GD.Print($"  (set-up: {n} {steel.Id} put in its holds: {_v.Storage.UsedSu:F0} of {_v.Storage.CapacitySu:F0} SU)");
-        Weigh("with every hold full", _drawn.Figures.Full - _drawn.Figures.Craft, _drawn.Figures.LiftFull * _drawn.Figures.Full / (_drawn.Figures.Full - _drawn.Figures.Craft));
+        Weigh("with every hold full", full, _drawn.Figures.LiftEmpty * _drawn.Figures.Empty / full);
         foreach (int x in Flight("with every hold full")) yield return x;
     }
 
