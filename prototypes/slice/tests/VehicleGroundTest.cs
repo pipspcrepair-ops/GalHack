@@ -98,26 +98,6 @@ public partial class VehicleGroundTest : Node
 
     // ---- Where ----------------------------------------------------------------------------------
 
-    /// <summary>A dry, flat, open spot near the survivor (a ring search outward), and a clear way to ride from it.</summary>
-    Vector3 FlatSpot(out Vector3 way)
-    {
-        var zone = _game.Zone;
-        Vector3 feet = _game.Survivor.WorldFeet;
-        way = new Vector3(0f, 0f, -1f);
-        for (int i = 0; i < 120; i++)
-        {
-            float a = i * 0.7f, r = 14f + i * 2.5f;
-            var p = feet + new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r);
-            float h = zone.Grounds.Natural(p.X, p.Z), spread = 0f;
-            if (h < zone.Planet.Source.WaterLevel + 1f) continue;
-            for (int k = 0; k < 8; k++)
-                spread = MathF.Max(spread, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(k * 0.785f) * 14f, p.Z + MathF.Sin(k * 0.785f) * 14f) - h));
-            if (spread > 1.2f) continue;
-            return zone.Grounds.NaturalAt(p.X, p.Z);
-        }
-        return zone.Grounds.NaturalAt(feet.X + 20f, feet.Z);
-    }
-
     /// <summary>A heading with nothing in the way for a good run.</summary>
     Vector3 ClearWay(Vector3 at)
     {
@@ -330,7 +310,7 @@ public partial class VehicleGroundTest : Node
     IEnumerable<int> Bike(string mode)
     {
         GD.Print($"-- {mode}: the hover bike --");
-        Vector3 spot = _openGround = FlatSpot(out _);
+        Vector3 spot = _openGround = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 14f, span: 14f); // (dry and level, and clear of every place and road's works: by the land alone it was once a cutting under a road)
         foreach (int x in Afoot(spot)) yield return x;
         Vector3 way = ClearWay(spot);
         bool survival = mode == nameof(GameMode.Survival);
