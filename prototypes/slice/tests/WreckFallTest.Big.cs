@@ -39,10 +39,11 @@ public partial class WreckFallTest
     IEnumerable<int> Big()
     {
         var ticks = new WorldTick(this);
-        Vector3 pad = _play.FlatSpot(_game.Start, 300f, 2f, 0.3f, span: 30f, dry: 40f);
+        const float Turned = 0.7f;
+        Structure plan = Hulk();
+        Vector3 pad = _play.FlatSpot(_game.Start, 300f, 2f, 0.3f, span: 30f, dry: 40f, taken: p => OnBuilt(plan, p, Turned));
         foreach (int x in Off(pad, 600f)) yield return x;
         Playthrough.Clearing(Zone, pad, HulkReach);
-        Structure plan = Hulk();
         // (A small piece first: the code of a fall has run before one is timed.)
         Vessel small = Loose(Plate(), pad + Vector3.Up * 20f, N.Quaternion.Identity);
         for (int t = 0; t < 60 * 20 && !Zone.Held.Contains(small.Body); t++) yield return 0;
@@ -52,7 +53,7 @@ public partial class WreckFallTest
         string quiet = ticks.Told(MostTick);
         // STAGING: nobody has read this land yet.
         int squares = Zone.Planet.Source.ForgetColumns((x, z) => Math.Abs(x - Mathf.FloorToInt(Zone.Planet.Canonical(pad).X / 16f)) < 10 && Math.Abs(z - Mathf.FloorToInt(Zone.Planet.Canonical(pad).Z / 16f)) < 10);
-        Vessel v = Loose(plan, pad + Vector3.Up * 150f, MathX.Yaw(0.7f)); // (its decks level: something is set down on them after)
+        Vessel v = Loose(plan, pad + Vector3.Up * 150f, MathX.Yaw(Turned)); // (its decks level: something is set down on them after)
         int blocks = v.Structure.Count;
         ticks.Clear();
         var crash = new HashSet<int>();
@@ -97,10 +98,11 @@ public partial class WreckFallTest
         yield return 0;
 
         // Over a cliff's edge: it strikes at the height and speed the land under its own corners gives it.
-        (Vector3 edge, float drop) = Edge();
+        Structure liner = Hulk();
+        (Vector3 edge, float drop) = Edge(liner);
         foreach (int x in Off(edge, 300f)) yield return x;
         Playthrough.Clearing(Zone, edge, HulkReach);
-        v = Loose(Hulk(), edge + Vector3.Up * 120f, N.Quaternion.Identity);
+        v = Loose(liner, edge + Vector3.Up * 120f, N.Quaternion.Identity);
         float falls = -v.DepthBelow(), struck = 0f;
         void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && struck == 0f) struck = i.Speed; }
         Zone.Physics.Impact += Struck;
@@ -155,7 +157,7 @@ public partial class WreckFallTest
     /// </summary>
     IEnumerable<int> DugAtOneEnd()
     {
-        Vector3 pad = _play.FlatSpot(_game.Start, 450f, 2f, 0.6f, span: 52f, dry: 52f); // (a cratered world has none that rises less than 2 m)
+        Vector3 pad = _play.FlatSpot(_game.Start, 450f, 2f, 0.6f, span: 52f, dry: 52f, taken: p => OnBuilt(p, 0f, new Vector3(-50.5f, 0f, -1.5f), new Vector3(50.5f, 0f, 1.5f))); // (a cratered world has none that rises less than 2 m)
         foreach (int x in Off(pad, 160f)) yield return x;
         Playthrough.Clearing(Zone, pad, 65f);
         var s = new Structure(Zone.Data.Catalogue) { Name = "Long Beam" };
@@ -165,7 +167,7 @@ public partial class WreckFallTest
         for (int t = 0; t < 60 * 20 && !Zone.Held.Contains(v.Body); t++) yield return 0;
         if (!Zone.Held.Contains(v.Body)) throw new InvalidOperationException("SET-UP MISS: the beam is never held");
         Vector3 Foot() => v.Body.WorldPoint(new N.Vector3(2.5f, 0f, 0f) * cell).ToGodot();
-        float Under(float round) => v.ShapeCorners().Where(c => new Vector2(c.X - Foot().X, c.Z - Foot().Z).Length() < round * cell).Min(c => c.Y - Zone.Grounds.Top(c.X, c.Z, c.Y + 0.05f));
+        float Under(float round) => v.ShapeCorners().Where(c => new Vector2(c.X - Foot().X, c.Z - Foot().Z).Length() < round * cell).Min(c => c.Y - Zone.Grounds.Face(c.X, c.Z, c.Y + 0.05f)); // (over the faces it lies on: in a fresh crater they stood 0.16 m over the top the ground's data gives)
         Vector3 at = Foot();
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X - 9f, at.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
@@ -253,7 +255,7 @@ public partial class WreckFallTest
     }
 
     /// <summary>The steepest edge of two thousand spots round the start: dry, and how far it falls in ten metres.</summary>
-    (Vector3 At, float Drop) Edge()
+    (Vector3 At, float Drop) Edge(Structure liner)
     {
         Random rng = Rolls.Of("a cliff's edge for a wreck to come down on");
         (Vector3 At, float Drop) best = default;
@@ -266,7 +268,7 @@ public partial class WreckFallTest
             {
                 (float s, float c) = MathF.SinCos(k * MathF.Tau / 16f);
                 float drop = MathF.Abs(Zone.Grounds.Natural(at.X + c * 5f, at.Z + s * 5f) - Zone.Grounds.Natural(at.X - c * 5f, at.Z - s * 5f));
-                if (drop > best.Drop) best = (at, drop);
+                if (drop > best.Drop && !OnBuilt(liner, at, 0f)) best = (at, drop);
             }
         }
         return best;
@@ -287,6 +289,33 @@ public partial class WreckFallTest
         var part = lib.Sites.Values.First(q => q.Parts.Count > 0 && q.Parts[0].Arg("what") == "capital");
         var plan = CapitalHull.Plan(lib.Kits[part.Style], WorldProfile.Parse(part.Parts[0].Arg("tech", "mid")), new CapitalHull.Spec("liner", "small", "long"), seed);
         return Hulks.Build(plan, Zone.Data.Catalogue, PoiState.Abandoned, seed, Zone.Decor).MaxBy(r => r.Structure.Count).Structure;
+    }
+
+    /// <summary>
+    /// Whether anything is built, or will be, under any part of that set down there: a place, a ruin, a pole or a road's works, by the world's plan. What lies held with nobody near knows the land alone,
+    /// and what is built once somebody comes turns solid inside it: a fault of its own (T4.8, "A place turns solid inside a wreck that came to rest on it while nobody was near"; red on rainforest
+    /// 9175012596607552175 at (8848, 4535), the same on main), and no part of what this scene judges.
+    /// </summary>
+    bool OnBuilt(Structure s, Vector3 at, float yaw)
+    {
+        var (min, max) = s.Bounds();
+        float cell = s.Grid.CellSize;
+        return OnBuilt(at, yaw, new Vector3(min.X - 0.5f, 0f, min.Z - 0.5f) * cell, new Vector3(max.X + 0.5f, 0f, max.Z + 0.5f) * cell);
+    }
+
+    /// <summary>The same for what reaches so far each way from there, m, before it is turned.</summary>
+    bool OnBuilt(Vector3 at, float yaw, Vector3 min, Vector3 max)
+    {
+        const float Step = 6f; // (asked at points this far apart, m, and as far round each: no part of it is left out, and it may slide a little)
+        var turned = new Basis(Vector3.Up, yaw);
+        int along = Mathf.CeilToInt((max.X - min.X) / Step), across = Mathf.CeilToInt((max.Z - min.Z) / Step);
+        for (int i = 0; i <= along; i++)
+            for (int k = 0; k <= across; k++)
+            {
+                Vector3 p = at + turned * new Vector3(Mathf.Lerp(min.X, max.X, i / (float)along), 0f, Mathf.Lerp(min.Z, max.Z, k / (float)across));
+                if (Playthrough.WorksPlanned(Zone, p, 0f) || Zone.Planet.Pois.Any(q => Zone.Places.DistanceTo(q, p) <= Step)) return true;
+            }
+        return false;
     }
 
     static readonly MethodInfo _spawnLoose = typeof(Vessel).GetMethod("SpawnLoose", BindingFlags.NonPublic | BindingFlags.Static);

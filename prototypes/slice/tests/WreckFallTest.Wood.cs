@@ -42,10 +42,12 @@ public partial class WreckFallTest
         float cell = hulk.Grid.CellSize;
         // Where the most stands in it as it will lie. On flat ground first; where little grows, over the tallest there is.
         var spots = new List<(Vector3 Pad, float Yaw, int Plants)>();
+        int built = 0;
+        bool Built(Vector3 at, float yaw) => OnBuilt(hulk, at, yaw) && ++built > 0;
         for (int k = 0; k < 4; k++)
         {
-            Vector3 p = _play.FlatSpot(_game.Start + new Vector3(k is 1 or 3 ? 900f : 0f, 0f, k >= 2 ? 900f : 0f), 300f, 2f, 0.3f, span: 30f, dry: 40f);
             float yaw = Mathf.DegToRad(k * 40f);
+            Vector3 p = _play.FlatSpot(_game.Start + new Vector3(k is 1 or 3 ? 900f : 0f, 0f, k >= 2 ? 900f : 0f), 300f, 2f, 0.3f, span: 30f, dry: 40f, taken: at => Built(at, yaw));
             spots.Add((p, yaw, StandIn(hulk, p, yaw).Count));
             yield return 0;
         }
@@ -64,12 +66,12 @@ public partial class WreckFallTest
                     float yaw = k * MathF.PI * 0.25f;
                     var (min, max) = hulk.Bounds();
                     Vector3 p = top - new Basis(Vector3.Up, yaw) * (new Vector3(min.X + max.X, 0f, min.Z + max.Z) * 0.5f * cell);
-                    spots.Add((Zone.Grounds.NaturalAt(p.X, p.Z), yaw, StandIn(hulk, p, yaw).Count));
+                    if (!Built(p, yaw)) spots.Add((Zone.Grounds.NaturalAt(p.X, p.Z), yaw, StandIn(hulk, p, yaw).Count));
                     yield return 0;
                 }
         }
         spots = spots.Where(s => s.Plants > 0).OrderByDescending(s => s.Plants).Take(3).ToList();
-        GD.Print($"  (as a hulk lies, {string.Join(", ", spots.Select(s => $"{s.Plants} plants stand in it at {s.Pad:F0}"))}{(spots.Count == 0 ? "no plant stands in it" : "")}{(known > 0 ? $"; {known} grow within 300 m" : "")})");
+        GD.Print($"  (as a hulk lies, {string.Join(", ", spots.Select(s => $"{s.Plants} plants stand in it at {s.Pad:F0}"))}{(spots.Count == 0 ? "no plant stands in it" : "")}{(known > 0 ? $"; {known} grow within 300 m" : "")}; turned down: {built} on a place's ground)");
         // One rule for all that comes to rest there: a piece of a hull, and a craft nobody flies. (Before the big one: the code has run before a tick of it is timed.)
         var lie = new List<(string What, int Stood, int Alone, int Left, float Moved, bool Rests, bool Whole)>();
         var none = new List<string>();
@@ -199,7 +201,7 @@ public partial class WreckFallTest
         int known = 0, all = 0, looked = 0;
         var search = System.Diagnostics.Stopwatch.StartNew();
         // What each rule of the search turned down, in their order.
-        var rules = new[] { "low, leaning or felled", "no higher than the piece's floor", "away from a column's edge", "wet on the solid side", "another plant there", "not flat there" };
+        var rules = new[] { "low, leaning or felled", "no higher than the piece's floor", "away from a column's edge", "wet on the solid side", "another plant there", "not flat there", "on a place's ground" };
         var refused = new int[rules.Length];
         bool Kept(int rule, bool good)
         {
@@ -225,6 +227,7 @@ public partial class WreckFallTest
                 .Where(p => Kept(4, !near.Any(s => (Zone.Planet.NearestCopy(s.Center, p.At) - p.At) is var d && MathF.Abs(d.Z) < 6f && (d.X + p.At.X - p.Edge) * p.Side is < 0f and > -7f)))
                 // (It is let go level, a metre over the land under its middle: no slope may reach up to it.)
                 .Where(p => Kept(5, Enumerable.Range(0, 9).Max(q => Zone.Grounds.Natural(p.Edge - p.Side + (q % 3 - 1) * 3.5f, p.At.Z + (q / 3 - 1) * 3.5f)) - Zone.Grounds.Natural(p.Edge - p.Side, p.At.Z) < 0.7f))
+                .Where(p => Kept(6, !OnBuilt(new Vector3(p.Edge - p.Side, 0f, p.At.Z), 0f, new Vector3(-5f, 0f, -5f), new Vector3(5f, 0f, 5f))))
                 .OrderBy(p => Steep(p.At)).Take(8).ToList();
             foreach (var p in by)
             {
@@ -239,7 +242,7 @@ public partial class WreckFallTest
             }
         }
         string turned = string.Join(", ", rules.Zip(refused, (w, n) => $"{n} {w}"));
-        GD.Print($"  (a plant at a column's edge: {search.Elapsed.TotalSeconds:F1} s, {tried} spots tried, {all} plants round {looked} centres, turned down: {turned})");
+        GD.Print($"  (a plant at a column's edge: {search.Elapsed.TotalSeconds:F1} s, {tried} spots tried, something solid in it where it was let go in {_letInto}, {all} plants round {looked} centres, turned down: {turned})");
         // (A plant within two metres of an edge, on dry flat ground with none on its other side, is one of a few dozen; both ends of a hulk over some takes a wood.)
         if (lay == null && known < 160) NotHere("a piece of a hull across the edge of the solid ground", $"next to nothing grows there, {known} plants and boulders within 300 m of four spots, none at the edge of a column for it to come down on, {tried} spots tried");
         else if (lay is not { } piece) throw new InvalidOperationException($"SET-UP MISS: no piece came to rest across the edge of the solid ground with a plant in it ({tried} spots tried; {all} plants within 300 m of {looked} spots, turned down: {turned})");
@@ -287,7 +290,7 @@ public partial class WreckFallTest
         float cell = s.Grid.CellSize, low = min.Y * cell - cell * 0.5f, turn = max.X - min.X > max.Z - min.Z ? 0f : MathF.PI * 0.5f;
         var search = System.Diagnostics.Stopwatch.StartNew();
         // What each rule of the search turned down, in their order, and what came of the rest.
-        int looked = 0, ways = 0, wet = 0, bare = 0, clear = 0, tried = 0, loose = 0;
+        int looked = 0, ways = 0, wet = 0, built = 0, bare = 0, clear = 0, tried = 0, loose = 0, into = _letInto;
         for (int first = 0; first < Most && came == null && (first == 0 || wood); first = looked)
         {
             var spots = new List<(int Least, Transform3D At, int Solid, int Side, Vector3 Other, float Over, List<(long, N.Vector3)> Under)>();
@@ -308,6 +311,7 @@ public partial class WreckFallTest
                         var at = new Transform3D(basis, pad with { Y = Lying(s, pad, yaw) });
                         Vector3 other = pad + new Vector3(side > 0 ? far + 8f : near - 8f, 0f, 0f);
                         if (!Dry(other) || !Dry(pad)) { wet++; continue; }
+                        if (OnBuilt(s, pad, yaw)) { built++; continue; }
                         bool Over(N.Vector3 root) => (Zone.Planet.NearestCopy(root.ToGodot(), pad).X - edge) * side < 0f;
                         var way = Zone.InTheWay(s, at, 0f);
                         yield return 0;
@@ -338,8 +342,8 @@ public partial class WreckFallTest
                 if (came != null) break;
             }
         }
-        string told = $"{search.Elapsed.TotalSeconds:F1} s, {ways} ways to lie round {looked} centres, turned down: {wet} wet, {(from > 0f ? "" : $"{bare} with nothing in its way over the solid ground, ")}{clear} with nothing standing in it past the edge; {tried} tried, "
-            + $"the ground not solid under one end alone in {loose}";
+        string told = $"{search.Elapsed.TotalSeconds:F1} s, {ways} ways to lie round {looked} centres, turned down: {wet} wet, {built} on a place's ground, {(from > 0f ? "" : $"{bare} with nothing in its way over the solid ground, ")}{clear} with nothing standing in it past the edge; {tried} tried, "
+            + $"the ground not solid under one end alone in {loose}, something solid in it where it was let go in {_letInto - into}";
         GD.Print($"  ({name}: {told})");
         lay(came, told);
     }
@@ -393,6 +397,9 @@ public partial class WreckFallTest
 
     /// <summary>How far one may bounce back up on its way down, and how deep a corner of it may be in the ground once it is let go, m: what one strike gives.</summary>
     const float Up = 0.3f;
+
+    /// <summary>How many had something solid in them where they were let go: passed over, each for another spot.</summary>
+    int _letInto;
 
     /// <summary>
     /// How a held wreck goes once it is let go. Held with its middle over what it stands on it lies there, and stays. Held as a corner of it came down (it is held in that tick, whatever it would do next)
@@ -630,6 +637,16 @@ public partial class WreckFallTest
         {
             last = (v.Body.WorldCenterOfMass, v.Body.WorldPointVelocity(v.Body.WorldCenterOfMass), v.Body.WorldAngularVelocity);
             yield return 0;
+            // (A tree is as solid as the ground under its trunk's middle, wherever it is rooted: one that leans in over the edge may stand in it before it has fallen at all, and the engine pushes it out, up.)
+            if (fell == 0 && PhysicsServer3D.BodyGetDirectState(((FreeBinding)v.Binding).Rigid.GetRid()) is var state && state.GetContactCount() > 0)
+            {
+                _letInto++;
+                GD.Print($"  (at {at.Origin:F0}, {name}: something solid is in it where it is let go: another spot)");
+                Zone.Physics.RegionChanged -= Changed;
+                Zone.Remove(v);
+                yield return 0;
+                yield break;
+            }
             float now = v.Body.WorldCenterOfMass.Y;
             (lowest, rose) = (MathF.Min(lowest, now), MathF.Max(rose, now - lowest));
         }
@@ -717,7 +734,7 @@ public partial class WreckFallTest
         var over = near.Where(s => !s.IsCanopy && !Zone.Planet.Felled.Contains(s.Id) && (s.IsTrunk ? s.Extents.Y > 1f && MathF.Abs(s.Basis.Y.Normalized().Y) > 0.9f : s.Extents.Y > 0.5f))
             .Select(s => (Foot: Zone.Planet.NearestCopy(s.Center, round) - (s.IsTrunk ? s.ShapeTransform.Basis.Y.Normalized() * MathF.Sign(s.ShapeTransform.Basis.Y.Y) * s.Extents.Y : Vector3.Up * s.Extents.Y),
                 Top: s.Center.Y + s.Extents.Y * (s.IsTrunk ? MathF.Abs(s.ShapeTransform.Basis.Y.Normalized().Y) : 1f)))
-            .Where(p => p.Foot.DistanceTo(round) > 90f && p.Foot.Y < Zone.Grounds.Natural(p.Foot.X, p.Foot.Z) && Dry(p.Foot))
+            .Where(p => p.Foot.DistanceTo(round) > 90f && p.Foot.Y < Zone.Grounds.Natural(p.Foot.X, p.Foot.Z) && Dry(p.Foot) && !OnBuilt(p.Foot, 0f, new Vector3(-8f, 0f, -8f), new Vector3(8f, 0f, 8f)))
             .Select(p => (p.Foot, Rise: p.Top - Zone.Grounds.Natural(p.Foot.X, p.Foot.Z)))
             // (A craft stands on its legs over what is low: the tallest first, where the ground is flat enough for them.)
             .OrderBy(p => craft && Steep(p.Foot) < 0.4f ? -p.Rise : Steep(p.Foot)).Take(6).ToList();

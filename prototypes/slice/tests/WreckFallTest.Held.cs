@@ -25,7 +25,7 @@ public partial class WreckFallTest
 
     IEnumerable<int> Held()
     {
-        Vector3 pad = _play.FlatSpot(_game.Start, 300f, 1.1f, span: 14f, dry: 30f);
+        Vector3 pad = _play.FlatSpot(_game.Start, 300f, 1.1f, span: 14f, dry: 30f, taken: p => OnBuilt(p, 0f, new Vector3(-14.5f, 0f, -3.5f), new Vector3(14.5f, 0f, 3.5f)));
         foreach (int x in Off(pad, 110f)) yield return x;
         Playthrough.Clearing(Zone, pad, 40f);
         // Two heavy ends and a beam between them.
