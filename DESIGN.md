@@ -1172,7 +1172,7 @@ Movement scales with the ladder: feet and jetpack, then hover, then flight, then
 
 | Mode | Where | Speed (reference) | Limits |
 | --- | --- | --- | --- |
-| On foot | Anywhere | Walk, sprint (stamina), crouch (hold Ctrl: lower, quieter, fits under overhangs and through 1 m gaps; owner, 30 Dec, not built yet) | Fall damage; heavy gravity slows; swimming in water |
+| On foot | Anywhere | Walk, sprint (stamina), crouch (hold Ctrl: lower, quieter, fits under overhangs), crawl under what is lower and through 1 m gaps (owner, 30 Dec, not built yet) | Fall damage; heavy gravity slows; swimming in water |
 | Jetpack | Anywhere with light armor or better | Short bursts | Can't sprint while active; boosters extend it; EVA booster for vacuum |
 | Hoverbike | Planet surface | Fast | Treats water as ground |
 | Hover mode | Planet surface, over land and water | 50 m/s (owner, 16 Nov) | 2D movement; can't climb sheer cliffs or fly |

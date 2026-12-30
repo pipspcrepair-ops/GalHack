@@ -1001,3 +1001,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (30 Dec), after hearing how the new crouch looks and how tall it is: "We're going to have to update the crouch so it allows through 1m gaps"
 - To Planning (30 Dec), on the crouches drawn to go under a metre, asked A or B: "Those crouches all look awful"
 - To Planning (30 Dec), right after: "I'd go A, but we need a better crouch stance. Perhaps a crawl would be better?"
+- To Planning (30 Dec), right after that: "Or we use crouch as current, but have a crawl for under 1m?"
