@@ -323,6 +323,9 @@ public partial class Spaceflight
     /// <summary>The land's showing or hiding, laid out a piece at a time as it goes.</summary>
     readonly Stack<Piece> _groundWork = new();
 
+    /// <summary>The land is still being shown or hidden, a little a frame (<see cref="TurnGround"/>).</summary>
+    public bool GroundTurning => _groundWork.Count > 0;
+
     /// <summary>The pieces of a turn that took more than <see cref="SlowTurnMs"/> each, the first few (tests print them).</summary>
     public readonly List<string> SlowTurns = new();
     const double SlowTurnMs = 4.0;
