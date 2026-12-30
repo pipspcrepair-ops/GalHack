@@ -169,7 +169,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Slice.Game.SoundCues.Cue(muzzle, 1f); // a shot is a significant sound, as a vessel gun's is (ShotFx.Fire): the sound direction marker marks it
         if (d.Cone != null)
         {
-            for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread);
+            for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread, drawn);
             Sounds.Hold(d, muzzle);
             if (Fired % 6 < shots) Flashes.Muzzle(d.Feel, drawn ?? muzzle, dir, default, 1f, HeldBy(by));
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, by);
@@ -225,7 +225,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Vector3? drawn = model != null && IsInstanceValid(model.Muzzle) && model.Muzzle.IsVisibleInTree() ? model.Muzzle.GlobalPosition : null;
         if (d.Cone != null)
         {
-            ConeTick(d, muzzle, dir, shooter, rounds);
+            ConeTick(d, muzzle, dir, shooter, rounds, drawn);
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
             return;
         }
@@ -322,9 +322,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// <summary>
     /// One tick of a cone fired by a source: everything living inside its wedge but the source, in reach and not behind a wall,
     /// takes the tick's damage and a burn timer, and a creature runs from it. Blocks take only what the row says (a flame:
-    /// nothing on stone or steel). A few short licks of flame show it, harmless themselves.
+    /// nothing on stone or steel). A few short licks of flame show it, harmless themselves, from the nozzle <paramref name="drawn"/> (if one is) onto the wedge by where each ends.
     /// </summary>
-    void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source, Rng spread)
+    void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source, Rng spread, Vector3? drawn)
     {
         ConePart cone = d.Cone;
         ulong by = SurfaceZone.IdOf(source);
@@ -386,6 +386,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 Pool.Shots[slot].Visual = true;
                 Pool.Shots[slot].Life = d.Life * (0.8f + 0.4f * spread.Float());
+                if (drawn is { } nozzle) Fx.DrawnFrom(slot, nozzle, Sweep(o, o + v.ToNumerics() * Pool.Shots[slot].Life, source, by, 0f, out ShotHit end) ? end.Distance : v.Length() * Pool.Shots[slot].Life);
             }
         }
     }

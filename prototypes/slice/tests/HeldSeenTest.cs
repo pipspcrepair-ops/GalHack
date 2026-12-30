@@ -365,6 +365,7 @@ public partial class HeldSeenTest : Node
         (b.Body.WantCrouch, b.Body.Legs.Move, b.Holds) = (false, default, default);
         b.Body.PlaceOutside((rig.Start + new Vector3(-3f, 0f, 3f)).ToNumerics());
         foreach (int x in LoosedThere(rig, new Vector3(mid + 2.5f, rig.Top + 0.05f, rig.Near + 1f))) yield return x;
+        foreach (int x in Flames(rig, new Vector3(mid + 2.5f, rig.Top + 0.05f, rig.Near + 1f))) yield return x;
     }
 
     /// <summary>
@@ -475,6 +476,86 @@ public partial class HeldSeenTest : Node
         me.Yaw = MathF.PI;
         foreach (int x in _drive.Wait(30)) yield return x;
     }
+
+    /// <summary>
+    /// A flame leaves the nozzle drawn, and is on the sim's line where it ends: in the open and with the body against a wall, the thrower swung up before the face. There it
+    /// goes no nearer the shooter's own head and trunk than it is wide (told: a rifle's round in the same place).
+    /// </summary>
+    IEnumerable<int> Flames(CrouchRig rig, Vector3 at)
+    {
+        Survivor me = _game.Survivor;
+        _game.ThirdPerson = true;
+        foreach (string item in new[] { "pressure-thrower", "line-rifle" })
+        {
+            foreach (int x in Take(item)) yield return x;
+            WeaponDef def = _game.Arms.Table.OfItem(item);
+            bool flame = def.Cone != null;
+            _game.Pack.Add(def.Ammo, 8);
+            foreach (int x in _drive.Tap(Key.R)) yield return x;
+            for (int i = 0; i < 600 && !(_game.Local.Guns.InHand is { Loaded: > 0, Reloading: false }); i++) yield return 0;
+            foreach (bool wall in new[] { false, true })
+                foreach (bool low in new[] { false, true })
+                {
+                    me.PlaceOutside((wall ? at : new Vector3(at.X, at.Y, rig.Near + 2.2f)).ToNumerics());
+                    (me.Yaw, me.Pitch) = (0f, 0f);
+                    _game.Controls.Hold(Key.Ctrl, low);
+                    foreach (int x in _drive.Wait(5)) yield return x;
+                    _game.Controls.Hold(Key.W, wall);
+                    foreach (int x in _drive.Wait(60)) yield return x;
+                    _game.Controls.Hold(Key.W, false);
+                    foreach (int x in _drive.Wait(120)) yield return x;
+                    int from = 0, seen = 0;
+                    float off = 0f, ends = 0f, near = 9f;
+                    string by = "";
+                    void Drawn(ulong who, Vector3 start, Vector3 muzzle)
+                    {
+                        if (who != _game.Local.Id) return;
+                        from++;
+                        off = MathF.Max(off, _game.SeenMuzzle(_game.Local) is Vector3 tip ? MathF.Max(tip.DistanceTo(muzzle), tip.DistanceTo(start)) : 9f);
+                    }
+                    var way = new Dictionary<int, (int Id, Vector3 Seen, Vector3 Sim)>();
+                    _game.Arms.Fx.RoundDrawn += Drawn;
+                    for (int i = 0; i < 60; i++)
+                    {
+                        _game.Controls.Primary = i < 40;
+                        _game.Controls.PrimaryPressed = i == 0;
+                        yield return 0;
+                        Vector3[] body = null;
+                        for (int s = 0; s < _game.Arms.Pool.Shots.Length; s++)
+                        {
+                            GalHack.Arms.Shot shot = _game.Arms.Pool.Shots[s];
+                            if (!shot.Live || shot.Source != _game.Local.Id || shot.Visual != flame || shot.State != GalHack.Arms.ShotState.Flying) continue;
+                            Vector3 now = _game.Arms.Fx.SeenAt(s), was = way.TryGetValue(s, out var w) && w.Id == shot.Id ? w.Seen : _game.SeenMuzzle(_game.Local) ?? now;
+                            seen++;
+                            way[s] = (shot.Id, now, shot.Pos.ToGodot());
+                            body ??= HeadAndTrunk(_game.Figure);
+                            if (was.DistanceTo(me.WorldEye()) > 1.5f) continue;
+                            foreach (Vector3 p in body) if (Off(p, was, now) is var d && d < near) (near, by) = (d, $"{now.DistanceTo(was) * 100f:F0} cm of its way");
+                        }
+                    }
+                    _game.Arms.Fx.RoundDrawn -= Drawn;
+                    ends = way.Count == 0 ? 9f : way.Values.Max(w => w.Seen.DistanceTo(w.Sim));
+                    string how = $"{item}, {(low ? "crouched" : "standing")}, {(wall ? "the body against a wall" : "a wall two metres off")}";
+                    if (flame)
+                    {
+                        Check(from > 0 && seen > 0 && off < 0.02f, $"{how}: {from} licks of its flame drawn from the nozzle drawn ({off * 1000f:F0} mm off it at most)");
+                        Check(ends < 0.12f, $"{how}: and each on the sim's line where it ends ({ends * 1000f:F0} mm off it at its last tick)");
+                        Check(near > def.Tracer.Width / 2f, $"{how}: none goes through the shooter's own head or trunk ({near * 1000f:F0} mm from its middle at the nearest, {def.Tracer.Width * 500f:F0} its half width; {by})");
+                    }
+                    else GD.Print($"  (told, not checked: {how}: a round passes {near * 1000f:F0} mm from the shooter's own head or trunk at the nearest, {ends * 1000f:F0} mm off the sim's line at its last tick; {from} rounds)");
+                }
+            _game.Controls.ReleaseAll();
+        }
+        _game.ThirdPerson = false;
+        me.PlaceOutside(rig.Start.ToNumerics());
+        me.Yaw = MathF.PI;
+        foreach (int x in _drive.Wait(30)) yield return x;
+    }
+
+    /// <summary>Every point of a figure's drawn head and trunk, in the world.</summary>
+    static Vector3[] HeadAndTrunk(Node3D figure) =>
+        figure.FindChildren("*", nameof(MeshInstance3D), owned: false).OfType<MeshInstance3D>().Where(m => m.IsVisibleInTree() && m.GetParent().Name == "Drawn" && PartOf(m.Name) is "helmet" or "trunk")
+            .SelectMany(m => Enumerable.Range(0, m.Mesh.GetSurfaceCount()).SelectMany(k => m.Mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array()).Distinct().Select(p => m.GlobalTransform * p)).ToArray();
 
     // ---- By its own record, and nothing drawn anew ------------------------------------------------------
 
