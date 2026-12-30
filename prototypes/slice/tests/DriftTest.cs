@@ -186,12 +186,15 @@ public partial class DriftTest : Node
         for (int t = 0; t < 600 && Speed(ship) < Fast; t++) yield return 0;
         _game.Press(Key.C);
         _game.Controls.ReleaseAll();
+        ship.SetGravity(false); // (on, it pulls the piece down on its deck, where it lies: only what nothing pulls on is adrift)
         foreach (int x in _drive.Wait(60)) yield return x;
         Vessel loose = Row(1, ship.Body.InParentPoint(StructureBridge.CellCenter(plan, Up(deck, 3))), ship.Body.InParentVelocity, default);
         loose.Body.InParentRotation = ship.Body.InParentRotation;
-        N.Vector3 at = ship.Body.InParentToLocal(loose.Body.InParentPosition), from = ship.Body.InParentPosition;
+        // (Read in the world and turned into the ship's own axes: once it is loose aboard, the ship holds it, and its own place is told in the ship.)
+        N.Vector3 InShip() => ship.Body.FromWorld(loose.Body.WorldPosition);
+        N.Vector3 at = InShip(), from = ship.Body.WorldPosition;
         foreach (int x in _drive.Wait(300)) yield return x;
-        float slid = N.Vector3.Distance(ship.Body.InParentToLocal(loose.Body.InParentPosition), at), flew = N.Vector3.Distance(ship.Body.InParentPosition, from);
+        float slid = N.Vector3.Distance(InShip(), at), flew = N.Vector3.Distance(ship.Body.WorldPosition, from);
         if (flew < Fast * 3f) throw new InvalidOperationException($"SET-UP MISS: the ship didn't fly on ({flew:F1} m in 5 s, {State(ship)})");
         Check(slid < 0.1f, $"a piece loose aboard a ship that flies on goes with it, never left behind to its back wall ({slid:F3} m in 5 s, the ship {flew:F0} m; {State(loose)})");
 
@@ -200,17 +203,19 @@ public partial class DriftTest : Node
         float brakes = Rate * Soon / 60f;
         void Set(N.Vector3 local, N.Vector3 way) // SETUP SHORTCUT: set there, not carried
         {
-            loose.Body.InParentPosition = ship.Body.InParentPoint(local);
-            loose.Body.InParentVelocity = ship.Body.InParentVelocity + way;
+            GalHack.Physics.Riding.Move(loose.Body, null); // (whose it is there, it finds itself)
+            loose.Body.InParentPosition = ship.Body.WorldPoint(local);
+            loose.Body.InParentVelocity = ship.Body.WorldVelocity + way;
         }
-        N.Vector3 ahead = N.Vector3.Normalize(ship.Body.InParentVelocity);
+        N.Vector3 ahead = N.Vector3.Normalize(ship.Body.WorldVelocity);
         Set(at + new N.Vector3(60f, 0f, 0f), default);
-        float with = Speed(loose);
+        float with = loose.Body.WorldVelocity.Length();
         foreach (int x in _drive.Wait(Soon)) yield return x;
-        float lost = with - Speed(loose);
+        float lost = with - loose.Body.WorldVelocity.Length();
         Set(at, ahead * -0.5f); // (slower than the ship: against open space it would lose more yet)
+        yield return 0; // (the tick in which the ship finds it aboard)
         foreach (int x in _drive.Wait(Soon)) yield return x;
-        float behind = N.Vector3.Dot(ship.Body.InParentVelocity - loose.Body.InParentVelocity, ahead);
+        float behind = N.Vector3.Dot(ship.Body.WorldVelocity - loose.Body.WorldVelocity, ahead);
         Check(lost > brakes * 0.7f && behind < 0.5f - brakes * 0.7f,
             $"out of the ship it slows against open space, and in it again against the ship, each within a tenth of a second ({lost:F2} m/s lost out there; 0.50 m/s behind the ship as it came in, {behind:F2} after; {brakes:F2} is the most it can)");
         Zone.Remove(loose);
