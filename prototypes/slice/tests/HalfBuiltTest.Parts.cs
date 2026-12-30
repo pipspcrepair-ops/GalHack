@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using DiegeticUi.Theme;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Items.Production;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Structures.Presentation;
 using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
@@ -441,6 +443,22 @@ public partial class BlueprintCargoTest
         Bill bag = Bag.Contents;
         foreach (int x in PickBuild(two)) yield return x;
         foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
+        bool Asks() => Tab.Ending == two && two.Build != null && _game.Menu.RectOf("bp:end-yes") != null;
+        bool asks = Asks();
+        if (asks) foreach (int x in _drive.ClickWidget("bp:goon")) yield return x; // (under the question: not clicked)
+        bool under = Asks() && _game.Menu.IsOpen && !Tool.Projecting;
+        if (under) foreach (int x in _drive.ClickWidget("bp:end-no")) yield return x;
+        bool kept = two.Build != null && Tab.Ending == null;
+        if (kept) foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
+        _game.Menu.Close();
+        if (kept) foreach (int x in PickBuild(two)) yield return x;
+        bool shut = two.Build != null && Tab.Ending == null;
+        Check(asks && under && kept && shut, $"END asks before it ends a half-built craft's blueprint: nothing under the question is clicked, and KEEP or shutting the menu leaves it to go on with ({(asks ? "" : "NEVER ASKED; ")}{(under ? "" : "WHAT IS UNDER IT WAS CLICKED; ")}{(kept ? "" : "NOT KEPT; ")}{(shut ? "asked, and kept" : "GONE OR STILL ASKING AS IT OPENS")})");
+        if (shut)
+        {
+            foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
+            foreach (int x in _drive.ClickWidget("bp:end-yes")) yield return x;
+        }
         _game.Menu.Close();
         bool ended = two.Build == null && two.Structure.Count == others && Differs(Bag.Contents, bag) == null && one.Build != null;
         Check(only && ended, $"of two half-built craft of one blueprint, the one picked goes on, and END ends the other alone, with nothing given back ({(only ? "" : $"{Tool.Underway?.Id} IN HAND, {one.Structure.Count - had} AND {two.Structure.Count - others} BLOCKS MORE; ")}{(ended ? "ended" : "NOT ENDED ALONE")})");
@@ -492,9 +510,112 @@ public partial class BlueprintCargoTest
         foreach (int x in Ticks(5)) yield return x;
     }
 
+    // ---- Its ghost --------------------------------------------------------------------------------------------------
+
+    /// <summary>What a chunk is drawn with, as one number; 0 with nothing in it.</summary>
+    static int Print(ChunkMeshData made)
+    {
+        var all = new HashCode();
+        int corners = 0;
+        foreach (MeshBuffers b in made.Own.OrderBy(o => o.Key.X).ThenBy(o => o.Key.Y).ThenBy(o => o.Key.Z).Select(o => o.Value).Prepend(made.Glass).Prepend(made.Opaque))
+        {
+            corners += b.VertexCount;
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.Vertices)));
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.Normals)));
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.UVs)));
+            all.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(b.Indices)));
+        }
+        return corners == 0 ? 0 : all.ToHashCode() | 1;
+    }
+
+    /// <summary>A stock craft half built, then built on and taken from in turns: its ghost, made again a few chunks at a time, against one drawn whole.</summary>
+    IEnumerable<int> GhostKept()
+    {
+        LibraryEntry e = Pick(Tab.Library.Starters.Where(l => l.Plan.Chunks.Count >= 8 && Math.Max(l.Size.X, l.Size.Z) >= 15).OrderBy(l => l.Name, StringComparer.Ordinal).ToList());
+        PlanMesh ghost = Tool.Ghost;
+        var drawn = new Dictionary<Int3, int>();
+        var made = new HashSet<Int3>();
+        Structure of = null;
+        void Note(Int3 chunk, ChunkMeshData with)
+        {
+            if (ghost.Shown != of) drawn.Clear();
+            of = ghost.Shown;
+            made.Add(chunk);
+            drawn[chunk] = Print(with);
+        }
+        ghost.Made += Note;
+        // Its core from the bag, as a blueprint is begun; the rest free, for a big one's parts don't fit a bag.
+        GameMode was = _game.Mode;
+        Empty();
+        Add(Bill.Of((Items.BlockItem(e.Plan.TypeOf(e.Plan.Get(e.Plan.Core.Value)).Id).Id, 1)));
+        foreach (int x in Start(e, null)) yield return x;
+        _game.Mode = GameMode.Creative;
+        Vessel v = Tool.Underway;
+        Structure s = v.Structure;
+        var on = new List<Int3>();
+        void Put(int blocks)
+        {
+            var had = Tool.Remaining.Select(b => b.cell).ToHashSet();
+            for (int i = 0; i < blocks && Tool.PlaceNext(); i++) { }
+            if (!Tool.Projecting) throw new InvalidOperationException("SET-UP MISS: the whole of it is built");
+            had.ExceptWith(Tool.Remaining.Select(b => b.cell));
+            on.AddRange(had);
+        }
+        Put(e.Plan.BlockCount / 2);
+        if (on.Count < 20) throw new InvalidOperationException($"SET-UP MISS: only {on.Count} blocks of {e.Name} went on: \"{Tool.Verdict}\"");
+        string wrong = null, far = null;
+        int most = 0, chunks = 0, edits = 0, back = 0, spared = 0;
+        for (int round = 0; round < 24; round++)
+        {
+            var touched = new HashSet<Int3>();
+            void Touch(Int3 at) // (a block shows in its neighbours' faces; and one of several cells is drawn from its anchor's chunk)
+            {
+                foreach (Int3 cell in e.Plan.CellsOf(at, e.Plan.Get(at)))
+                    for (int i = 0; i < 9 * 9 * 9; i++)
+                    {
+                        Int3 by = cell + new Int3(i % 9 - 4, i / 9 % 9 - 4, i / 81 - 4);
+                        touched.Add(Structure.ChunkOf(by));
+                        if (e.Plan.TryGetBlock(by, out Int3 anchor, out _)) touched.Add(Structure.ChunkOf(anchor));
+                    }
+            }
+            int from = on.Count;
+            if (round > 0 && round % 3 == 0)
+            {
+                // The last that went on, so nothing hangs loose by it.
+                Int3 at = on[^1];
+                on.RemoveAt(on.Count - 1);
+                Tool.Remove(v, at);
+                if (s.Has(at)) throw new InvalidOperationException($"SET-UP MISS: {e.Plan.TypeOf(e.Plan.Get(at)).Id} at {at} didn't come off");
+                Touch(at);
+                back++;
+            }
+            else if (round > 0) Put(1);
+            for (int i = from; i < on.Count; i++) Touch(on[i]);
+            made.Clear();
+            for (int i = 0; i < 300 && (i < 3 || ghost.Busy); i++) yield return 0;
+            Structure whole = v.Build.Rest(s);
+            foreach (Int3 c in whole.Chunks.Keys.Union(drawn.Keys))
+                if (drawn.GetValueOrDefault(c) != Print(ChunkMesher.Build(whole, c, colliders: false))) wrong ??= $"chunk {c} after edit {round}{(drawn.ContainsKey(c) ? "" : ", never drawn")}";
+            chunks = Math.Max(chunks, whole.Chunks.Count);
+            if (round == 0) continue;
+            edits++;
+            most = Math.Max(most, made.Count);
+            spared = Math.Max(spared, whole.Chunks.Keys.Count(c => !touched.Contains(c)));
+            if (made.Except(touched).Select(c => (Int3?)c).FirstOrDefault() is { } other) far ??= $"chunk {other} at edit {round}";
+        }
+        ghost.Made -= Note;
+        Check(wrong == null, $"the ghost of what is left, kept up as blocks go on and come off, is the one drawn whole, corner for corner ({e.Name}: {edits} edits, {back} of them off, {chunks} chunks; {wrong ?? "all alike"})");
+        Check(far == null && most > 0 && spared > 0, $"and an edit makes again only the chunks it reaches ({most} at the most of {chunks}, up to {spared} out of an edit's reach; {(most == 0 ? "NONE EVER MADE" : far ?? "none further off")})");
+        _game.Mode = was;
+        Tool.End(v);
+        Zone.Remove(v);
+        Empty();
+        foreach (int x in Ticks(5)) yield return x;
+    }
+
     // ---- How it looks -----------------------------------------------------------------------------------------------
 
-    /// <summary>The tab with one half built and its blueprint's own row, its lines measured; and with <c>--shots</c>, pictured in the narrowest and the widest windows.</summary>
+    /// <summary>The tab with one half built, its blueprint's own row and END's question, its lines measured; and with <c>--shots</c>, pictured in the narrowest and the widest windows.</summary>
     IEnumerable<int> Look()
     {
         LibraryEntry e = Halfway("Widest Name WWW MMM For Tabs");
@@ -511,10 +632,11 @@ public partial class BlueprintCargoTest
         {
             GetWindow().Size = size;
             foreach (int x in Ticks(10)) yield return x;
-            foreach (string row in new[] { "build", "blueprint" })
+            foreach (string row in new[] { "build", "blueprint", "question" })
             {
                 foreach (int x in PickBuild(v)) yield return x;
                 if (row == "blueprint") Tab.Select(e);
+                if (row == "question") foreach (int x in _drive.ClickWidget("bp:end")) yield return x;
                 foreach (int x in Ticks(dir == null ? 5 : 60)) yield return x;
                 Gui g = _game.Menu.Root.Gui;
                 wrong.AddRange(g.TextProblems().Concat(g.Texts.Where(t => t.Box.End.Y > Gui.Height).Select(t => $"\"{t.Text}\" below the menu")).Select(p => $"{size.X}x{size.Y} {row}: {p}"));

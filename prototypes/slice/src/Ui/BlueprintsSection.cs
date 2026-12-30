@@ -53,6 +53,10 @@ public sealed class BlueprintsSection : IMenuSection
     public bool Saving { get; private set; }
     string _saveProblem;
 
+    /// <summary>The half-built craft whose blueprint END asks about, or null: only while it is the one picked, with something of it still to build.</summary>
+    public Vessel Ending => Picked is { Build.Done: false } v && v.Id == _ending ? v : null;
+    ulong _ending;
+
     public const string NameBox = "blueprint-name";
     const float RowH = 38f;
     /// <summary>The bottom of the library's column, left clear for the alerts' row (the toolbar's line at the far left).</summary>
@@ -106,7 +110,7 @@ public sealed class BlueprintsSection : IMenuSection
     public void Select(Vessel v) => (_craft, _why) = (v.Id, null);
 
     /// <summary>What the tab shows changes with these.</summary>
-    public string Signature => $"{_selected}|{Saving}|{_why}|{_saveProblem}|{_library?.Version}|{_library?.Gravity}|{Busy}|{Creative}|{_game.Settings.Stocked}|{_game.Settings.StockedSurvival}|{_craft}|{string.Join(",", Builds.Select(v => $"{v.Id} {Progress(v)}"))}|{(_preview?.Dragging == true ? Time.GetTicksMsec() / 33 : 0)}";
+    public string Signature => $"{_selected}|{Saving}|{Ending?.Id}|{_why}|{_saveProblem}|{_library?.Version}|{_library?.Gravity}|{Busy}|{Creative}|{_game.Settings.Stocked}|{_game.Settings.StockedSurvival}|{_craft}|{string.Join(",", Builds.Select(v => $"{v.Id} {Progress(v)}"))}|{(_preview?.Dragging == true ? Time.GetTicksMsec() / 33 : 0)}";
 
     /// <summary>The structure SAVE would keep: the one you sit in, else the one you look at, else the one you stand in; yours only.</summary>
     public Vessel SaveTarget()
@@ -125,15 +129,15 @@ public sealed class BlueprintsSection : IMenuSection
     {
         if (!g.Drawing) _target = Saving ? _target : SaveTarget();
         LibraryEntry e = Selected;
-        // Under the save dialog nothing else is lit or clickable.
+        // Under the save dialog or a question nothing else is lit or clickable.
         Vector2 mouse = g.Mouse;
-        if (Saving) g.Mouse = new Vector2(-1e5f, -1e5f);
+        if (Saving || Ending != null) g.Mouse = new Vector2(-1e5f, -1e5f);
         List(g, new Rect2(area.Position, new Vector2(360, area.Size.Y)));
         var middle = new Rect2(area.Position + new Vector2(380, 0), new Vector2(760, area.Size.Y));
         var right = new Rect2(area.Position + new Vector2(1160, 0), new Vector2(area.Size.X - 1160, area.Size.Y));
         if (Picked is { } craft)
         {
-            Preview(g, middle, craft.Name, craft.Build.Plan ?? craft.Structure);
+            Preview(g, middle, craft.Name, craft.Build.Plan ?? craft.Structure, live: craft.Build.Plan == null);
             Facts(g, right, craft);
         }
         else if (e != null)
@@ -143,6 +147,7 @@ public sealed class BlueprintsSection : IMenuSection
         }
         g.Mouse = mouse;
         if (Saving) SaveDialog(g, area);
+        else if (Ending is { } ending) EndQuestion(g, area, ending);
     }
 
     // ---- The library ---------------------------------------------------------------------------
@@ -217,7 +222,7 @@ public sealed class BlueprintsSection : IMenuSection
 
     // ---- The turntable ---------------------------------------------------------------------------
 
-    void Preview(Gui g, Rect2 r, string name, Structure plan)
+    void Preview(Gui g, Rect2 r, string name, Structure plan, bool live = false)
     {
         string mode = ModeLabel(plan.Mode);
         float w = DiegeticUi.Theme.Paint.TextWidth(UiTheme.Label, 15, mode) + 26;
@@ -231,7 +236,7 @@ public sealed class BlueprintsSection : IMenuSection
         g.Fill(view, g.Back(new Color(C.Panel, 0.55f)));
         g.Outline(view, new Color(C.Rule, 0.7f), 1.5f);
         if (!g.Drawing) Turn(g, view);
-        else if (Picture(plan, view) is Texture2D tex) g.Canvas.DrawTextureRect(tex, view, false);
+        else if (Picture(plan, view, live) is Texture2D tex) g.Canvas.DrawTextureRect(tex, view, false);
         else g.TextIn("[ ]", view, C.Dim, 40, HorizontalAlignment.Center, UiTheme.Mono);
     }
 
@@ -267,12 +272,12 @@ public sealed class BlueprintsSection : IMenuSection
         return p;
     }
 
-    Texture2D Picture(Structure plan, Rect2 view)
+    Texture2D Picture(Structure plan, Rect2 view, bool live)
     {
         _preview ??= NewPreview();
         if (_preview == null) return null;
         float scale = _game.Menu.Root.Fit.Scale.X;
-        return _preview.Picture(plan, new Vector2I((int)(view.Size.X * scale), (int)(view.Size.Y * scale)));
+        return _preview.Picture(plan, new Vector2I((int)(view.Size.X * scale), (int)(view.Size.Y * scale)), live);
     }
 
     // ---- Numbers, what it takes, PLACE -----------------------------------------------------------
@@ -351,7 +356,32 @@ public sealed class BlueprintsSection : IMenuSection
         if (b is { Done: false, Loading.Done: false }) Toggle(g, r, b.Stocked, stocked => _game.Builder.ComeEmpty(v, !stocked));
         float end = b.Done ? r.Size.X : 110;
         if (!b.Done && g.Button("bp:goon", new Rect2(r.Position.X, r.End.Y - 60, r.Size.X - end - 6, 58), "GO ON", C.Good, size: 22)) GoOn(v);
-        if (g.Button("bp:end", new Rect2(r.End.X - end, r.End.Y - 60, end, 58), b.Done ? "CLEAR" : "END", C.Accent, size: b.Done ? 22 : 18)) _game.Builder.End(v);
+        if (g.Button("bp:end", new Rect2(r.End.X - end, r.End.Y - 60, end, 58), b.Done ? "CLEAR" : "END", C.Accent, size: b.Done ? 22 : 18))
+        {
+            if (b.Done) _game.Builder.End(v);
+            else _ending = v.Id;
+        }
+    }
+
+    /// <summary>END BLUEPRINT? It can't be gone on with after, so it is asked once: END ends it, KEEP leaves it as it was.</summary>
+    void EndQuestion(Gui g, Rect2 area, Vessel v)
+    {
+        g.Fill(area, new Color(C.Glass, 0.6f));
+        var box = new Rect2(area.GetCenter() - new Vector2(340, 110), new Vector2(680, 220));
+        g.Fill(box, new Color(C.Glass, 0.97f));
+        g.Outline(box, C.Warn, 2f);
+        g.Fill(new Rect2(box.Position, new Vector2(box.Size.X, 6)), C.Warn);
+        var inner = box.Grow(-28);
+        g.Text("END BLUEPRINT?", inner.Position + new Vector2(0, 4), C.Warn, 24, UiTheme.Display);
+        g.Text("BUILDING", inner.Position + new Vector2(0, 56), C.Dim, 14);
+        g.TextIn($"{v.Name.ToUpperInvariant()} · {Progress(v)}", new Rect2(inner.Position.X + 130, inner.Position.Y + 50, inner.Size.X - 130, 26), C.Text, 15, HorizontalAlignment.Right, UiTheme.Mono);
+        var buttons = new Rect2(inner.Position.X, inner.End.Y - 52, inner.Size.X, 52);
+        if (g.Button("bp:end-yes", new Rect2(buttons.Position, new Vector2(280, 52)), "END", C.Accent, size: 20))
+        {
+            _ending = 0;
+            _game.Builder.End(v);
+        }
+        if (g.Button("bp:end-no", new Rect2(buttons.End.X - 280, buttons.Position.Y, 280, 52), "KEEP", C.Accent2, size: 20)) _ending = 0;
     }
 
     void GoOn(Vessel v)
@@ -498,10 +528,11 @@ public sealed class BlueprintsSection : IMenuSection
         if (ItemViews.Focused == NameBox) ItemViews.Focused = null;
     }
 
-    /// <summary>The menu shut: no dialog, and the structure it would save let go (found afresh when next shown).</summary>
+    /// <summary>The menu shut: no dialog, no question, and the structure it would save let go (found afresh when next shown).</summary>
     public void Shut()
     {
         CloseSave();
+        _ending = 0;
         _target = null;
     }
 

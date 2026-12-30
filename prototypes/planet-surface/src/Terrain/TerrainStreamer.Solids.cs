@@ -413,8 +413,18 @@ public partial class TerrainStreamer
     /// <summary>Everything felled changed at once (a load): every far chunk is drawn again, and every live column's trees stand as the record has them, on this tick.</summary>
     public void RefreshFelled()
     {
+        // A far chunk made while a plant was gone has no solid of it: where one stands again, they are all made again.
+        bool back = _felledSnapshot.Any(id => !World.Felled.Contains(id));
         _felledSnapshot = new HashSet<long>(World.Felled);
         _lod0.Clear();
+        if (back)
+        {
+            foreach (KnownArrival a in _knowing.Values) a.Dropped = true;
+            _knowing.Clear();
+            _known.Clear();
+            foreach (LiveColumn c in _live.Values) foreach (var (fx, fz) in FarChunksOf(c.Cx, c.Cz)) Lod0Of(fx, fz); // (all begun at once, each on a worker)
+            foreach (LiveColumn c in _live.Values) KnowNow(c.Cx, c.Cz);
+        }
         foreach (FarChunk f in _far.Values)
         {
             f.Lod = -1;

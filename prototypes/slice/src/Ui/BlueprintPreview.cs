@@ -1,7 +1,7 @@
 using System;
 using GalHack.Structures;
-using GalHack.Structures.Presentation;
 using Godot;
+using Slice.Construction;
 using Structure = GalHack.Structures.Structure;
 
 namespace Slice.Ui;
@@ -9,12 +9,12 @@ namespace Slice.Ui;
 /// <summary>
 /// The BLUEPRINTS tab's turntable: the selected blueprint drawn with building's own mesher and
 /// materials in a small world of its own, turning slowly until it is dragged round (or zoomed with
-/// the wheel). It renders only while the tab shows it; a headless run has none.
+/// the wheel). A big one comes a part at a time over its first frames. It renders only while the tab shows it; a headless run has none.
 /// </summary>
 public partial class BlueprintPreview : Node
 {
     SubViewport _view;
-    Node3D _model;
+    PlanMesh _model;
     Camera3D _camera;
     MeshInstance3D _floor;
     Structure _shown;
@@ -31,11 +31,12 @@ public partial class BlueprintPreview : Node
     public static bool CanRender => DisplayServer.GetName() != "headless";
 
     /// <summary>The picture of a blueprint at a size in pixels (null when nothing can render). Asking keeps it rendering.</summary>
-    public Texture2D Picture(Structure plan, Vector2I size)
+    /// <param name="live">It is a craft in the world, which goes on changing: it is pictured as it stands now.</param>
+    public Texture2D Picture(Structure plan, Vector2I size, bool live = false)
     {
         if (!CanRender || plan == null) return null;
         if (_view == null) Build();
-        if (plan != _shown) Show(plan);
+        if (plan != _shown) Show(plan, live);
         size = new Vector2I(Math.Clamp(size.X, 64, 2048), Math.Clamp(size.Y, 64, 2048));
         if (_view.Size != size) _view.Size = size;
         _asked = Time.GetTicksMsec();
@@ -97,18 +98,11 @@ public partial class BlueprintPreview : Node
         _view.AddChild(_floor);
     }
 
-    void Show(Structure plan)
+    void Show(Structure plan, bool live)
     {
         _shown = plan;
-        _model?.QueueFree();
-        _model = new Node3D { Name = "Model" };
-        var data = new ChunkMeshData();
-        foreach (Int3 chunk in plan.Chunks.Keys)
-        {
-            ChunkMesher.Build(plan, chunk, data);
-            _model.AddChild(new MeshInstance3D { Mesh = ChunkMesher.ToMesh(data) });
-        }
-        _view.AddChild(_model);
+        if (_model == null) _view.AddChild(_model = new PlanMesh { Name = "Model" });
+        _model.Show(live ? HalfBuilt.Copy(plan) : plan);
         var (min, max) = plan.Bounds();
         float cell = plan.Grid.CellSize;
         Vector3 lo = new Vector3(min.X, min.Y, min.Z) * cell - Vector3.One * cell * 0.5f;
