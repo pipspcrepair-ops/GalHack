@@ -1003,3 +1003,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (30 Dec), right after: "I'd go A, but we need a better crouch stance. Perhaps a crawl would be better?"
 - To Planning (30 Dec), right after that: "Or we use crouch as current, but have a crawl for under 1m?"
 - To Planning (30 Dec), on the film of the crawl with its seat as work trousers, asked "Is this the crawl you want?": "Yes"
+- To Planning (30 Dec), on the crawl: "Ah, I suppose one problem with a crawl is how do you use a gun"
