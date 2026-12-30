@@ -578,7 +578,7 @@ void rivet(vec2 p, vec2 c, float r, float k, inout float shade, inout vec2 slope
 // ---- Platings -----------------------------------------------------------------------------
 // Each plating has its own surface, bare or under paint, told apart by the shape of its plates:
 // polymer is soft and moulded, iron small riveted plates, hardened large plates welded at the edge,
-// combat thick stepped slabs, concrete cast panels, precursor alloy has no seams at all. Machines'
+// combat big flat plates, a key let in across each joint, concrete cast panels, precursor alloy has no seams at all. Machines'
 // own panels (metal 0) are the plain seam and screws.
 
 // A machine's panel: a seam and soft bevel round each block, its own tone, a faint brushed grain, a screw in each corner.
@@ -603,10 +603,10 @@ void polymer_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inout
     shade *= 1.0 + (noise3(vec3(uv * 40.0, seed * 9.0)) - 0.5) * 0.07 * fine;
 }
 
-// Iron: small plates, a quarter block each, lapped in staggered rows, a rivet at each plate's corners.
+// Iron: small plates, a quarter block each, in straight rows, a rivet at each plate's corners.
 void iron_detail(vec2 uv, float seed, float fine, inout float shade, inout vec2 slope) {
     float row = floor(uv.y * 4.0);
-    float across = uv.x * 4.0 + mod(row, 2.0) * 0.5;
+    float across = uv.x * 4.0;
     vec2 q = vec2(fract(across), fract(uv.y * 4.0));
     float e = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)) * 0.25;
     shade *= mix(1.0, mix(0.5, 1.0, aastep(0.005, e)), fine);
@@ -629,19 +629,22 @@ void hardened_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inou
     shade *= 1.0 + (noise3(vec3(uv * 11.0, seed * 5.0)) - 0.5) * 0.08 * fine;
 }
 
-// Combat: thick slabs, half a block tall, laid like bricks; each a bevelled rim, a raised stepped face and a big bolt at both ends.
-void combat_detail(vec2 uv, float seed, float fine, float coarse, inout float shade, inout vec2 slope) {
-    float row = floor(uv.y * 2.0);
-    float shift = mod(row, 2.0) * 0.5;
-    vec2 q = vec2(fract(uv.x + shift), fract(uv.y * 2.0) * 0.5);
-    vec2 size = vec2(1.0, 0.5);
-    float e = min(min(q.x, size.x - q.x), min(q.y, size.y - q.y));
-    shade *= mix(1.0, mix(0.22, 1.0, aastep(0.018, e)), coarse);
-    bevel(q, size, 0.14, 1.1 * coarse, slope);
-    shade *= mix(1.0, mix(0.9, 1.08, aastep(0.15, e)), coarse);
-    shade *= 1.0 + (hash3(vec3(floor(uv.x + shift), row, seed * 9.0)) - 0.5) * 0.1 * coarse;
-    rivet(q, vec2(q.x < 0.5 ? 0.2 : 0.8, 0.25), 0.05, fine, shade, slope);
-    shade *= 1.0 + (noise3(vec3(uv * 7.0, seed * 3.0)) - 0.5) * 0.1 * fine;
+// Combat: a big flat plate a block, framed by a straight dark seam, with one long square key let in across the joint in the middle of each
+// side, half in each plate: somewhat darker than the plate, and with no line round it, as a closed line makes it a loose bar. It is the same
+// from either side of the joint, so a face needn't know what stands beside it: at a rim a plate keeps its whole frame, and round a corner or
+// a slope's edge the two halves meet.
+void combat_detail(vec2 f, float seed, float px, inout float shade, inout vec2 slope) {
+    float broad = 1.0 - smoothstep(0.05, 0.115, px); // seam and key: their own fade, later than 'coarse', gone when a block is 12 pixels across
+    float lips = 1.0 - smoothstep(0.012, 0.04, px);  // the lit edge beside them: sooner, as it is what would glint
+    // Each axis: b, how far the block line is; r, below 0 in that side's key; n, below 0 in the seam or the key.
+    vec2 h = f - 0.5, a = abs(h), b = 0.5 - a, r = max(b - 0.07, a.yx - 0.25), n = min(b - 0.024, r);
+    bool turned = n.y < n.x; // the nearer side's, laid along x
+    if (turned) { h = h.yx; a = a.yx; b = b.yx; r = r.yx; n = n.yx; }
+    vec2 way = r.x < b.x - 0.024 && a.y - 0.25 > b.x - 0.07 ? vec2(0.0, -sign(h.y)) : vec2(sign(h.x), 0.0);
+    slope += (turned ? way.yx : way) * aastep(0.0, n.x) * (1.0 - smoothstep(0.022, 0.036, n.x)) * 1.3 * lips;
+    float plate = mix(0.22, mix(0.8, 1.0, smoothstep(0.0, 0.076, n.x)), aastep(0.024, b.x));
+    shade *= mix(1.0, mix(0.62, plate, aastep(0.0, r.x)), broad);
+    shade *= 1.0 + (seed - 0.5) * 0.12 * broad;
 }
 
 // Concrete: cast panels a block square, a chamfered joint, pour lines along walls, form-tie holes, aggregate speckle over a soft mottle.
@@ -859,7 +862,7 @@ void fragment() {
         else if (wear == 2) alien_detail(uv, v_plane, coarse, shade, slope, tint);
         else if (wear == 3) polymer_detail(uv, f, seed0, fine, coarse, shade, slope);
         else if (metal == 2) hardened_detail(uv, f, seed0, fine, coarse, shade, slope);
-        else if (metal == 3) combat_detail(uv, seed0, fine, coarse, shade, slope);
+        else if (metal == 3) combat_detail(f, seed0, px, shade, slope);
         else if (metal == 1) iron_detail(uv, seed0, fine, shade, slope);
         else machine_detail(uv, f, seed0, fine, coarse, shade, slope);
     } else if (tex == 2) {     // plates: half-block plates with rivets
