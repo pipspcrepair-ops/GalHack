@@ -671,7 +671,7 @@ public partial class DarkTest : Node
         else GD.Print("  (no cave mouth on this world: the cave checks are skipped)");
 
         GD.Print($"  flood worst {Light.WorstFloodMs:F1} ms on its worker; upload worst {Light.WorstUploadMs:F2} ms on the main thread; {Light.Floods} floods");
-        GD.Print($"  the longest upload by the clock (told, not judged): {uploads.LongestByClock}");
+        GD.Print($"  for the record, the longest upload by the clock: {uploads.LongestByClock}");
         // Other runs share the machine: a slow worker costs nothing, but the upload is on the frame. By its own work, which stands still while it waits for its
         // turn or for the collector; that it doesn't wait by itself, for the renderer, the middle one by the clock says.
         Check(uploads.Count == Light.Shown && uploads.Worst < 16.0, $"uploading the field stays inside a frame by its own work ({uploads.Worst:F2} ms the most of {uploads.Count})");
