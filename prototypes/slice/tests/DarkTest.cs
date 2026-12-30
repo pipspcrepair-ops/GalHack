@@ -415,7 +415,7 @@ public partial class DarkTest : Node
         Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Foot\"\ngrid 1m\nmode base\ngravity off\nblock -7..7 0..3 0 iron-plated\nblock 7 4 0 core\n", zone.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"SET-UP MISS: the wall's blueprint doesn't load: {string.Join("; ", errors)}");
         int seen = 0, dark = 0, metreDark = 0, newDark = 0, steps = 0, metreSteps = 0, metres = 0, black = 0, faces = 0, faceBlack = 0, faceSteps = 0, overRock = 0, cells = 0, cellsOff = 0, cellsAbove = 0;
-        (int Above, float Turned, float Up) best = default;
+        (int Feet, float Turned, float Up) best = default;
         float most = 0f, open = 1f;
         // The steepest ground near that a wall can stand on: along it the foot meets the light's metres at every height.
         Vector3 slope = outside;
@@ -507,7 +507,8 @@ public partial class DarkTest : Node
             }
             var told = Shown(own);
             (cells, cellsOff, cellsAbove) = (cells + told.Cells, cellsOff + told.Off, cellsAbove + told.Above);
-            if (told.Above > best.Above) best = (told.Above, turned, up);
+            int feet = Feet(wall, own).Count();
+            if (feet > best.Feet) best = (feet, turned, up);
             zone.Remove(wall);
             foreach (int x in Refreshed()) yield return x;
         }
@@ -524,7 +525,7 @@ public partial class DarkTest : Node
         Check(faceSteps == 0, $"nor is there a sharp step in their light, a tenth and more in a centimetre, from the lowest block to the one over it or beside it ({faceSteps})");
         // (PLANNING, 30 December: by the pictures of the darkest spots, soft shade by the wall. Out in the daylight a twentieth is nothing to see.)
         Check(most <= 0.3f, $"and no spot of the ground there is darker than by the air a metre out alone by more than 0.3 ({most:F2} at the most)");
-        if (best.Above == 0) throw new InvalidOperationException($"SET-UP MISS: no wall stood with a metre of ground before it that has air right over it ({steepest:F1} m of slope in ten)");
+        if (best.Feet == 0) throw new InvalidOperationException($"SET-UP MISS: no wall stood with a metre of ground before its blocks that has air right over it ({steepest:F1} m of slope in ten)");
         foreach (int x in Set(s, slope, best.Turned, best.Up)) yield return x;
         foreach (int x in Edited(_set)) yield return x;
         zone.Remove(_set);
@@ -569,7 +570,7 @@ public partial class DarkTest : Node
     }
 
     /// <summary>
-    /// With the ground dug at a wall's foot, and then two blocks taken out of it from the ground up, its light is what it is worked out from nothing: the
+    /// With the ground dug at a wall's foot, and then two blocks taken out of it from where the ground meets it up, its light is what it is worked out from nothing: the
     /// ground's foot is found anew, and nothing kept from before stands for it.
     /// </summary>
     IEnumerable<int> Edited(Vessel wall)
@@ -586,18 +587,29 @@ public partial class DarkTest : Node
             for (int y = 0; y < size.Y; y++) { sky.Picture(y, light, air); all.AddRange(light); all.AddRange(air); }
             return all.ToArray();
         }
-        static bool Lit(StructureSky sky, Int3 c) => sky.Stops(new Vector3(c.X, c.Y, c.Z)) && sky.Says(new Vector3(c.X, c.Y, c.Z), Vector3.Zero).Air > 0f;
-        // (A metre of ground before the wall's lowest row, lit from the air over it.)
-        Int3 foot = (from x in Enumerable.Range(-7, 15) from z in new[] { -1, 1 } let c = new Int3(x, 0, z) where Lit(Own(), c) select c).DefaultIfEmpty(new Int3(0, 99, 0)).First();
-        if (foot.Y == 99) throw new InvalidOperationException("SET-UP MISS: the ground's foot is lit nowhere before the wall's lowest row");
+        if (!Feet(wall, Own()).Any()) throw new InvalidOperationException("SET-UP MISS: the ground's foot is lit nowhere before the wall's blocks, though it was as the wall stood there before");
+        Int3 foot = Feet(wall, Own()).First();
         var told = new List<string>();
         bool same = true;
         byte[] was = All(Own());
         foreach (string what in new[] { "dug", "two blocks out" })
         {
             Vector3 at = wall.ToWorld(new System.Numerics.Vector3(foot.X, foot.Y, foot.Z));
+            string where = $" at {foot}";
             if (what == "dug") zone.Edits.Dig(new TInt3(Mathf.FloorToInt(at.X), Mathf.FloorToInt(at.Y), Mathf.FloorToInt(at.Z)), 1f);
-            else { for (int up = 0; up < 2; up++) wall.Structure.Clear(new Int3(foot.X > 0 ? foot.X - 4 : foot.X + 4, up, 0)); wall.ApplyEdits(); }
+            else
+            {
+                // The block that has lit ground before it and the one over it: in the row dug at if there is one still, as far from there as can be. With none left it is the dug metre's own.
+                Int3 taken = Feet(wall, Own()).OrderBy(c => c.Y == foot.Y ? 0 : 1).ThenBy(c => c.Y).ThenByDescending(c => Math.Abs(c.X - foot.X)).DefaultIfEmpty(foot).First();
+                where = $" by {(LitFoot(Own(), taken) ? "lit ground" : "the dug metre")} at {taken}";
+                for (int up = 0; up < 2; up++)
+                {
+                    var block = new Int3(taken.X, taken.Y + up, 0);
+                    if (!wall.Structure.TryGet(block, out _)) throw new InvalidOperationException($"SET-UP MISS: the wall has no block at {block}");
+                    wall.Structure.Clear(block);
+                }
+                wall.ApplyEdits();
+            }
             foreach (int x in Refreshed()) yield return x;
             foreach (int x in _drive.Wait(5)) yield return x;
             foreach (int x in Refreshed()) yield return x;
@@ -609,11 +621,25 @@ public partial class DarkTest : Node
             foreach (int x in Rested("the wall's light is worked out from nothing")) yield return x;
             bool anew = Own() != by; // (the same one would match itself)
             int off = now.Zip(All(Own())).Count(p => p.First != p.Second), changed = now.Zip(was).Count(p => p.First != p.Second);
-            same &= anew && off == 0 && changed > 0 && (what != "dug" || !Lit(Own(), foot));
-            told.Add($"{what}: {changed} bytes of {now.Length} other than before, {off} other than from nothing{(anew ? "" : " (NEVER worked out anew)")}{(what == "dug" ? $", the dug metre lit from over it {Lit(Own(), foot)}" : "")}");
+            same &= anew && off == 0 && changed > 0 && (what != "dug" || !LitFoot(Own(), foot));
+            told.Add($"{what}{where}: {changed} bytes of {now.Length} other than before, {off} other than from nothing{(anew ? "" : " (NEVER worked out anew)")}{(what == "dug" ? $", the dug metre lit from over it {LitFoot(Own(), foot)}" : "")}");
             was = now;
         }
         Check(same, $"with the ground dug at a wall's foot, then two blocks of it taken out, its light is as worked out from nothing ({string.Join("; ", told)})");
+    }
+
+    /// <summary>A metre of ground lit from the air over it.</summary>
+    static bool LitFoot(StructureSky sky, Int3 c) => sky.Stops(new Vector3(c.X, c.Y, c.Z)) && sky.Says(new Vector3(c.X, c.Y, c.Z), Vector3.Zero).Air > 0f;
+
+    /// <summary>Where such a metre lies right before a block of <see cref="GroundAtFoot"/>'s wall that has another over it out of the ground, the lowest row first: on a steep slope the ground may meet no block of the lowest row but
+    /// one higher up. (Not its two ends: the core stands on one.)</summary>
+    IEnumerable<Int3> Feet(Vessel wall, StructureSky sky) => from y in Enumerable.Range(0, 3) from x in Enumerable.Range(-6, 13) from z in new[] { -1, 1 } let c = new Int3(x, y, z) where LitFoot(sky, c) && !InGround(wall, new Int3(x, y + 1, 0)) select c;
+
+    /// <summary>Whether the metre of the world a structure's cell stands for is ground: taken out, a block there leaves rock.</summary>
+    bool InGround(Vessel v, Int3 c)
+    {
+        Vector3 at = v.ToWorld(new System.Numerics.Vector3(c.X, c.Y, c.Z));
+        return _game.Zone.Grounds.Solid(at.Floor() + Vector3.One * 0.5f);
     }
 
     /// <summary>What a structure's blocks are given to be drawn by holds the very light the sum here goes by (<see cref="StructureSky.Facing"/>), cell for cell.</summary>
