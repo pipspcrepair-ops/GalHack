@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics.Engine;
 using GalHack.Structures;
+using GalHack.Structures.Presentation;
 using Godot;
 using Slice.Vessels;
 using static GalHack.Testing.Checks;
@@ -14,14 +15,14 @@ namespace Slice.Tests;
 /// <summary>
 /// The salvage laser and the T3 mining laser in every style (T7.34; owner, 28 Dec: "A default, others as alts"), worked in the air over a fresh random
 /// world. The beam the game draws leaves the middle of the lens drawn (read off its lit round face, not off what the look says) and passes the prongs with air
-/// to spare, and it works as far past the front of its box as its rules say. Then an old file: one that names no style, or the T3's old one ("b", before
+/// to spare, its lens and lit bar are of its colour in both modes, and it works as far past the front of its box as its rules say. Then an old file: one that names no style, or the T3's old one ("b", before
 /// 23 Dec), has the look every laser takes now, A; the two others are written by their names and read back.
 ///
 /// Run: tools/test.ps1 -Project prototypes/slice -Scene res://tests/LaserLookTest.tscn [-Extra '--seed=N','--type=TYPE']
 /// </summary>
 public partial class LaserLookTest : FocusScene
 {
-    protected override double WatchdogMinutes => 8;
+    protected override double WatchdogMinutes => 12;
 
     static readonly string[] Lasers = { "gun-salvage", "mining-laser-t3" };
 
@@ -49,6 +50,11 @@ public partial class LaserLookTest : FocusScene
 
     /// <summary>What a look is drawn of, each piece apart.</summary>
     static IEnumerable<Part> Pieces(BlockType look) => look.Parts.Concat(look.Detail).SelectMany(p => p.Pieces ?? new List<Part> { p });
+
+    /// <summary>A look's lens: its lit round face that looks out of its front.</summary>
+    static bool IsLens(Part p, N.Vector3 front) => p.Style == PartStyle.Glow && p.Polygons.All(q => N.Vector3.Dot(q.Normal, front) > 0.999f) && p.Polygons.Sum(q => q.Points.Length) >= 12;
+
+    static N.Vector3 Middle(Part p) => (p.Min + p.Max) * 0.5f;
 
     /// <summary>The nearest point of a triangle to a point.</summary>
     static Vector3 Nearest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
@@ -90,7 +96,7 @@ public partial class LaserLookTest : FocusScene
                 // Its lens as drawn: the lit round face that looks out of its front. All of it in the world, in metres.
                 Vector3 World(N.Vector3 p) => v.ToWorld(s.PointOf(at, b, p) * s.Grid.CellSize);
                 N.Vector3 front = look.Front.Value.Normal();
-                Part disc = Pieces(look).Single(p => p.Style == PartStyle.Glow && p.Polygons.All(q => N.Vector3.Dot(q.Normal, front) > 0.999f) && p.Polygons.Sum(q => q.Points.Length) >= 12);
+                Part disc = Pieces(look).Single(p => p.Shows(b) && IsLens(p, front));
                 N.Vector3 middle = (disc.Min + disc.Max) * 0.5f;
                 Vector3 lens = World(middle), face = World(middle + front * (0.5f - N.Vector3.Dot(middle, front))), way = (face - lens).Normalized();
                 float off = from.DistanceTo(lens);
@@ -111,6 +117,33 @@ public partial class LaserLookTest : FocusScene
 
                 float reach = game.Zone.Data.Rules.Working[id].Reach, far = (to - face).Dot(way);
                 Check(MathF.Abs(far - reach) < 0.02f, $"{name}: with nothing in its way it reaches as far past the front of its box as its rules say ({far:F2} m of {reach:F0})");
+                game.Zone.Remove(v);
+                foreach (int x in drive.Wait(5)) yield return x;
+            }
+
+        // The lens and the lit bar before it, in the colour of the beam the game draws, in each mode, of every laser that mines and repairs (T7.34).
+        foreach (string id in cat.Types.Skip(1).Select(t => t.Id).Where(i => game.Zone.Data.Rules.Working.TryGetValue(i, out var part) && part.Beam && part.Repair > 0))
+            for (int style = 0; style < cat.Type(id).StyleCount; style++)
+            {
+                Vessel v = Rig(game, id, style, site + Vector3.Up * 40f, 0f, out Int3 at);
+                foreach (bool repair in new[] { false, true })
+                {
+                    v.FlagBlocks(t => t.Id == id, BlockFlags.Alt, repair, _ => false); // (as its slot's mode does)
+                    BlockType look = v.Structure.LookOf(v.Structure.Get(at));
+                    N.Vector3 front = look.Front.Value.Normal();
+                    Color[] Lit()
+                    {
+                        Block b = v.Structure.Get(at);
+                        var lit = Pieces(look).Where(p => p.Style == PartStyle.Glow && p.Shows(b)).ToList();
+                        N.Vector3 lens = Middle(lit.Single(p => IsLens(p, front)));
+                        return lit.Where(p => (Middle(p) - lens) is var d && (d - front * N.Vector3.Dot(d, front)).Length() < 0.005f).Select(p => ChunkMesher.Rgb(p.Finish.Color.Value)).ToArray();
+                    }
+                    Color[] still = Lit(); // (at once, before it works)
+                    for (int t = 0; t < 120; t++) { Hold(game, v); yield return 0; }
+                    if (game.Arms.Flashes.DrawnBeamColour((v, at)) is not Color beam) throw new InvalidOperationException($"SET-UP MISS: the {id}'s {look.StyleName}: no beam drawn");
+                    Check(still.Length >= 1 && still.Concat(Lit()).All(c => c.IsEqualApprox(beam)),
+                        $"its lens and the bar before it are its beam's colour, from the switch on: the {id}'s {look.StyleName.ToLowerInvariant()}, {(repair ? "repairing" : "mining")} (beam {beam.ToHtml(false)}, {string.Join(" ", still.Select(c => c.ToHtml(false)))})");
+                }
                 game.Zone.Remove(v);
                 foreach (int x in drive.Wait(5)) yield return x;
             }
