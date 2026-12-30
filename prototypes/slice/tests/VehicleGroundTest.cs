@@ -5,7 +5,10 @@ using System.Linq;
 using GalHack.Items;
 using GalHack.Physics.Engine;
 using GalHack.Physics;
+using GalHack.Structures;
 using Godot;
+using PlanetSurface.Poi;
+using Slice.Construction;
 using Slice.Game;
 using Slice.Vehicles;
 using N = System.Numerics;
@@ -24,7 +27,7 @@ namespace Slice.Tests;
 /// stays level in the air and lands rideable; thrown onto its roof it rights itself and drives on without a
 /// remount. After those (as test-build ran them): ridden at a trunk and a crown it stops short of each, and in Survival it comes
 /// from the pack and goes back by the game's own keys (VehicleGroundTest.Controls). Heavy ships break trees, light ones land on or
-/// clear a crown (VehicleGroundTest.Woods; --woods-only for those alone); trees stop and hurt what flies into them (VehicleGroundTest.Rams). Run with:
+/// clear a crown (VehicleGroundTest.Woods; --woods-only for those alone, --no-woods for all but those and the rams); trees stop and hurt what flies into them (VehicleGroundTest.Rams). Run with:
 ///   .\tools\test.ps1 -Project prototypes/slice -Scene res://tests/VehicleGroundTest.tscn
 /// </summary>
 public partial class VehicleGroundTest : Node
@@ -90,33 +93,13 @@ public partial class VehicleGroundTest : Node
             if (!args.Contains("--bike-only")) foreach (int x in Vessels(mode.ToString())) yield return x;
         }
         _game.Mode = GameMode.Creative;
-        if (args.Contains("--bike-only")) yield break;
+        if (args.Contains("--bike-only") || args.Contains("--no-woods")) yield break;
         bool woods = args.Contains("--woods-only"), rams = args.Contains("--rams-only"); // (both: both)
         if (woods || !rams) foreach (int x in Woods()) yield return x;
         if (rams || !woods) foreach (int x in TreeRams()) yield return x;
     }
 
     // ---- Where ----------------------------------------------------------------------------------
-
-    /// <summary>A dry, flat, open spot near the survivor (a ring search outward), and a clear way to ride from it.</summary>
-    Vector3 FlatSpot(out Vector3 way)
-    {
-        var zone = _game.Zone;
-        Vector3 feet = _game.Survivor.WorldFeet;
-        way = new Vector3(0f, 0f, -1f);
-        for (int i = 0; i < 120; i++)
-        {
-            float a = i * 0.7f, r = 14f + i * 2.5f;
-            var p = feet + new Vector3(MathF.Cos(a) * r, 0f, MathF.Sin(a) * r);
-            float h = zone.Grounds.Natural(p.X, p.Z), spread = 0f;
-            if (h < zone.Planet.Source.WaterLevel + 1f) continue;
-            for (int k = 0; k < 8; k++)
-                spread = MathF.Max(spread, MathF.Abs(zone.Grounds.Natural(p.X + MathF.Cos(k * 0.785f) * 14f, p.Z + MathF.Sin(k * 0.785f) * 14f) - h));
-            if (spread > 1.2f) continue;
-            return zone.Grounds.NaturalAt(p.X, p.Z);
-        }
-        return zone.Grounds.NaturalAt(feet.X + 20f, feet.Z);
-    }
 
     /// <summary>A heading with nothing in the way for a good run.</summary>
     Vector3 ClearWay(Vector3 at)
@@ -155,16 +138,16 @@ public partial class VehicleGroundTest : Node
 
     // ---- The hover bike -------------------------------------------------------------------------
     /// <summary>
-    /// How far any part of the bike's hull is into anything solid, m, measured apart from the bike's own rule: the engine's own
-    /// contact query with the hull's box against the collision shapes of the layers asked for (the ground's, a place's blocks and
-    /// hulls; or the flora's).
+    /// How deep the bike's hull is in anything solid, m, measured apart from the bike's own rule (<see cref="Into"/>): the hull's box
+    /// against the collision shapes of the layers asked for (the ground's, a place's blocks and hulls; or the flora's).
     /// </summary>
     float Sunk(HoverBike bike, uint mask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull)
     {
         Basis b = bike.Attitude;
-        var hull = new BoxShape3D { Size = HoverBike.HullMax - HoverBike.HullMin };
-        return Separation(new[] { ((Shape3D)hull, new Transform3D(b, bike.Position + b * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f))) }, null, mask);
+        return Into(new[] { ((Shape3D)_bikeHull, new Transform3D(b, bike.Position + b * ((HoverBike.HullMin + HoverBike.HullMax) * 0.5f))) }, null, mask);
     }
+
+    readonly BoxShape3D _bikeHull = new() { Size = HoverBike.HullMax - HoverBike.HullMin };
 
     /// <summary>How far round a forced upset's spot nothing but the ground may be solid, m: the bike rights itself and rides a second off (up to 20 m).</summary>
     const float OpenClearance = 20f;
@@ -330,7 +313,7 @@ public partial class VehicleGroundTest : Node
     IEnumerable<int> Bike(string mode)
     {
         GD.Print($"-- {mode}: the hover bike --");
-        Vector3 spot = _openGround = FlatSpot(out _);
+        Vector3 spot = _openGround = new Playthrough(_game).FlatSpot(_game.Survivor.WorldFeet, 14f, span: 14f); // (dry and level, and clear of every place and road's works: by the land alone it was once a cutting under a road)
         foreach (int x in Afoot(spot)) yield return x;
         Vector3 way = ClearWay(spot);
         bool survival = mode == nameof(GameMode.Survival);
@@ -496,6 +479,12 @@ public partial class VehicleGroundTest : Node
         if (_placeTop is Vector3 roof)
         {
             w = new Watch();
+            // (Held over it till the place stands: it goes when nobody is near, and the cases before went where they went.)
+            for (int t = 0; t < 1800 && _game.Zone.Places.PlaceOf(_placeSite) is not { Ready: true }; t++)
+            {
+                (bike.Position, bike.Velocity) = (roof + Vector3.Up * 10f, Vector3.Zero);
+                yield return 0;
+            }
             bike.Position = roof + Vector3.Up * 10f;
             foreach (int x in Observe(bike, w, 300, () => Steady(bike))) yield return x;
             foreach (int x in RidesOff(bike, mode, "dropped 10 m onto a place's blocks", w)) yield return x;
@@ -607,12 +596,19 @@ public partial class VehicleGroundTest : Node
 /// <summary>A place's blocks to come down on: the flat top of a standing place's blocks near the start.</summary>
 public partial class VehicleGroundTest
 {
-    /// <summary>A flat top of a place's blocks (a roof or a floor open to the sky), clear for a few metres round, or null.</summary>
+    /// <summary>A flat top of a place's blocks (a roof or a floor open to the sky), clear for a few metres round: the bike's. Or null.</summary>
     Vector3? _placeTop;
+    PoiSite _placeSite;
+
+    /// <summary>The same for each small vessel, level under all of it, with nothing over that up to well over it where it is let go, nor, for one that drives off, in its way for its own length: and its heading.</summary>
+    readonly Dictionary<LibraryEntry, (PoiSite Site, Vector3 Top, float Heading)> _placeFor = new();
 
     IEnumerable<int> ToPlace()
     {
         _placeTop = null;
+        _placeSite = null;
+        _placeFor.Clear();
+        List<LibraryEntry> small = Kinds().Where(e => e != _bigFlyer).ToList();
         Vector3 feet = _game.Survivor.WorldFeet;
         var space = _game.Zone.GetWorld3D().DirectSpaceState;
         var sites = _game.Zone.Planet.Pois.Where(s => s.Instance != null && s.Instance.Blocks != null).OrderBy(s => _game.Zone.Places.DistanceTo(s, feet)).Take(8).ToList();
@@ -632,7 +628,40 @@ public partial class VehicleGroundTest
             {
                 var hit = space.IntersectRay(PhysicsRayQueryParameters3D.Create(new Vector3(x, top, z), new Vector3(x, site.Origin.Y - 30f, z), GalHack.Physics.Layers.World));
                 if (hit.Count == 0 || _game.Zone.Places.PlaceOf((GodotObject)hit["collider"]) == null || ((Vector3)hit["normal"]).Y < 0.95f) return null;
-                return (Vector3)hit["position"];
+                // (The ground collides only near a player: further off the ray goes through it, and finds a cellar's floor with the land over it.)
+                var met = (Vector3)hit["position"];
+                return _game.Zone.Grounds.Top(x, z) > met.Y + 0.5f ? null : met;
+            }
+            // Each metre's top asked once, and then every metre of them as each craft's middle.
+            var tops = new Vector3?[box.Max.X - box.Min.X, box.Max.Z - box.Min.Z];
+            for (int i = 0; i < tops.GetLength(0) && _placeFor.Count < small.Count; i++)
+            {
+                yield return 0;
+                for (int k = 0; k < tops.GetLength(1); k++) tops[i, k] = Hit(lo.X + i + 0.5f, lo.Z + k + 0.5f);
+            }
+            for (int i = 0; i < tops.GetLength(0) && _placeFor.Count < small.Count; i++)
+            {
+                yield return 0;
+                for (int k = 0; k < tops.GetLength(1); k++)
+                    if (tops[i, k] is Vector3 p)
+                        foreach (LibraryEntry e in small)
+                            for (int turn = 0; turn < 4 && !_placeFor.ContainsKey(e); turn++)
+                                if (Wide(e, p, turn)) _placeFor[e] = (site, p, turn * Mathf.Pi / 2f);
+            }
+            bool Wide(LibraryEntry e, Vector3 p, int turn)
+            {
+                var turned = new Basis(Vector3.Up, turn * Mathf.Pi / 2f);
+                var (min, max) = e.Plan.Bounds();
+                float cell = e.Plan.Grid.CellSize;
+                Vector3 from = (new Vector3(min.X, min.Y, min.Z) - Vector3.One * 0.5f) * cell, to = (new Vector3(max.X, max.Y, max.Z) + Vector3.One * 0.5f) * cell;
+                Vector3 a = turned * from, b = turned * to, low = a.Min(b), high = a.Max(b);
+                for (int i = Mathf.FloorToInt(p.X + low.X - lo.X + 0.01f); i < p.X + high.X - lo.X - 0.01f; i++)
+                    for (int k = Mathf.FloorToInt(p.Z + low.Z - lo.Z + 0.01f); k < p.Z + high.Z - lo.Z - 0.01f; k++)
+                        if (i < 0 || k < 0 || i >= tops.GetLength(0) || k >= tops.GetLength(1) || tops[i, k] is not Vector3 there || MathF.Abs(there.Y - p.Y) > 0.05f) return false;
+                // From just over the floor to over its top where it is let go (3 m up, on legs that hold it no more than 3 m up), half a metre round it, and as far again before one that drives off (forward is -z): a flyer goes up.
+                float tall = 3f + 3f + to.Y - from.Y, on = e.Plan.Mode == CoreMode.Hover ? to.Z - from.Z : 0f;
+                Vector3 size = new(to.X - from.X + 1f, tall, to.Z - from.Z + on + 1f), mid = new((from.X + to.X) * 0.5f, 0.15f + tall * 0.5f, (from.Z + to.Z - on) * 0.5f);
+                return space.IntersectShape(new PhysicsShapeQueryParameters3D { Shape = new BoxShape3D { Size = size }, Transform = new Transform3D(turned, p + turned * mid), CollisionMask = GalHack.Physics.Layers.World | GalHack.Physics.Layers.Hull }, 1).Count == 0;
             }
             for (int i = 2; i < box.Max.X - box.Min.X - 2 && _placeTop == null; i += 2)
                 for (int k = 2; k < box.Max.Z - box.Min.Z - 2 && _placeTop == null; k += 2)
@@ -660,12 +689,17 @@ public partial class VehicleGroundTest
                     }
                     if (flat && off) _placeTop = p;
                 }
-            if (_placeTop is Vector3 found)
+            if (_placeTop is Vector3 found && _placeSite == null)
             {
+                _placeSite = site;
                 GD.Print($"  (a place's blocks to come down on: {site.Name}, its top at {found})");
-                yield break;
             }
+            if (_placeTop != null && _placeFor.Count == small.Count) break;
         }
-        GD.Print("  (no flat top of a place's blocks near the start on this world)");
+        if (_placeTop == null) GD.Print("  (no flat top of a place's blocks near the start on this world)");
+        static string Span(LibraryEntry e) => $"{e.Size.X:F0} by {e.Size.Z:F0} m";
+        foreach (LibraryEntry e in small)
+            GD.Print(_placeFor.TryGetValue(e, out var spot) ? $"  (a place's blocks as wide as the {e.Name}, {Span(e)}: {spot.Site.Name}, its top at {spot.Top}, heading {Mathf.RadToDeg(spot.Heading):F0}°)"
+                : $"NOT LOOKED AT ON THIS WORLD: the {e.Name} on a place's blocks ({Span(e)}; none of the {sites.Count} nearest places has a level top as wide, with nothing over it{(e.Plan.Mode == CoreMode.Hover ? " or in its way off" : "")})");
     }
 }
