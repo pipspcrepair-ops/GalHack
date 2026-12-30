@@ -158,7 +158,7 @@ public sealed class WeatherBridge : IForceProvider
         {
             if (_body.Motion != GalHack.Physics.Motion.Free || _body.Water.InWater) return false;
             if (_bridge.Forces.PhaseOf(this) == VortexPhase.Caught) return false;
-            bool still = _body.Asleep || (_body.InParentVelocity.Length() < 0.1f && _body.InParentAngularVelocity.Length() < 0.2f);
+            bool still = _body.Asleep || (Riding.PastTheAir(_body).Length() < 0.1f && _body.InParentAngularVelocity.Length() < 0.2f); // (one that falls beside a falling wreck lies on nothing)
             if (!still) return false;
             float weight = _body.Mass * _bridge._world.GravityAt(_body).Length();
             return force.Length() < FreeBinding.Friction * weight;
