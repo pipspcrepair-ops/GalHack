@@ -20,6 +20,8 @@ public sealed partial class Staging
     /// 3, 6 and 12 cm wide, a rail and a ladder on level ground, at each sun height of --elevs (60,30,10), from 3.6 m off times each of --backs (1), under each of --variants
     /// ("as set/split=12/blur=1,nbias=0/level=Low"). Each is drawn with the sun's shadows and without; how dark the ground lies along its
     /// shadow, as a share of a broad block's shade there, is printed by the distance from its foot. --floor=steel stands them on plates.
+    /// --parts=stand,walk,cost: walk, frames from 11 to 5 m of a sleeper and of a rail running away from the eye, past the first map's end; cost, the
+    /// processor's time to draw a frame under two variants, switched back and forth.
     /// STAGING: they are put down there, and the clock is held.
     /// </summary>
     IEnumerable<int> FootShadowView()
@@ -90,6 +92,80 @@ public sealed partial class Staging
         if (small != null) things.Add(("animal", 7.5f, 0.4f));
 
         DirectionalLight3D sun = _game.Zone.Sky.Sun;
+        string parts = _args.GetValueOrDefault("parts", "stand");
+        foreach (string elev in parts.Contains("walk") ? _args.GetValueOrDefault("elevs", "50,25").Split(',') : [])
+        {
+            // Up to the sleeper, and along a rail running away from the eye, past where the first map ends: a line there would show.
+            foreach (int x in SunAt(float.Parse(elev, CultureInfo.InvariantCulture))) yield return x;
+            for (int i = 0; i < 4; i++) { Harness.TimeOfDay(_game.Zone, _sunTime); yield return 0; }
+            Vector3 toSun = (sun.GlobalBasis.Z with { Y = 0f }).Normalized(), look = toSun.Cross(Vector3.Up), start = at - toSun * 5f;
+            row = look;
+            foreach (Action put in placed) put();
+            Vector3 On2(float far, float side) { Vector3 p = start + look * far + toSun * side; return deck != 0f ? p : Ground(p); }
+            var fence = new Node3D();
+            _game.AddChild(fence);
+            for (int k = 0; k < 16; k++)
+            {
+                Vector3 a = On2(k, 0.9f), b = On2(k + 1f, 0.9f), up = Vector3.Up;
+                fence.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 1.2f, 0.08f), Material = grey }, Position = a + up * 0.5f });
+                fence.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 1.01f), Material = grey }, Transform = new Transform3D(Basis.LookingAt(b - a, up), (a + b) * 0.5f + up) });
+            }
+            doll.GlobalTransform = new Transform3D(Basis.LookingAt(toSun, Vector3.Up), On2(12f, -0.6f));
+            foreach (string variant in _args.GetValueOrDefault("variants", "as set").Split('/'))
+            {
+                _game.Settings.Shadows = ShadowLevel.High;
+                _game.ApplySettings();
+                ShadowVary.Apply(_game, variant);
+                foreach (float off in new[] { 11f, 9f, 8f, 7f, 5f })
+                {
+                    Vector3 eye = On2(12f - off, -1.2f) + Vector3.Up * 1.7f;
+                    for (int i = 0; i < 40; i++)
+                    {
+                        Harness.TimeOfDay(_game.Zone, _sunTime);
+                        _game.FixedCamera = new Transform3D(Basis.LookingAt(On2(12f, -1.2f) + Vector3.Up * 0.2f - eye, Vector3.Up), eye);
+                        yield return 0;
+                    }
+                    _game.GetViewport().GetTexture().GetImage().SavePng($"{dir}/walk-{elev}-{variant.Replace(" ", "").Replace("=", "").Replace(",", "+")}-{off}.png");
+                }
+            }
+            fence.QueueFree();
+            _game.ApplySettings();
+        }
+        if (parts.Contains("cost"))
+        {
+            // The processor's time to draw a frame, the settings switched back and forth in one run so that whatever else runs weighs on both.
+            string[] both = _args.GetValueOrDefault("variants", "split=30,blur=1.5/as set").Split('/');
+            Rid view = _game.GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(view, true);
+            foreach (int x in SunAt(25f)) yield return x;
+            Vector3 eye = Ground(at) + Vector3.Up * 1.7f;
+            var rounds = both.Select(_ => new List<float>()).ToArray();
+            for (int turn = 0; turn < 24; turn++)
+            {
+                int which = turn % 4 is 0 or 3 ? 0 : both.Length - 1; // (a b b a, so a slow drift weighs on both too)
+                _game.Settings.Shadows = ShadowLevel.High;
+                _game.ApplySettings();
+                ShadowVary.Apply(_game, both[which]);
+                var took = new List<float>();
+                for (int i = 0; i < 150; i++)
+                {
+                    Harness.TimeOfDay(_game.Zone, _sunTime);
+                    _game.FixedCamera = new Transform3D(new Basis(Vector3.Up, i / 150f * Mathf.Tau), eye); // once round: all the land there is to cast
+                    yield return 0;
+                    if (i >= 10) took.Add((float)(RenderingServer.ViewportGetMeasuredRenderTimeCpu(view) + RenderingServer.GetFrameSetupTimeCpu()));
+                }
+                took.Sort();
+                rounds[which].Add(took[took.Count / 2]);
+                if (turn < 2) GD.Print($"FOOTCOST [{both[which]}] last frame: {RenderingServer.ViewportGetRenderInfo(view, RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.DrawCallsInFrame)} shadow draws, {RenderingServer.ViewportGetRenderInfo(view, RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.ObjectsInFrame)} objects, {RenderingServer.ViewportGetRenderInfo(view, RenderingServer.ViewportRenderInfoType.Shadow, RenderingServer.ViewportRenderInfo.PrimitivesInFrame)} triangles");
+            }
+            for (int k = 0; k < both.Length; k++)
+            {
+                List<float> of = rounds[k].OrderBy(v => v).ToList();
+                GD.Print($"FOOTCOST [{both[k]}] {of.Count} rounds: middle {of[of.Count / 2]:F3} ms a frame of the processor's drawing, {of[0]:F3} to {of[^1]:F3}: {string.Join(' ', rounds[k].Select(v => v.ToString("F2", CultureInfo.InvariantCulture)))}");
+            }
+            _game.ApplySettings();
+        }
+        if (!parts.Contains("stand")) { _game.FixedCamera = null; yield break; }
         float reach = 0f, slack = sun.ShadowBias; // (the engine's own, which no setting puts back)
         float[] steps = { 0.05f, 0.1f, 0.2f, 0.3f, 0.45f, 0.6f, 0.8f };
         foreach (string elev in _args.GetValueOrDefault("elevs", "60,30,10").Split(','))
