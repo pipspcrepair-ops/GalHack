@@ -70,8 +70,101 @@ public partial class BuildTest
         string shut = null;
         Check(carrier != null && Hangar(carrier.Plan, need, out shut), $"the {carrier?.Name}'s hangar takes the Skiff with a metre to spare ({need.X:F1} x {need.Y:F1} x {need.Z:F1} m), open at one end{(shut != null ? $" ({shut})" : "")}");
 
+        ReadOnce(data, library, skiff, g);
         RoundTrip(data, skiff.Plan);
         RoundTrip(data, library.Starters.First(e => e.Plan.Mode == CoreMode.Base).Plan);
+    }
+
+    /// <summary>
+    /// A big ship's file takes a good part of a second to read, so each is read once: another world's gravity, or a blueprint saved, changed or thrown away, reads
+    /// nothing else again, and the numbers are those of a library read afresh.
+    /// </summary>
+    void ReadOnce(GameData data, BlueprintLibrary library, LibraryEntry skiff, float g)
+    {
+        string folder = ProjectSettings.GlobalizePath(TestFolder);
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        library.Refresh();
+        LibraryEntry first = library.Save(skiff.Plan, "Kept", out _), second = library.Save(skiff.Plan, "Changed", out _), third = library.Save(skiff.Plan, "Thrown away", out _);
+        string Numbers(LibraryEntry e) => $"{e.Name} {e.Blocks} {e.MassT:R} {e.Size} {(e.Handling is { } h ? $"{h.LiftMargin:R} {h.Weight:R} {h.TurnRate:R} {h.TopSpeed:R} {h.Accel(Direction.Forward):R}" : "stands")} {Cargo.All(e.Cargo)} {e.Cost}";
+        List<LibraryEntry> before = library.All.ToList();
+        float other = 0.3f * g;
+        library.On(other);
+        var fresh = new BlueprintLibrary(data, other, TestFolder);
+        Check(library.All.SequenceEqual(before) && fresh.Gravity == other && fresh.All.Select(Numbers).SequenceEqual(library.All.Select(Numbers)),
+            $"on another gravity no blueprint is read again, and each has the numbers it is read with there ({before.Count} blueprints)");
+        library.On(g);
+        File.WriteAllText(second.File, BlueprintLibrary.Text(skiff.Plan, "Changed since"));
+        File.Delete(third.File);
+        library.Refresh();
+        Check(library.Starters.SequenceEqual(before.Take(library.Starters.Count)) && library.Yours.Contains(first) && !library.Yours.Contains(second) && library.Yours.Select(y => y.Name).SequenceEqual(new[] { "Changed since", "Kept" }),
+            $"a blueprint changed or thrown away is the only one read again: under Yours {string.Join(", ", library.Yours.Select(y => y.Name))}");
+        Check(library.All.All(e => e.Cost.Equals(BlueprintLibrary.Cost(data.Items, e.Plan))), "each has its bill counted");
+        Directory.Delete(folder, true);
+        library.Refresh();
+    }
+
+    /// <summary>Each ready-made design's page and ghost give the one count of its blocks, a block of many cells once; what it costs is told in items.</summary>
+    IEnumerable<int> Counted()
+    {
+        var wrong = new List<string>();
+        var said = new List<string>();
+        foreach (int x in StandAt(_play.FlatSpot(_game.Start, 140f, 0f, 0.5f, span: 14f))) yield return x;
+        foreach (int x in _drive.UntilSettled(20)) yield return x;
+        _game.Survivor.Pitch = -0.5f; // (the ghost stands where you look: on the open ground ahead)
+        Gui.Measure = true;
+        foreach (LibraryEntry e in Tab.Library.Starters.ToList())
+        {
+            foreach (int x in _play.OpenMenu(MenuTab.Blueprints)) yield return x;
+            foreach (int x in _drive.ClickWidget($"bp:entry:{Tab.Library.All.ToList().IndexOf(e)}")) yield return x;
+            foreach (int x in _drive.Wait(3)) yield return x;
+            List<string> page = _game.Menu.Root.Gui.Texts.Select(t => t.Text).ToList();
+            foreach (int x in _drive.ClickWidget("bp:place")) yield return x;
+            for (int t = 0; t < 60 && !_game.Builder.PlanShown; t++) yield return 0;
+            foreach (int x in _drive.Wait(2)) yield return x; // (shown, and its line written)
+            string ghost = _game.Builder.Verdict ?? "";
+            _game.Builder.StopProjecting();
+            int blocks = e.Plan.Blocks().Count(), items = BlueprintLibrary.Cost(_game.Zone.Data.Items, e.Plan).Sum(kv => kv.Value);
+            int at = page.IndexOf("BLOCKS");
+            string number = at >= 0 && at + 1 < page.Count ? page[at + 1] : "no BLOCKS on its page";
+            said.Add($"{e.Name} {number}, {items:N0} items");
+            if (number != $"{blocks:N0}" || !page.Contains($"{items:N0} ITEMS") || page.Any(t => t.EndsWith(" BLOCKS")) || !ghost.StartsWith($"{e.Name} · {blocks} BLOCKS · ")) wrong.Add($"{e.Name}, {blocks} blocks and {items} items: \"{number}\", {string.Join(" / ", page.Where(t => t.EndsWith(" BLOCKS") || t.EndsWith(" ITEMS")))}, its ghost \"{ghost}\"");
+        }
+        Gui.Measure = false;
+        _game.Survivor.Pitch = 0f;
+        Check(wrong.Count == 0 && said.Count == Tab.Library.Starters.Count, $"each design's page and its ghost give the same count of its blocks, and its cost is in items ({string.Join("; ", wrong.Count > 0 ? wrong : said)})");
+    }
+
+    /// <summary>
+    /// Whatever stands on a ready-made design, a player can put up by hand (the owner, 27 Dec): each block's and device's item has its place in the tech
+    /// tree and is made somewhere, and the gallery offers each fitting and decoration, with the whole tree open. Every design in the folder, in the library or not.
+    /// </summary>
+    void BuiltByHand()
+    {
+        GameData data = _game.Zone.Data;
+        ItemCatalogue items = data.Items;
+        string theme = _game.Builder.DecoTheme;
+        _game.Builder.DecoTheme = null; // (every theme's)
+        List<BuildTool.DecoChoice> gallery = _game.Builder.DecoChoices();
+        _game.Builder.DecoTheme = theme;
+        HashSet<string> decos = gallery.Where(c => c.Piece != null).Select(c => c.Piece.Id).ToHashSet(), fittings = gallery.Where(c => c.Living != null).Select(c => c.Living.Id).ToHashSet();
+        var not = new List<string>();
+        string[] files = Directory.GetFiles(GameData.Own("data/blueprints"), "*.gbp").Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+        foreach (string file in files)
+        {
+            Structure s = data.Blueprint(file);
+            IEnumerable<string> ids = BuildingBridge.BlocksOf(s).Select(b => b.BlockId).Concat(s.Fields.SelectMany(f => BuildingBridge.FieldItems(s, f)).Select(kv => kv.Key)).Distinct();
+            foreach (string id in ids)
+            {
+                ItemDef item = items.BlockItem(id) ?? (items.TryGet(id, out ItemDef part) ? part : null); // (a force field's component is no block)
+                string why = item == null ? "no item" : item.Ordered == null ? "made nowhere" : item.Unlock == null ? "not in the tech tree"
+                    : item.Unlock.Parent is string under && _game.Progress.Node(under) == null ? $"under {under}, which is not in the tech tree" : null;
+                if (why != null) not.Add($"{file}: {id} ({why})");
+            }
+            not.AddRange(s.Blocks().Select(b => s.TypeOf(b.block)).Where(t => t.Flavour).Select(t => (t.Head ?? t).Id).Distinct().Where(t => !fittings.Contains(t)).Select(t => $"{file}: {t} (not in the gallery)"));
+            not.AddRange(s.Decos.Select(d => d.Piece).Distinct().Where(d => !decos.Contains(d)).Select(d => $"{file}: {d} (not in the gallery)"));
+        }
+        Check(files.Length > 0 && not.Count == 0,
+            $"every block, device and decoration on the {files.Length} ready-made designs can be unlocked, made and put up by a player{(not.Count > 0 ? ": not " + string.Join("; ", not) : "")}");
     }
 
     /// <summary>A structure saved and read back is the same structure: blocks, shapes, turns, paint, doors, lights; every block whole.</summary>
@@ -141,7 +234,12 @@ public partial class BuildTest
         GD.Print("-- the BLUEPRINTS tab: the library, PLACE, SAVE --");
         string folder = ProjectSettings.GlobalizePath(TestFolder);
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
-        Tab.Library.UseFolder(TestFolder);
+        bool inTime = Tab.Read;
+        ulong began = PlanetSurface.FrameProbe.Cycles();
+        BlueprintLibrary read = Tab.Library;
+        double ms = (PlanetSurface.FrameProbe.Cycles() - began) / PlanetSurface.FrameProbe.CyclesPerMs;
+        Check(inTime && ms < 5, $"the library is read by the time the tab is first opened, off the main thread, which it costs a few ms at most ({(inTime ? "" : "not read yet, ")}{ms:F1} ms of its own work, {read.Starters.Sum(e => e.Blocks)} blocks in {read.Starters.Count} starters)");
+        read.UseFolder(TestFolder);
         _game.Mode = GameMode.Survival;
         foreach (int x in _play.OpenMenu(MenuTab.Blueprints)) yield return x;
         foreach (int x in _drive.Wait(2)) yield return x;
@@ -165,6 +263,8 @@ public partial class BuildTest
         Check(_game.Builder.Projecting && _game.Builder.Plan == skiff.Plan && _game.Builder.Underway == null && !_game.Menu.IsOpen,
             "with them unlocked, Survival's PLACE starts the projector on the Skiff and closes the menu");
         _game.Builder.StopProjecting();
+        foreach (int x in Counted()) yield return x;
+        BuiltByHand();
         _game.Progress.AllOpen = false;
 
         // Creative: each starter set down whole, then powered and moved in its mode.
