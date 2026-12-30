@@ -195,24 +195,36 @@ public partial class WreckFallTest
             return s;
         }
         List<FloraSolid> near = null;
-        int known = 0;
-        float Steep(Vector3 p) => new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Max(d => MathF.Abs(Zone.Grounds.Natural(p.X + 3f * d.X, p.Z + 3f * d.Z) - Zone.Grounds.Natural(p.X, p.Z)));
-        // (Little grows on some worlds: round four centres, till one is found.)
-        for (int k = 0; k < 4 && lay == null; k++)
+        int known = 0, all = 0, looked = 0;
+        var search = System.Diagnostics.Stopwatch.StartNew();
+        // What each rule of the search turned down, in their order.
+        var rules = new[] { "low, leaning or felled", "no higher than the piece's floor", "away from a column's edge", "wet on the solid side", "another plant there", "not flat there" };
+        var refused = new int[rules.Length];
+        bool Kept(int rule, bool good)
         {
-            Vector3 centre = Zone.Grounds.NaturalAt(_game.Start.X + (k is 1 or 3 ? 900f : 0f), _game.Start.Z + (k >= 2 ? 900f : 0f));
+            if (!good) refused[rule]++;
+            return good;
+        }
+        float Steep(Vector3 p) => new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Max(d => MathF.Abs(Zone.Grounds.Natural(p.X + 3f * d.X, p.Z + 3f * d.Z) - Zone.Grounds.Natural(p.X, p.Z)));
+        // (Round four centres; where more than next to nothing grows, round more of them, further and further off, till one is found: low scrub on dunes has a tree in thirty, and an edge every sixteen metres.)
+        var centres = Enumerable.Range(0, 81).Select(c => (X: c % 9 - 4, Z: c / 9 - 4)).OrderBy(c => c.X is 0 or 1 && c.Z is 0 or 1 ? 0 : c.X * c.X + c.Z * c.Z).ToList();
+        for (int k = 0; k < centres.Count && lay == null && (k < 4 || known >= 160); k++)
+        {
+            Vector3 centre = Zone.Grounds.NaturalAt(_game.Start.X + centres[k].X * 900f, _game.Start.Z + centres[k].Z * 900f);
             foreach (int x in Known(centre, 300f, l => near = l)) yield return x;
-            known += near.Count;
-            var by = near.Where(s => !s.IsCanopy && !Zone.Planet.Felled.Contains(s.Id) && (s.IsTrunk ? s.Extents.Y > 1f && MathF.Abs(s.Basis.Y.Normalized().Y) > 0.9f : s.Extents.Y > 0.5f))
+            if (k < 4) known += near.Count;
+            (all, looked) = (all + near.Count, k + 1);
+            var by = near.Where(s => Kept(0, !s.IsCanopy && !Zone.Planet.Felled.Contains(s.Id) && (s.IsTrunk ? s.Extents.Y > 1f && MathF.Abs(s.Basis.Y.Normalized().Y) > 0.9f : s.Extents.Y > 0.5f)))
                 .Select(s => (s.Id, Top: s.Center.Y + s.Extents.Y * (s.IsTrunk ? MathF.Abs(s.ShapeTransform.Basis.Y.Normalized().Y) : 1f), At: Zone.Planet.NearestCopy(s.Center, centre) - (s.IsTrunk ? s.ShapeTransform.Basis.Y.Normalized() * MathF.Sign(s.ShapeTransform.Basis.Y.Y) * s.Extents.Y : Vector3.Up * s.Extents.Y)))
-                .Where(p => Zone.Grounds.Natural(p.At.X, p.At.Z) is var y && p.At.Y < y && p.Top > y + 1.6f * cell && p.At.DistanceTo(_game.Start) > 60f)
+                .Where(p => Kept(1, Zone.Grounds.Natural(p.At.X, p.At.Z) is var y && p.At.Y < y && p.Top > y + 1.6f * cell && p.At.DistanceTo(_game.Start) > 60f))
                 .Select(p => (p.Id, p.At, Column: Mathf.FloorToInt(p.At.X / Column), In: p.At.X - Mathf.Floor(p.At.X / Column) * Column))
-                .Where(p => p.In is > 0.3f and < 2f or > Column - 2f and < Column - 0.3f)
+                .Where(p => Kept(2, p.In is > 0.3f and < 2f or > Column - 2f and < Column - 0.3f))
                 .Select(p => (p.At, Side: p.In < 2f ? 1 : -1, Solid: p.In < 2f ? p.Column - 1 : p.Column + 1, Edge: (p.In < 2f ? p.Column : p.Column + 1) * Column))
                 // (None on the solid side to prop it up.)
-                .Where(p => Enumerable.Range(0, 9).All(q => Dry(new Vector3(p.Edge - p.Side + (q % 3 - 1) * 4f, 0f, p.At.Z + (q / 3 - 1) * 4f))) && !near.Any(s => (Zone.Planet.NearestCopy(s.Center, p.At) - p.At) is var d && MathF.Abs(d.Z) < 6f && (d.X + p.At.X - p.Edge) * p.Side is < 0f and > -7f))
+                .Where(p => Kept(3, Enumerable.Range(0, 9).All(q => Dry(new Vector3(p.Edge - p.Side + (q % 3 - 1) * 4f, 0f, p.At.Z + (q / 3 - 1) * 4f)))))
+                .Where(p => Kept(4, !near.Any(s => (Zone.Planet.NearestCopy(s.Center, p.At) - p.At) is var d && MathF.Abs(d.Z) < 6f && (d.X + p.At.X - p.Edge) * p.Side is < 0f and > -7f)))
                 // (It is let go level, a metre over the land under its middle: no slope may reach up to it.)
-                .Where(p => Enumerable.Range(0, 9).Max(q => Zone.Grounds.Natural(p.Edge - p.Side + (q % 3 - 1) * 3.5f, p.At.Z + (q / 3 - 1) * 3.5f)) - Zone.Grounds.Natural(p.Edge - p.Side, p.At.Z) < 0.7f)
+                .Where(p => Kept(5, Enumerable.Range(0, 9).Max(q => Zone.Grounds.Natural(p.Edge - p.Side + (q % 3 - 1) * 3.5f, p.At.Z + (q / 3 - 1) * 3.5f)) - Zone.Grounds.Natural(p.Edge - p.Side, p.At.Z) < 0.7f))
                 .OrderBy(p => Steep(p.At)).Take(8).ToList();
             foreach (var p in by)
             {
@@ -226,9 +238,11 @@ public partial class WreckFallTest
                 if (lay != null) break;
             }
         }
+        string turned = string.Join(", ", rules.Zip(refused, (w, n) => $"{n} {w}"));
+        GD.Print($"  (a plant at a column's edge: {search.Elapsed.TotalSeconds:F1} s, {tried} spots tried, {all} plants round {looked} centres, turned down: {turned})");
         // (A plant within two metres of an edge, on dry flat ground with none on its other side, is one of a few dozen; both ends of a hulk over some takes a wood.)
         if (lay == null && known < 160) NotHere("a piece of a hull across the edge of the solid ground", $"next to nothing grows there, {known} plants and boulders within 300 m of four spots, none at the edge of a column for it to come down on, {tried} spots tried");
-        else if (lay is not { } piece) throw new InvalidOperationException($"SET-UP MISS: no piece came to rest across the edge of the solid ground with a plant in it ({tried} spots tried, {known} plants within 300 m of four spots)");
+        else if (lay is not { } piece) throw new InvalidOperationException($"SET-UP MISS: no piece came to rest across the edge of the solid ground with a plant in it ({tried} spots tried; {all} plants within 300 m of {looked} spots, turned down: {turned})");
         else Check(piece.Clean, $"a piece of a hull come to rest across the edge of the solid ground has no plant left standing in it past that, and none is felled twice{Let} ({piece.Told})");
 
         // The hulk, along the map's own way, all but its near end past the solid ground.

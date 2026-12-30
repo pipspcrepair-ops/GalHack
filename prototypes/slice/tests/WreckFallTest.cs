@@ -115,7 +115,7 @@ public partial class WreckFallTest : Node
         Check(tipped.Damage > 0f && MathF.Abs(away.Damage - tipped.Damage) < 0.2f * away.Damage,
             $"and one that comes down tipped, a corner first, takes the same harm: {tipped.Damage:F1} damage at {tip:F0} degrees in {tipped.Strikes} strikes, judged at {tipped.Speed:F1} m/s, {away.Damage:F1} the level one");
         foreach (int x in LosesALeg(new[] { away, beside, tipped }.Select(f => f.Wreck))) yield return x;
-        foreach (int x in Crates(aslant + Vector3.Back * 12f)) yield return x; // (the ground there is solid while the sleeper is by the tipped one)
+        foreach (int x in Crates(_play.FlatSpot(aslant, 14f, MathF.PI / 2f, 0.1f, span: 12f))) yield return x;
         foreach (int x in Onto(beside.Wreck, away.Damage)) yield return x;
         foreach (int x in Slope(aslant + Vector3.Back * 80f)) yield return x;
         foreach (int x in ClaimedLegOff(Clear(far, MathF.PI * 0.75f, far, near, aslant))) yield return x;
@@ -230,14 +230,22 @@ public partial class WreckFallTest : Node
             $"one dropped on another where it lies is hurt, and so is the other: {f.Harm:F1} damage and {f.Blocks - f.Left} blocks, {under:F1} and {had - lying.Structure.Count} the lower ({ram:F1} at least at the {f.Met:F1} m/s it met it at, {level:F1} on level ground)");
     }
 
-    /// <summary>Crates cut off their posts, turned each its own way and dropped as fast as a fall may be that costs nothing, at the most the rule lets off.</summary>
+    /// <summary>
+    /// Crates cut off their posts, turned each its own way and dropped as fast as a fall may be that costs nothing, at the most the rule lets off. On level ground, with its sleeper beside it so it is solid:
+    /// one that rolls down a slope from there falls further than that, and may well come to harm (30 Dec: 20 m down a dune's steep face, 8.2 m/s at its foot, over the safe speed).
+    /// </summary>
     IEnumerable<int> Crates(Vector3 at)
     {
         const int many = 6;
+        const float Lower = 0.5f;
+        _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X, at.Z - 11f) + Vector3.Up * 0.3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled(30)) yield return x;
+        for (int t = 0; t < 600 && !Zone.Streamer.CollidesAt(at); t++) yield return 0;
+        Playthrough.Clearing(Zone, at, 20f);
         var crates = new List<Vessel>();
         for (int k = 0; k < many; k++)
         {
-            Vector3 g = Zone.Grounds.NaturalAt(at.X + (k % 3 - 1) * 5f, at.Z + (k / 3) * 5f);
+            Vector3 g = Zone.Grounds.NaturalAt(at.X + (k % 3 - 1) * 5f, at.Z + (k / 3 - 0.5f) * 5f);
             var own = new Structure(Zone.Data.Catalogue) { Name = $"Post{k}" };
             for (int x = 0; x < 3; x++) own.Set(new Int3(x, 0, 0), Building.Make(own, Zone.Data.Catalogue.Type(x < 2 ? "iron-plated" : "container-t1")));
             own.DirtyChunks.Clear();
@@ -264,15 +272,23 @@ public partial class WreckFallTest : Node
         float[] whole = crates.Select(v => v.Structure.Blocks().Sum(b => b.block.Hp)).ToArray();
         float fastest = 0f, damage = 0f;
         int strikes = 0;
+        var met = new float?[many]; // where each first struck
         void Struck(ImpactInfo i)
         {
-            if (!crates.Any(v => v.Body == i.Body)) return;
+            int k = crates.FindIndex(v => v.Body == i.Body);
+            if (k < 0) return;
+            met[k] ??= i.Point.Y;
             (fastest, strikes) = (MathF.Max(fastest, i.Speed), strikes + 1);
             damage += i.Damage;
         }
         Zone.Physics.Impact += Struck;
         foreach (int t in _drive.Wait(60 * 6)) yield return t;
+        for (int t = 0; t < 60 * 20 && crates.Any(v => !v.Body.Asleep); t++) yield return 0;
         Zone.Physics.Impact -= Struck;
+        // Its lowest corner at rest, against the ground it first struck.
+        float[] lower = crates.Select((v, k) => v.Body.Asleep && met[k] is { } y ? y - v.ShapeCorners().Min(c => c.Y) : float.PositiveInfinity).ToArray();
+        if (lower.Any(l => l > Lower)) throw new InvalidOperationException($"SET-UP MISS: the ground at {at} isn't level enough for a fall of {high:F1} m: the crates came to rest {string.Join(", ", lower.Select(l => float.IsInfinity(l) ? "NEVER" : $"{l:F2}"))} m lower than where they first struck, {Lower:F1} at the most");
+        GD.Print($"  (six crates at {at}, at rest {string.Join(", ", lower.Select(l => $"{l:F2}"))} m lower than where they first struck)");
         int worse = crates.Where((v, k) => v.Structure.Count != 1 || v.Structure.Blocks().Sum(b => b.block.Hp) < whole[k]).Count();
         Check(strikes >= many && fastest > safe - 2f && damage == 0f && worse == 0,
             $"a crate knocked loose falls {high:F1} m and is none the worse ({many} crates, {strikes} strikes, the fastest {fastest:F1} m/s, {damage:F3} damage; {worse} of them the worse for it)");
