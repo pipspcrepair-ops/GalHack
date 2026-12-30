@@ -41,7 +41,56 @@ public partial class PicturesTest : Node
         List<string> none = GameData.Shared.Items.Items.Where(i => icons.Get(i) == null).Select(i => i.Id).ToList();
         Check(none.Count == 0, $"every item's picture loads{Said(none)}");
         Whole();
+        Moved(studio, wanted);
         Signs(wanted);
+    }
+
+    /// <summary>
+    /// A piece of a look moved by a little is drawn again by the tool that draws the pictures: the first corners of a look's first mesh are moved by 2 mm, one
+    /// picture at a time, less than two machines' sums may differ by (T7.34: display-flight's and display-ship's glass had moved, and they were passed over).
+    /// </summary>
+    static void Moved(PictureStudio studio, Picture[] wanted)
+    {
+        var missed = new List<string>();
+        int small = 0;
+        for (int i = 0; i < 40; i++)
+        {
+            Picture of = wanted[i * wanted.Length / 40];
+            PicturePrint Now(Picture p) { studio.Faults(new[] { p }, out Dictionary<string, PicturePrint> now); return now[p.Name]; }
+            bool shifted = false;
+            PicturePrint was = PicturePrint.Parse(Now(of).ToString()), again = Now(of); // (as its file keeps it)
+            PicturePrint moved = Now(of with { SetUp = () => { SubViewport view = of.SetUp(); shifted = Shift(view, 0.002f); return view; } });
+            if (PictureStudio.Stale(was, again, drawing: true)) missed.Add($"{of.Name}, which counts as moved when it isn't");
+            if (!shifted || !was.Matches(moved)) continue; // (nothing to move, or moved by more than that)
+            small++;
+            if (!PictureStudio.Stale(was, moved, drawing: true)) missed.Add(of.Name);
+        }
+        Check(small >= 10 && missed.Count == 0, $"a picture whose piece moved by a little is drawn again ({small} of 40 looked at moved by less than two machines may differ by){Said(missed)}");
+    }
+
+    /// <summary>Moves the first corners, a box's, of a look's first mesh of its own a little to their side.</summary>
+    static bool Shift(Node n, float by)
+    {
+        if (n is MeshInstance3D { Mesh: ArrayMesh was } m && was.GetSurfaceCount() > 0)
+        {
+            var mesh = new ArrayMesh();
+            for (int s = 0; s < was.GetSurfaceCount(); s++)
+            {
+                Godot.Collections.Array a = was.SurfaceGetArrays(s);
+                if (s == 0)
+                {
+                    Vector3[] corners = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                    for (int i = 0; i < Math.Min(24, corners.Length); i++) corners[i].X += by;
+                    a[(int)Mesh.ArrayType.Vertex] = corners;
+                }
+                mesh.AddSurfaceFromArrays(was.SurfaceGetPrimitiveType(s), a, flags: was.SurfaceGetFormat(s) & ~(Mesh.ArrayFormat)0x1FFF);
+                mesh.SurfaceSetMaterial(s, was.SurfaceGetMaterial(s));
+            }
+            m.Mesh = mesh;
+            return true;
+        }
+        foreach (Node c in n.GetChildren()) if (Shift(c, by)) return true;
+        return false;
     }
 
     /// <summary>Every picture file holds its whole piece: nothing is drawn in the frame's outermost row or column, not even part of a dot.</summary>

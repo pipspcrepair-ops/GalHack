@@ -30,6 +30,12 @@ public readonly record struct PicturePrint(string Exact, double Colours, double 
     public bool Matches(PicturePrint other) =>
         Exact == other.Exact && Math.Abs(Colours - other.Colours) <= NearColours && Math.Abs(Forms - other.Forms) <= NearForms;
 
+    /// <summary>
+    /// Whether this is what <paramref name="drawn"/> was drawn from to the last digit written down: how the tool judges, on the machine that draws, so a
+    /// piece moved by less than two machines may differ by is drawn again too (<see cref="Matches"/> would call it one look, and its picture stay stale).
+    /// </summary>
+    public bool Same(PicturePrint drawn) => ToString() == drawn.ToString();
+
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Exact} {Colours:F4} {Forms:F3}");
 
     public static PicturePrint Parse(string s) => s.Split(' ') is [var exact, var colours, var forms]
