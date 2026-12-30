@@ -9,6 +9,7 @@ using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Game;
+using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -49,8 +50,8 @@ public sealed class WholePlacement
 /// goes on its deck where it fits there. The plants it stands on are felled. A base meets the ground: its blocks clear what they overlap, as a base's always do, and nothing is added under it.
 ///
 /// It keeps to the frame's budget: the search runs a few milliseconds a tick, the plants are felled in
-/// the next, the body is built in one, its look is drawn over the next frames, and a base's ground is
-/// cleared a column a tick after.
+/// the next, the body is built in one out of what a worker has made ready meanwhile, its look is drawn over the next frames, and a base's
+/// ground is cleared a column a tick after.
 /// </summary>
 public sealed partial class BuildTool
 {
@@ -59,6 +60,9 @@ public sealed partial class BuildTool
 
     /// <summary>What the search may spend in one tick, ms.</summary>
     public const double SiteBudgetMs = 4.0;
+
+    /// <summary>The ticks a blueprint's own blocks are taken after it is pressed, at the soonest; a big ship's come when the worker has them.</summary>
+    const int ReadyLead = 6;
 
     /// <summary>The whole placement under way, or the last one.</summary>
     public WholePlacement Placing { get; private set; }
@@ -98,6 +102,12 @@ public sealed partial class BuildTool
         Structure plan = job.Plan;
         Transform3D? frame = null;
         string why = null;
+        // Its own blocks, and what standing it up asks of each of them, on a worker while the spot is looked for: a third of a second on a tick for a ship of 20,000.
+        TickJob<(Structure S, Readied Ready)> made = Zone.Later(_ =>
+        {
+            Structure own = Building.Legal(Copy(plan));
+            return (own, Readied.Of(own));
+        }, ReadyLead, "a blueprint placed whole");
         var clock = Stopwatch.StartNew();
         void Spent()
         {
@@ -119,25 +129,32 @@ public sealed partial class BuildTool
         }
         // The plants it will stand on go first, as a cut plant goes (felled for good, collider and all): set down into a
         // tree, a hull is pushed up onto it, and comes down when woken.
+        var way = Zone.HasGround ? Zone.InTheWayLater(plan, at, HeadRoom) : null;
+        while (way is { IsCompleted: false }) yield return true;
         clock.Restart();
-        job.Felled = FellUnder(plan, at);
+        job.Felled = FellUnder(plan, at, way);
         job.GroundMs = clock.Elapsed.TotalMilliseconds;
         yield return true;
-        // The body and its colliders now; its look over the next frames.
+        while (!made.There(Zone.Tick)) yield return true;
+        // The body now; its colliders and its look over the next ticks and frames.
         clock.Restart();
-        Structure s = Copy(plan);
+        (Structure s, Readied ready) = made.Task.GetAwaiter().GetResult(); // (one that threw throws here)
         N.Vector3 origin = at.Origin.ToNumerics();
         float heading = MathX.Heading(at.Basis.GetRotationQuaternion().ToNumerics());
         Vessel v = s.Mode == CoreMode.Base
-            ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true)
-            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics());
+            ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true, ready: ready)
+            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics(), ready: ready);
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
         foreach (CargoLot lot in job.Cargo ?? Array.Empty<CargoLot>()) v.PutIn(lot.At, lot.Items);
-        Placed += s.Count;
+        Placed += s.BlockCount;
         Zone.Sfx.Play(PlanetSurface.Fx.Sfx.Sound.Place, at.Origin, 0.6f, 0f);
         Said?.Invoke($"{s.Name} placed", Tones.Good);
         Started?.Invoke(v);
+        // Its look from the next tick on: the frame it is stood up in has its power, its tables and its first collision to make already.
+        v.View?.SetProcess(false);
+        yield return true;
+        if (GodotObject.IsInstanceValid(v.View)) v.View.SetProcess(true);
         if (!v.IsBase) yield break;
         // A base meets the ground flush and its rooms are empty of it: the blocks and rooms at and under it clear it, a 16 m column of ground a tick.
         using IEnumerator<int> steps = v.ClearGroundInSteps().GetEnumerator();
@@ -181,9 +198,11 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// Fells every plant rooted under a structure's footprint where it will stand (a metre round it too), and every tree
-    /// whose trunk or crown reaches into that box or the head room over it (vessels collide with flora). Returns how many.
+    /// whose trunk or crown reaches into that box or the head room over it (vessels collide with flora), all in one go: each
+    /// felling by itself walks every column that has streamed in. Returns how many.
     /// </summary>
-    internal int FellUnder(Structure plan, Transform3D frame)
+    /// <param name="way">What is in its way there, asked of a worker before (<see cref="Slice.Surface.SurfaceZone.InTheWayLater"/>); asked here if null.</param>
+    internal int FellUnder(Structure plan, Transform3D frame, System.Threading.Tasks.Task<List<(long Plant, N.Vector3 Root, float Top)>> way = null)
     {
         if (!Zone.HasGround) return 0; // nothing grows without ground
         var (min, max) = plan.Bounds();
@@ -193,16 +212,17 @@ public sealed partial class BuildTool
         Vector3 mid = frame * ((lo + hi) * 0.5f);
         float reach = new Vector2(hi.X - lo.X, hi.Z - lo.Z).Length() * 0.5f;
         Transform3D toLocal = frame.AffineInverse();
-        int n = 0;
+        var gone = new Dictionary<long, N.Vector3>();
         foreach (var plant in new List<PlanetSurface.Terrain.TerrainStreamer.PlantSighting>(Zone.Streamer.FloraNear(mid, reach)))
         {
             Vector3 at = toLocal * plant.Root;
-            if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && Zone.Fell(plant.Id, plant.Root)) n++;
+            if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z) gone[plant.Id] = plant.Root.ToNumerics();
         }
         // By the scatter, not the colliders: a tree is solid only near a body, and a long plan's far end is past that.
-        var over = Zone.InTheWay(plan, frame, HeadRoom);
-        Zone.Uproot(over.Select(t => (t.Plant, t.Root)));
-        return n + over.Count;
+        foreach (var (plant, root, _) in way == null ? Zone.InTheWay(plan, frame, HeadRoom) : Zone.Scatter.Standing(way)) gone[plant] = root;
+        int was = Zone.Planet.Felled.Count;
+        Zone.Uproot(gone.Select(p => (p.Key, p.Value)));
+        return Zone.Planet.Felled.Count - was;
     }
 
     /// <summary>
@@ -300,7 +320,7 @@ public sealed partial class BuildTool
                         if (stands.On(deck, turn, on.X, on.Z) is not (var over, 0f)) continue;
                         // (Its hull is clear of the rails where it stands: what is asked is what else is there.)
                         var there = new Transform3D(turn, on with { Y = over });
-                        if (stands.Clears(deck, turn, there.Origin) && !Blocked(there, lo, hi, deck.Foot(middle.X, middle.Z) + PlanetSurface.Infra.InfraLayer.RailTop + 0.15f - over))
+                        if (stands.Clears(deck, turn, there.Origin) && !Blocked(there, lo, hi, deck.Foot(middle.X, middle.Z) + PlanetSurface.Infra.InfraLayer.RailTop + 0.15f - over, below: false))
                         {
                             result(there, null);
                             yield break;
@@ -345,7 +365,7 @@ public sealed partial class BuildTool
                 }
                 var candidate = new Transform3D(basis, origin);
                 // (Under a bridge, all of it under the deck.)
-                if (!isBase && !stands.Clears(Underfoot.Here(Zone, origin with { Y = low }, origin.X, origin.Z, wide, stands.Pad), basis, origin) || Blocked(candidate, lo, hi, MathF.Min(top, low + uneven) + 0.15f - origin.Y))
+                if (!isBase && !stands.Clears(Underfoot.Here(Zone, origin with { Y = low }, origin.X, origin.Z, wide, stands.Pad), basis, origin) || Blocked(candidate, lo, hi, isBase ? MathF.Min(top, low + uneven) + 0.15f - origin.Y : Footing(candidate, lo, hi, step, uneven)))
                 {
                     blocked++;
                     continue;
@@ -422,7 +442,10 @@ public sealed partial class BuildTool
         return true;
     }
 
-    /// <summary>How high over its origin, in its own frame, what lies on the ground under a craft isn't in its way: as high as the ground there, or so far over the lowest of it.</summary>
+    /// <summary>
+    /// How high over its origin, in its own frame, what lies on the ground under a craft isn't in its way: as high as the ground there, or so far over the lowest of it. The ground it stands on,
+    /// as it is now: over a place's rooms dug into the ground, the ground as it was lies over the craft's top, and nothing of the place was asked about.
+    /// </summary>
     float Footing(Transform3D frame, Vector3 lo, Vector3 hi, float step, float uneven)
     {
         float top = float.MinValue, low = float.MaxValue;
@@ -432,7 +455,7 @@ public sealed partial class BuildTool
             for (int j = 0; j <= nz; j++)
             {
                 Vector3 p = frame * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
-                float h = (own * Zone.Grounds.NaturalAt(p.X, p.Z)).Y;
+                float h = (own * p with { Y = Zone.Grounds.Face(p.X, p.Z) }).Y;
                 (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
             }
         return MathF.Min(top, low + uneven) + 0.15f;
@@ -440,20 +463,26 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// Is anything solid (a place, a structure, a device) inside the box the structure will fill, above its footing? Never the ground: a craft
-    /// stands clear of it, and a base's blocks clear it.
+    /// stands clear of it, and a base's blocks clear it. Below the footing (a base's lowest blocks, which go into the ground, a craft's belly between its legs) a loose thing isn't in its way
+    /// and anything built is, a room under the ground too: but where it stands on a bridge, whose deck and rails are there (<paramref name="below"/>).
     /// </summary>
-    bool Blocked(Transform3D frame, Vector3 lo, Vector3 hi, float floor)
+    bool Blocked(Transform3D frame, Vector3 lo, Vector3 hi, float floor, bool below = true)
     {
-        float bottom = MathF.Max(lo.Y, floor);
-        if (hi.Y - bottom < 0.1f) return false;
-        var size = new Vector3(hi.X - lo.X, hi.Y - bottom, hi.Z - lo.Z);
-        var mid = new Vector3((lo.X + hi.X) * 0.5f, (bottom + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
-        // Plants don't count (their colliders are the physics server's own, with no node): they are felled once it stands.
-        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 256))
-            if (hit["collider"].AsGodotObject() is Node there && there.GetParent() != Zone.Streamer) return true;
+        Vector3 size = hi - lo, mid = (lo + hi) * 0.5f;
+        float bottom = Math.Clamp(floor, lo.Y, hi.Y);
+        // Plants don't count (they are on layers of their own): they are felled once it stands. The ground is left out of the asking, not of what is told: under a big craft its faces were
+        // the first 256 met on uneven land, and the building it stood in was never heard of.
+        List<Rid> ground = Zone.Streamer?.GroundBodies(frame * mid, size.Length() * 0.5f);
+        if (hi.Y - bottom >= 0.1f && Meets(bottom, hi.Y, Mask.Site)) return true;
+        // (Clear of what its floor only lies on, or its walls only stand against.)
+        if (below && bottom - lo.Y > 0.2f && Meets(lo.Y, bottom, Mask.Built, 0.1f)) return true;
         // You are not built into it.
         Vector3 you = frame.AffineInverse() * _survivor.WorldFeet;
         return you.X > lo.X - 1f && you.X < hi.X + 1f && you.Z > lo.Z - 1f && you.Z < hi.Z + 1f && you.Y < hi.Y + 1f;
+
+        // Whether anything is in its box from one height to another, that much smaller.
+        bool Meets(float from, float to, Mask what, float less = 0f) => Zone.Query.Overlaps(new BoxShape3D { Size = size with { Y = to - from } - Vector3.One * less },
+            frame * new Transform3D(Basis.Identity, mid with { Y = (from + to) * 0.5f }), what, 1, without: ground).Count > 0;
     }
 
     /// <summary>A plan's blocks, force fields, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>

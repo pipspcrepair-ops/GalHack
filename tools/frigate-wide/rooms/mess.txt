@@ -1,0 +1,122 @@
+# The mess: the lantern. The ceiling comes down from four sides to three set-in lamps over the table.
+# shells\mess-3-lantern.png; paper.md 14, page 3; mess.py 2. NOT AS DRAWN: the header of three half blocks in the lift's mouth, (6..8, 9, -8), is left out: the lift's door, 3 m high, stands in those cells. The lamps keep the mess's warm colour and step of today, as the page names none
+in "Mess"
+view "Mess" 6 7 -5 6.5 8.1 0
+view "Mess" 1 7 -2 9 8 -1.6
+
+out 7 7 0 deco notice-board
+out 1 7 -3 iron-plated
+out 2 7 -3 shelf
+out 10 7 -3 bench
+out 6 7 -2 table-3x1x2
+out 7 7 -2 seat
+out 8 7 -2 rug
+out 9 7 -2 rug
+out 10 7 -2 bench
+out 4 7 -1 seat
+out 7 7 -1 seat
+out 8 7 -1 rug
+out 9 7 -1 rug
+out 10 7 -1 bench
+out 2 7 0 counter-1x1x1
+out 4 7 0 planter
+out 10 7 0 bench
+out 1 8 -3 iron-plated
+out -1 8 0 base-block
+out 3..9 9 -4 base-block
+out 1 9 -3 iron-plated
+out 4 9 -3..0 base-block
+out 8 9 -3..0 base-block
+out -2 9 -2 light
+out 6 9 -2 light
+out 6 9 -1 light
+out 1..3 9 0 base-block
+out 5..7 9 0 base-block
+out 9..10 9 0 base-block
+
+block 5 7 -3 seat c rot=+y+z
+block 7 7 -3 seat c rot=+y+z
+block 5 7 -2 table-3x1x1 c
+block 5 7 -1 seat c
+block 7 7 -1 seat c
+block 1 7 0 base-block
+block 2 7 0 base-block slope-2-high rot=-z+x
+block 3 7 0 base-block slope-2-low rot=-z+x
+block 9 7 0 base-block slope-2-low rot=-z-x
+block 10 7 0 base-block slope-2-high rot=-z-x
+block 1 8 0 base-block
+block 2 8 0 base-block slope-2-high rot=-z+x
+block 3 8 0 base-block slope-2-low rot=-z+x
+block 9 8 0 base-block slope-2-low rot=-z-x
+block 10 8 0 base-block slope-2-high rot=-z-x
+block 3..9 9 -5..-4 base-block half rot=-y-z
+block 3 9 -3 base-block slope-2-low rot=-y-x
+block 4 9 -3 base-block hip-1-2-high rot=-y-x
+block 5..7 9 -3 base-block slope-2-high rot=-y-z
+block 8 9 -3 base-block hip-1-2-high rot=-y-z
+block 9 9 -3 base-block slope-2-low rot=-y+x
+block -3..3 9 -2 base-block half rot=-y-z
+block 4 9 -2 base-block slope-2-high rot=-y-x
+block 5 9 -2 light c rot=+z-y light=ffcf8f:steady:0.5:0:1
+block 6 9 -2 light c rot=+z-y light=ffcf8f:steady:0.5:0:1
+block 7 9 -2 light c rot=+z-y light=ffcf8f:steady:0.5:0:1
+block 8 9 -2 base-block slope-2-high rot=-y+x
+block 9..10 9 -2 base-block half rot=-y-z
+block 3 9 -1 base-block slope-2-low rot=-y-x
+block 4 9 -1 base-block hip-1-2-high rot=-y+z
+block 5..7 9 -1 base-block slope-2-high rot=-y+z
+block 8 9 -1 base-block hip-1-2-high rot=-y+x
+block 9 9 -1 base-block slope-2-low rot=-y+x
+block 1 9 0 base-block
+block 2 9 0 base-block slope-2-high rot=-z+x
+block 3 9 0 base-block slope-2-low rot=-z+x
+block 4..8 9 0 base-block slope-2-low rot=-y+z
+block 9 9 0 base-block slope-2-low rot=-z-x
+block 10 9 0 base-block slope-2-high rot=-z-x
+
+# carpet, as the lounge's and the cabins' (the owner, 27 Dec: "Carpet, definitely."); it ends where the galley's floor begins
+face 1..10 6 -3..-1 +y paint=7a5040 lined=+y:k00
+face 2..10 6 0 +y paint=7a5040 lined=+y:k00
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the cabins' bone and brown and their carpet; its own thing is the lit table under the lantern
+# light on its floor, darkest / middle / brightest: today 0.46 / 1.04 / 2.77, here 0.31 / 0.90 / 2.70
+# whole blocks, by side
+face 11 8..9 -3..-1 -x paint=bone lined=-x:s02
+face 11 7 -3..-1 -x paint=64493a lined=-x:s02
+face 1..2 8..9 -4 +z paint=bone lined=+z:s02
+face 10 8..9 -4 +z paint=bone lined=+z:s02
+face 1..2 7 -4 +z paint=64493a lined=+z:s02
+face 10 7 -4 +z paint=64493a lined=+z:s02
+face 1 8..9 0 -z paint=bone lined=-z:s02
+face 4..8 8..9 1 -z paint=bone lined=-z:s02
+face 1 7 0 -z paint=64493a lined=-z:s02
+face 4..8 7 1 -z paint=64493a lined=-z:s02
+face 1..2 10 -3 -y paint=bone lined=-y:s13
+face 10 10 -3 -y paint=bone lined=-y:s13
+face 1..2 10 -1 -y paint=bone lined=-y:s13
+face 10 10 -1..0 -y paint=bone lined=-y:s13
+face 2..3 10 0 -y paint=bone lined=-y:s13
+face 9 10 0 -y paint=bone lined=-y:s13
+# thin shapes
+face 2..3 7 0 all paint=64493a
+face 9..10 7 0 all paint=64493a
+face 2..3 8..9 0 all paint=bone
+face 9..10 8..9 0 all paint=bone
+face 2..4 9 -2 all paint=bone
+face 8..10 9 -2 all paint=bone
+face 3..9 9 -1 all paint=bone
+face 4..8 9 0 all paint=bone
+face 1 9 -2 +x paint=bone
+face 1 9 -2 +y paint=bone
+face 1 9 -2 -y paint=bone
+face 1 9 -2 +z paint=bone
+face 1 9 -2 -z paint=bone
+face 3..9 9 -3 +x paint=bone
+face 3..9 9 -3 -x paint=bone
+face 3..9 9 -3 +y paint=bone
+face 3..9 9 -3 -y paint=bone
+face 3..9 9 -3 +z paint=bone
+
+# set 2 of the ship furniture (T7.40), in the place of the drawn ship's pieces
+out 4 7 -2 seat

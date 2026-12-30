@@ -1,0 +1,36 @@
+# Crawlway B: a pipe and a thin conduit over the lane, strip lamps at the lowest step.
+# shells\crawlways-2-strips.png; paper.md 23, page 2; crawlway.py settle(B)
+
+out -22 3 -29 light
+out -22 3 -28 light
+out -23 4 -29..-26 hardened-plated
+out -22 4 -29..-24 iron-plated
+out -24..-23 4 -25..-24 base-block
+out -22 5 -29..-24 base-block
+out -23 5 -25..-24 base-block
+out -22 9 -31 light
+out -22 10 -30..-28 iron-plated
+out -23 10 -29..-28 base-block
+out -22 10 -27 base-block
+
+block -22 3 -30 light d rot=+y-x light=ffe2b0:steady:0.5:0:-2
+block -22 3 -24 light d rot=+y-x light=ffe2b0:steady:0.5:0:-2
+block -22 4 -29 base-block pipe-elbow rot=-y-z
+block -23 4 -29..-24 base-block beam
+block -22 4 -28..-25 base-block pipe rot=+z+x
+block -24 4 -25..-24 iron-plated
+block -22 4 -24 base-block pipe-flange rot=+x-z
+block -25 5 -33 light d rot=+y+x light=ffe2b0:steady:0.5:0:-2
+block -22 5 -29..-24 iron-plated
+block -23 5 -25..-24 iron-plated
+block -23 9 -31 light d rot=+y+z light=ffe2b0:steady:0.5:0:-2
+block -22 10 -30..-28 base-block beam
+block -23 10 -29..-28 iron-plated
+block -22 10 -27 iron-plated
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the run overhead is power red
+face -22 4 -29..-24 all paint=8a2f20
+
+# one more slim strip where the floor was black, beside the thruster's repair face, not before it
+block -22 3 -26 light d rot=+y-x light=ffe2b0:steady:0.5:0:-2      # 0.00 to 0.06

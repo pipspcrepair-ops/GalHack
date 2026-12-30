@@ -29,7 +29,7 @@ public partial class VehicleGroundTest
     {
         var all = _game.Menu.Root.Blueprints.Library.Starters;
         var flyers = all.Where(e => e.Plan.Mode == CoreMode.Flight).OrderBy(e => e.Plan.Count).ToList();
-        _bigFlyer = flyers.Count > 1 ? flyers[^1] : null;
+        _bigFlyer = flyers.Find(e => e.File == "frigate.gbp"); // (by name: what is known of this scene is of that one, not of the wide one, seven times its blocks)
         return new[] { flyers.FirstOrDefault(), all.Where(e => e.Plan.Mode == CoreMode.Hover).OrderBy(e => e.Plan.Count).FirstOrDefault(), _bigFlyer }
             .Where(e => e != null).ToList();
     }

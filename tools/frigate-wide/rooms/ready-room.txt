@@ -1,0 +1,21 @@
+# The ready room: its table, chairs, counter and bench in the ship's own styles, nothing else (the owner, 29 Dec: "just need to make sure we use sci fi furniture in the ready room").
+# Each as in the room that has it: the mess's table and chairs, the galley's counter, the boarding hall's bench. Cell, turn and paint as they were.
+in "Ready room"
+
+out 12 13 -22 table-3x1x3
+out 12 13 -23 seat
+out 14 13 -23 seat
+out 12 13 -19 seat
+out 14 13 -19 seat
+out 10 13 -19 counter-2x1x1
+out 10 13 -24 bench
+out 11 13 -24 bench
+
+block 12 13 -22 table-3x1x3 c
+block 12 13 -23 seat c rot=+y+z
+block 14 13 -23 seat c rot=+y+z
+block 12 13 -19 seat c
+block 14 13 -19 seat c
+block 10 13 -19 counter-2x1x1 b rot=+y+x
+block 10 13 -24 bench b rot=+y+z
+block 11 13 -24 bench b rot=+y+z
