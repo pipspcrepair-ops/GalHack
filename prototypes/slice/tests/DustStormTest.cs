@@ -38,19 +38,24 @@ public partial class DustStormTest : Node
     }
 
 
-    sealed record World(PlanetSpec Spec, WorldMap Map, Func<float, float, Ground> Land);
+    internal sealed record World(PlanetSpec Spec, WorldMap Map, Func<float, float, Ground> Land);
 
-    World Roll(Archetype archetype, int variant)
+    World Roll(Archetype archetype, int variant) => Roll(_rng, _data, archetype, variant);
+
+    /// <summary>An 8 km world of a kind, its seed rolled from the run's dice, for its weather alone (<see cref="VortexTest"/> uses it too).</summary>
+    internal static World Roll(Random rng, WeatherData data, Archetype archetype, int variant)
     {
-        var spec = PlanetSpec.Roll((ulong)_rng.NextInt64(), archetype, variant, 8);
+        var spec = PlanetSpec.Roll((ulong)rng.NextInt64(), archetype, variant, 8);
         GD.Print($"world: seed {spec.Seed}, {spec.Archetype} variant {spec.Variant}");
         WorldMap map = PlanetGenerator.Generate(spec);
-        return new World(spec, map, SurfaceWeather.LandOf(map, _data.Regions));
+        return new World(spec, map, SurfaceWeather.LandOf(map, data.Regions));
     }
 
     WeatherSim Sim(World w) => Sim(w, (ulong)_rng.NextInt64());
 
-    WeatherSim Sim(World w, ulong seed) => new(_data, SurfaceWeather.ArchetypeFor(w.Spec), seed, baseC: (float)w.Map.Climate.BaseC)
+    WeatherSim Sim(World w, ulong seed) => Sim(_data, w, seed);
+
+    internal static WeatherSim Sim(WeatherData data, World w, ulong seed) => new(data, SurfaceWeather.ArchetypeFor(w.Spec), seed, baseC: (float)w.Map.Climate.BaseC)
     {
         Land = w.Land, WorldSize = new Vector2((float)w.Map.WidthMeters, (float)w.Map.HeightMeters),
         GroundHeight = (x, z) => MathF.Max(0f, w.Map.Sample(w.Map.Elevation, Mathx.WrapX(x, w.Map.WidthMeters), Mathx.Wrap(z, w.Map.HeightMeters))),
