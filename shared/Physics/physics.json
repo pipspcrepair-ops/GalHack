@@ -17,7 +17,12 @@
     "eventSpeed": 2,
     // The engine stops a loose body (a wreck, a crate) over several ticks. They are one hit, judged by
     // all the speed it lost in them, until it has gone hitSeconds without another blow from the same thing.
-    "hitSeconds": 0.1
+    "hitSeconds": 0.1,
+    // A loose structure is told by the engine what it touches, tick by tick, while no face of its box is
+    // over this, m². A bigger one is told only while some part of it goes faster than safeSpeed and more
+    // than the bare ground is in its way, and asks for the rest: told, each of its boxes' touches is
+    // worked out by itself, and a hulk of 45,000 blocks lying on level ground has thousands.
+    "toldUnder": 100
   },
 
   "craters": {

@@ -8,7 +8,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// How long each tick's work takes, whole: every script's tick (what the scenario itself does in it too), the engine's step after them, and the frame that follows; never what the frame
-/// waits for the next. For a run at a fixed 60 frames a second, a frame a tick.
+/// waits for the next, nor the frames after it till the next tick (in a run with no fixed frame rate there are some).
 /// </summary>
 public sealed partial class TickClock : Node
 {
@@ -39,6 +39,9 @@ public sealed partial class TickClock : Node
     /// <summary>Each tick since then, whole, ms.</summary>
     public readonly List<double> Each = new();
 
+    /// <summary>The engine's own step in each, ms.</summary>
+    public readonly List<double> Steps = new();
+
     /// <summary>The first few of them, as they are printed.</summary>
     public string First(int ticks = 4) => string.Join(", ", Each.Take(ticks).Select(t => $"{t:F1}"));
 
@@ -49,14 +52,14 @@ public sealed partial class TickClock : Node
         AddChild(new Mark
         {
             Name = "First", ProcessPhysicsPriority = int.MinValue, ProcessPriority = int.MinValue,
-            Tick = () => { if (_began != 0 && _work == 0) return; Close(); _began = Stopwatch.GetTimestamp(); }, // (two ticks before a frame count as one: never one lost)
-            Frame = () => _frame = Stopwatch.GetTimestamp(),
+            Tick = () => { if (_began != 0 && _work == 0) return; Close(); (_began, _frame) = (Stopwatch.GetTimestamp(), 0); }, // (two ticks before a frame count as one: never one lost)
+            Frame = () => { if (_frame == 0) _frame = Stopwatch.GetTimestamp(); },
         });
         AddChild(new Mark
         {
             Name = "Last", ProcessPhysicsPriority = int.MaxValue, ProcessPriority = int.MaxValue,
             Tick = () => _scripts = Stopwatch.GetTimestamp(),
-            Frame = () => _work = _began == 0 ? 0 : Ms(_began, Stopwatch.GetTimestamp()),
+            Frame = () => { if (_began != 0 && _work == 0) _work = Ms(_began, Stopwatch.GetTimestamp()); },
         });
     }
 
@@ -68,6 +71,7 @@ public sealed partial class TickClock : Node
         _waitsWas = Waits?.Invoke() ?? 0;
         _paused = GC.GetTotalPauseDuration().TotalMilliseconds;
         Each.Clear();
+        Steps.Clear();
     }
 
     void Close()
@@ -75,6 +79,7 @@ public sealed partial class TickClock : Node
         if (_began == 0) return;
         _tick++;
         Each.Add(_work);
+        Steps.Add(Ms(_scripts, _frame));
         double share = Share?.Invoke() ?? 0;
         (_share, _shareWas) = (share - _shareWas, share);
         WorstShare = Math.Max(WorstShare, _share);
