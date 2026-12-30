@@ -340,6 +340,15 @@ public partial class TerrainStreamer
         c.Chunks[y] = (shape, hash);
     }
 
+    /// <summary>The ground's own bodies, a column's each, in a round of the map (m): for a question that isn't about the ground.</summary>
+    public List<Rid> GroundBodies(Vector3 at, float round)
+    {
+        var bodies = new List<Rid>();
+        foreach (LiveColumn c in _live.Values)
+            if (MathF.Abs((c.Cx + 0.5f) * S - at.X) < round + S && MathF.Abs((c.Cz + 0.5f) * S - at.Z) < round + S) bodies.Add(c.Ground.GetRid());
+        return bodies;
+    }
+
     /// <summary>Its body at its copy in the frame: whole planets from the frame its shapes were built in.</summary>
     void PlaceColumn(LiveColumn c) => c.Ground.Position = new Vector3((c.Cx - c.BuiltX) * S, 0, (c.Cz - c.BuiltZ) * S);
 
