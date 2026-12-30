@@ -5,10 +5,14 @@ using System.Linq;
 using GalHack.Items;
 using GalHack.Items.Bridge;
 using GalHack.Physics.Engine;
+using GalHack.Stars;
 using GalHack.Structures;
+using GalHack.Testing;
 using Godot;
 using PhysicsSandbox.Bridges;
+using PlanetSurface.Skies;
 using Slice.Game;
+using Slice.Orbit;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -73,6 +77,11 @@ public partial class LivingTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         _game.Zone.Wildlife.Frozen = true;
 
+        if (OS.GetCmdlineUserArgs().Contains("--part=chart")) // the bridge's table alone
+        {
+            foreach (int x in Bridge(play)) yield return x;
+            yield break;
+        }
         Pieces();
         Bunks();
         Stands();
@@ -574,7 +583,7 @@ public partial class LivingTest : Node
         {
             foreach (Int3 c in via.Append(room))
                 foreach (int x in _drive.WalkTo(World(c), 0.45f, 20f, sprint: false, dig: false, hop: false)) yield return x;
-            float off = (_game.Survivor.Body.InParentPosition.ToGodot() - World(room)).Length();
+            float off = (_game.Survivor.Body.WorldPosition.ToGodot() - World(room)).Length(); // (aboard, its place in its parent is the base's)
             Check(off < 1.2f, $"walked through the doors to the room at {room} ({off:0.0} m off)");
         }
         Check(v.Powered, $"the cabin's generator runs its lamps ({v.Power.Supply:0.###} MW)");
@@ -647,6 +656,7 @@ public partial class LivingTest : Node
         Check(table != null, "the holo-table's light hangs over its block");
         if (table == null) yield break;
         HoloTableChecks.MatchesSky(_game, table, "on a base");
+        foreach (int x in Distances(table)) yield return x;
 
         // E on a world of the projection: the map's target, marked on the visor.
         _game.Spaceflight.Target = null;
@@ -685,6 +695,51 @@ public partial class LivingTest : Node
         string refusal = body == null ? "NO TARGET" : _game.Spaceflight.Route((PlanetSurface.Skies.Orbiter)body.Key, v).Refusal;
         Check(prompt == "E  Jump" && said != null && said == refusal && _game.Spaceflight.Jumping == null,
             $"E on the pedestal is the jump key for the base, refused as J refuses a structure with no warp drive ({prompt}: {said ?? "nothing said"}; the route says {refusal})");
+    }
+
+    /// <summary>
+    /// The distances over a chart's worlds stand clear of each other from every side at a standing sleeper's eye height: on this
+    /// system's chart, and on the most crowded of 240 systems', hung over the same table.
+    /// </summary>
+    IEnumerable<int> Distances(GalHack.Orrery.HoloTable table)
+    {
+        StarSystem crowded = null;
+        foreach (StarKind kind in Enum.GetValues<StarKind>())
+            for (int i = 0; i < 240 / Enum.GetValues<StarKind>().Length; i++)
+            {
+                StarSystem one = StarSystem.Generate(kind, (ulong)Rolls.Of(nameof(Distances)).NextInt64(), Requirements.None);
+                if (crowded == null || one.Bodies.Count > crowded.Bodies.Count) crowded = one;
+            }
+        var full = new GalHack.Orrery.HoloTable { Name = "Crowded", Map = new SystemOrrery(_game, crowded), Pedestal = false, Transform = table.Transform, Visible = false };
+        table.GetParent().AddChild(full);
+        foreach (var (chart, name) in new[] { (table, "this system"), (full, "the most crowded system") })
+        {
+            (table.Visible, full.Visible) = (chart == table, chart == full);
+            int sides = 0;
+            string bad = null, least = null;
+            foreach (int k in Enumerable.Range(0, 12))
+            {
+                float a = k * Mathf.Tau / 12;
+                Vector3 mid = chart.ToGlobal(new Vector3(0, GalHack.Orrery.HoloTable.HoloY, 0));
+                Vector3 eye = chart.ToGlobal(new Vector3(Mathf.Sin(a) * 1.75f, Slice.Player.Survivor.EyeHeight, Mathf.Cos(a) * 1.75f));
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(mid - eye, Vector3.Up), eye);
+                foreach (int x in _drive.Wait(45)) yield return x;
+                sides++;
+                bad ??= HoloTableChecks.Crossed(chart, _game.Camera) is { } c ? $"{k * 30}°: {c}" : null;
+                least ??= HoloTableChecks.Missing(chart) is { } m ? $"{k * 30}°: {m}" : null;
+                if (_shots != null && k % 3 == 0)
+                {
+                    Shot($"chart-{(chart == table ? "here" : "crowded")}-{k * 30}.png");
+                    foreach (int x in _drive.Wait(3)) yield return x;
+                }
+            }
+            Check(bad == null, $"{name}: no two distances on the chart lie over each other from {sides} sides at a standing sleeper's eyes ({chart.Map.Bodies.Count} bodies; {bad ?? "none"})");
+            Check(least == null, $"{name}: every world round the star has its distance over it, near it ({least ?? "all"})");
+        }
+        full.QueueFree();
+        table.Visible = true;
+        _game.FixedCamera = null;
+        foreach (int x in _drive.Wait(3)) yield return x;
     }
 
     /// <summary>
