@@ -334,7 +334,8 @@ block 22 1 -27 hardened-plated paint=slate,-,-,white-black-hazard,-,-
 block 26 1 -27 hardened-plated paint=-,slate,-,white-black-hazard,-,-
 block 27 1 -27 hardened-plated slope rot=-y+x paint=-,-,-,slate,yellow,slate
 block -28 1 -26 hardened-plated slope rot=-y-x paint=-,-,-,slate,slate,slate
-block -27..-24 1 -26 hardened-plated paint=-,-,-,white-black-hazard,-,yellow
+block -27 1 -26 hardened-plated paint=-,-,-,white-black-hazard,-,slate
+block -26..-24 1 -26 hardened-plated paint=-,-,-,white-black-hazard,-,yellow
 block -23 1 -26 hardened-plated paint=-,-,-,white-black-hazard,-,-
 block -22..-21 1 -26 hardened-plated paint=-,-,-,slate,-,-
 block -20 1 -26 hardened-plated paint=-,-,3a4150-cobalt_main-1-blue,slate,-,-
