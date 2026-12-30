@@ -1009,3 +1009,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (30 Dec), asked "Is kneeling to shoot all right, sat back on your heels with both hands on the gun?": "Yes, looks acceptable"
 - To Planning (30 Dec), shown four looks for combat plating (A plate on plate, B solid bars, C folded faces, D keyed plates; Planning's pick D) and asked whether iron plating's rows should be lined up too: "I agree with d, and yes"
 - To Planning (30 Dec), shown combat plating D as picked beside the long key (whole plates, a key across each joint; the designer and Planning advising as picked) and asked which: "Yeah long key"
+- To Planning (31 Dec), on the landing gear: "Are the landing gear set for replacement? I'm still seeing the old goofy ones a liot"
