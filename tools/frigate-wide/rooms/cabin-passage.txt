@@ -1,0 +1,109 @@
+# The cabin passage, deck 2: the corridor's shape as far as 2 m of width lets it (paper.md 21; build\passage\section.png, the coordinator's yes, 27 Dec).
+# The ceiling's two slopes meet in the middle, one frame between cabins 2 and 3, the floor flat. The ceiling is the hull's own skin, so no lamp is set into it: strips along the passage in four
+# gaps of 1 m, in the panels' colour and step. The slopes stop at the 3 m door from the corridor, z -7..-5, and the 1 m left after it stays flat.
+in "Cabin passage"
+view "Cabin passage" 21 7 -6 21.6 8.3 -23
+view "Cabin passage" 22 7 -21 21.4 8.3 -4
+
+out 21..22 9 -21 light
+out 21..22 9 -16 light
+out 21..22 9 -11 light
+out 21..22 9 -6 light
+
+block 21 9 -23..-22 base-block slope-2-low rot=-y+x
+block 22 9 -23..-22 base-block slope-2-low rot=-y-x
+block 21 9 -21 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 22 9 -21 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 21 9 -20..-17 base-block slope-2-low rot=-y+x
+block 22 9 -20..-17 base-block slope-2-low rot=-y-x
+block 21 9 -16 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 22 9 -16 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 21 9 -15..-14 base-block slope-2-low rot=-y+x
+block 22 9 -15..-14 base-block slope-2-low rot=-y-x
+block 21 9 -13 base-block slope-2-high rot=-y+x
+block 22 9 -13 base-block slope-2-high rot=-y-x
+block 21 9 -12 base-block slope-2-low rot=-y+x
+block 22 9 -12 base-block slope-2-low rot=-y-x
+block 21 9 -11 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 22 9 -11 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 21 9 -10..-8 base-block slope-2-low rot=-y+x
+block 22 9 -10..-8 base-block slope-2-low rot=-y-x
+block 21 9 -6 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+block 22 9 -6 light d rot=+x-y light=ffe2b0:steady:0.5:0:-1
+
+# carpet, as the cabins' (the owner, 27 Dec: "Carpet"); the teal line ends in the doorway from the corridor, the cabins' own signs and teal doors say the rest
+face 21..22 6 -23..-4 +y paint=7a5040 lined=+y:k00
+
+# ---- colours (the ship as one set, step-a/colours-2.txt, 27 Dec)
+# the same as the corridor, and its cabin doors are deep teal
+# light on its floor, darkest / middle / brightest: today 0.57 / 1.04 / 1.33, here 0.22 / 0.44 / 0.59
+# whole blocks, by side
+face 23 6 -21 +y paint=3a4150 lined=+y:s13
+face 23 6 -15 +y paint=3a4150 lined=+y:s13
+face 23 6 -10 +y paint=3a4150 lined=+y:s13
+face 20 6 -7 +y paint=3a4150 lined=+y:s13
+face 23 6 -5 +y paint=3a4150 lined=+y:s13
+face 20 8 -23..-8 +x paint=bone lined=+x:s02
+face 20 8..9 -4 +x paint=bone lined=+x:s02
+face 20 9 -23..-14 +x paint=bone lined=+x:s02
+face 20 9 -12..-8 +x paint=bone lined=+x:s02
+face 20 7 -23..-8 +x paint=64493a lined=+x:s02
+face 20 7 -4 +x paint=64493a lined=+x:s02
+face 23 8..9 -23..-22 -x paint=bone lined=-x:s02
+face 23 8..9 -20..-16 -x paint=bone lined=-x:s02
+face 23 8 -14..-11 -x paint=bone lined=-x:s02
+face 23 8..9 -9..-6 -x paint=bone lined=-x:s02
+face 23 8..9 -4 -x paint=bone lined=-x:s02
+face 23 9 -21 -x paint=bone lined=-x:s02
+face 23 9 -15..-14 -x paint=bone lined=-x:s02
+face 23 9 -12..-10 -x paint=bone lined=-x:s02
+face 23 9 -5 -x paint=bone lined=-x:s02
+face 23 7 -23..-22 -x paint=64493a lined=-x:s02
+face 23 7 -20..-16 -x paint=64493a lined=-x:s02
+face 23 7 -14..-11 -x paint=64493a lined=-x:s02
+face 23 7 -9..-6 -x paint=64493a lined=-x:s02
+face 23 7 -4 -x paint=64493a lined=-x:s02
+face 21..22 8..9 -24 +z paint=bone lined=+z:s02
+face 23 8 -22 +z paint=bone lined=+z:s02
+face 23 8 -16 +z paint=bone lined=+z:s02
+face 23 8 -11 +z paint=bone lined=+z:s02
+face 23 8 -6 +z paint=bone lined=+z:s02
+face 20 9 -8 +z paint=bone lined=+z:s02
+face 21..22 7 -24 +z paint=64493a lined=+z:s02
+face 23 7 -22 +z paint=64493a lined=+z:s02
+face 23 7 -16 +z paint=64493a lined=+z:s02
+face 23 7 -11 +z paint=64493a lined=+z:s02
+face 20 7 -8 +z paint=64493a lined=+z:s02
+face 23 7 -6 +z paint=64493a lined=+z:s02
+face 23 8 -20 -z paint=bone lined=-z:s02
+face 23 8 -14 -z paint=bone lined=-z:s02
+face 23 8 -9 -z paint=bone lined=-z:s02
+face 23 8 -4 -z paint=bone lined=-z:s02
+face 21..22 8..9 -3 -z paint=bone lined=-z:s02
+face 20 9 -4 -z paint=bone lined=-z:s02
+face 23 7 -20 -z paint=64493a lined=-z:s02
+face 23 7 -14 -z paint=64493a lined=-z:s02
+face 23 7 -9 -z paint=64493a lined=-z:s02
+face 23 7 -4 -z paint=64493a lined=-z:s02
+face 21..22 7 -3 -z paint=64493a lined=-z:s02
+face 21..22 10 -21 -y paint=bone lined=-y:s13
+face 21..22 10 -16 -y paint=bone lined=-y:s13
+face 21..22 10 -11 -y paint=bone lined=-y:s13
+face 20..22 10 -7 -y paint=bone lined=-y:s13
+face 21..22 10 -6..-4 -y paint=bone lined=-y:s13
+face 20 10 -5 -y paint=bone lined=-y:s13
+face 23 9 -21 -y paint=5b6068 lined=-y:s13
+face 23 9 -15 -y paint=5b6068 lined=-y:s13
+face 23 9 -10 -y paint=5b6068 lined=-y:s13
+face 23 9 -5 -y paint=5b6068 lined=-y:s13
+# thin shapes
+face 21..22 9 -23..-22 all paint=bone
+face 21..22 9 -20..-17 all paint=bone
+face 21..22 9 -15..-12 all paint=bone
+face 21..22 9 -10..-8 all paint=bone
+# doors, this side
+face 20 7 -7 +x paint=747a82
+face 23 7 -21 -x paint=2f6466
+face 23 7 -15 -x paint=2f6466
+face 23 7 -10 -x paint=2f6466
+face 23 7 -5 -x paint=2f6466
