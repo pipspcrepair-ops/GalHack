@@ -111,9 +111,25 @@ public sealed partial class Vessel
     /// <summary>The blueprint it is half built from, or null: its own, never a piece's cut off it, and gone for good with its core.</summary>
     public Slice.Construction.HalfBuilt Build;
 
-    /// <summary>Half built, it is still where it was last stood as it grew, not flown off or knocked away.</summary>
-    public bool StandsAsBuilt =>
-        Build is { Done: false } build && Zone.HasGround && Zone.Planet.NearestCopy(Body.WorldPosition.ToGodot(), build.StoodAt).DistanceTo(build.StoodAt) < 0.01f;
+    /// <summary>Slower than this, m/s, what stands on the ground is at rest there, awake or not.</summary>
+    const float Still = 0.1f;
+
+    /// <summary>
+    /// Half built, it stands on the ground as it grows: at rest there on its feet or its hull, wherever that is. Knocked, it comes down onto them a little lower than it was stood, and an edit
+    /// wakes it, so neither its place nor its sleep is asked. Not in flight, not while it moves, and not leaning further than any craft is stood: the weather threw it there, and it lies as it
+    /// is. On another structure it stands so while it is where it was last stood.
+    /// </summary>
+    public bool StandsAsBuilt
+    {
+        get
+        {
+            if (Build is not { Done: false } build || !Zone.HasGround) return false;
+            if (Body.Frame != null || Controller is not VesselController c)
+                return Zone.Planet.NearestCopy(Body.WorldPosition.ToGodot(), build.StoodAt).DistanceTo(build.StoodAt) < 0.01f;
+            bool rests = c.Frozen || c.Settling || (c.Gear is { Attached: true } || Body.OnFloor) && Body.InParentVelocity.Length() < Still;
+            return c.Parked && rests && MathX.Up(Body.WorldRotation).Y > MathF.Cos(Mathf.DegToRad(Zone.Data.Rules.Build.CraftGap.Turn + 0.5f));
+        }
+    }
 
     /// <summary>Half built, it stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
     public void StandAsBuilt()

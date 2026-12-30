@@ -168,6 +168,22 @@ public partial class WreckFallTest
         if (!Zone.Held.Contains(v.Body)) throw new InvalidOperationException("SET-UP MISS: the beam is never held");
         Vector3 Foot() => v.Body.WorldPoint(new N.Vector3(2.5f, 0f, 0f) * cell).ToGodot();
         float Under(float round) => v.ShapeCorners().Where(c => new Vector2(c.X - Foot().X, c.Z - Foot().Z).Length() < round * cell).Min(c => c.Y - Zone.Grounds.Face(c.X, c.Z, c.Y + 0.05f)); // (over the faces it lies on: in a fresh crater they stood 0.16 m over the top the ground's data gives)
+        // Whether it lies on the ground there is the engine's to say, asked with its own boxes as far along it, 2 cm bigger all round: over the crest of a crater it lies on its side, with every corner clear of
+        // the ground by 0.16 m (crystal 8469092958857872994). What the engine tells it touches won't do: that is four points, the deepest, and all four may be at its other end.
+        bool Lies(float along, float by = 0.02f)
+        {
+            Transform3D own = GodotMath.WorldTransformOf(v.Body);
+            foreach (var b in StructureBridge.Colliders(v.Structure).SelectMany(c => c.Boxes))
+            {
+                Vector3 low = b.Center.ToGodot() - b.Size.ToGodot() * 0.5f, high = low + b.Size.ToGodot();
+                high.X = MathF.Min(high.X, along * cell);
+                if (high.X > low.X && Zone.Query.Overlaps(new BoxShape3D { Size = high - low + 2f * by * Vector3.One }, own * new Transform3D(Basis.Identity, (low + high) * 0.5f), Mask.Ground, 16)
+                        .Any(o => o["collider"].AsGodotObject() is Node n && n.GetParent() == Zone.Streamer)) return true;
+            }
+            return false;
+        }
+        // (How far the ground is from it there, m, to the centimetre: how much bigger its boxes must be to meet it.)
+        float Clear(float along) => Enumerable.Range(0, 1000).Select(k => k * 0.01f).Where(by => Lies(along, by)).DefaultIfEmpty(float.PositiveInfinity).First();
         Vector3 at = Foot();
         _game.Survivor.PlaceOutside((Zone.Grounds.NaturalAt(at.X - 9f, at.Z) + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
@@ -187,10 +203,10 @@ public partial class WreckFallTest
             yield return 0;
             into = MathF.Max(into, Into(v));
             // (Any of that half of it: on uneven land its middle may come to lie before its foot does.)
-            if (down < 0 && Under(45f) < 0.1f && stood - End() > 0.5f) down = t;
+            if (down < 0 && stood - End() > 0.5f && Lies(45f)) down = t;
         }
         foreach (int x in Pictured(v, at, "dug-at-one-end", v.Body.WorldCenterOfMass.ToGodot(), new Vector3(0f, 22f, 75f))) yield return x;
-        Check(down is >= 0 and < 240 && into < 0.3f, $"the ground blown from under one end of a wreck 100 m long by somebody there, that end comes down onto what is left and the other never goes through the land ({came}; {air:F1} m of air under it; {(down < 0 ? $"NOT DOWN in 10 s, {Under(5f):F2} m over it, that half of it {Under(45f):F2}, that end of it {stood - End():F1} m down" : $"down after {down / 60f:F1} s")}, {into:F2} m into the land at the deepest, {(v.Body.Asleep ? "asleep" : "awake")})");
+        Check(down is >= 0 and < 240 && into < 0.3f, $"the ground blown from under one end of a wreck 100 m long by somebody there, that end comes down onto what is left and the other never goes through the land ({came}; {air:F1} m of air under it; {(down < 0 ? $"NOT DOWN in 10 s: the ground {Clear(45f):F2} m from that half of it, its lowest corner {Under(45f):F2} m over it, that end of it {stood - End():F1} m down" : $"down after {down / 60f:F1} s, the ground {Clear(45f):F2} m from it there, its lowest corner {Under(45f):F2} m over it")}, {into:F2} m into the land at the deepest, {(v.Body.Asleep ? "asleep" : "awake")})");
         Zone.Remove(v);
         yield return 0;
     }

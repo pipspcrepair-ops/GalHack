@@ -15,7 +15,7 @@ namespace Slice.Tests;
 
 /// <summary>
 /// Blocks collide by few boxes and are still met as drawn (T7.34): on a deck of every command chair, grav lift, teleporter and healing booth
-/// look, a sleeper sits in each chair, gets up and walks round it, walks through every frame that is open to walk through, and a shot at a
+/// look, a sleeper sits in each chair, gets up and walks round it, walks through every frame that is open to walk through and over what is no higher than a step, and a shot at a
 /// piece's drawn parts stops where they are drawn, or goes by where there is nothing. On a fresh random world.
 ///
 ///   ../../.tools/godot/Godot_v4.7.2-stable_mono_win64_console.exe --headless --path . res://tests/SolidsTest.tscn
@@ -138,9 +138,12 @@ public partial class SolidsTest : FocusScene
             Check(reached == 4, $"{it.Name}: a sleeper walks round it, a hand's breadth off ({reached} of 4 corners reached)");
         }
 
-        // What is open to walk through, along each of its two ways.
-        var through = new List<string>();
+        // What is open to walk through, along each of its two ways, and what is stepped over: anything no higher than a step, both ways.
+        float step = game.Zone.Physics.Rules.Walking.StepHeight;
+        var (through, open) = (new List<string>(), new List<string>());
         foreach (var it in stood.Where(p => !p.Name.StartsWith("command-chair")))
+        {
+            bool low = Solids.Drawn(it.Look, it.Block).Max(d => d.Max.Y) + 0.5f <= step; // (its lowest cell's middle is half a metre over the deck)
             foreach (bool along in new[] { true, false })
             {
                 float half = (along ? it.Look.Size.Z : it.Look.Size.X) / 2f + 0.8f;
@@ -150,10 +153,13 @@ public partial class SolidsTest : FocusScene
                 Vector3 to = v.ToWorld(it.Middle with { Y = 0.5f } + way * half);
                 foreach (int x in drive.WalkStraight(to, 0.25f, 240)) yield return x;
                 N.Vector3 end = v.Body.InParentToLocal(game.Survivor.WorldFeet.ToNumerics());
-                if (Flat(game.Survivor.WorldFeet, to) < 0.4f && MathF.Abs(end.Y - 0.5f) < 0.2f) through.Add($"{it.Name} {(along ? "z" : "x")}");
+                string name = $"{it.Name} {(along ? "z" : "x")}";
+                if (low || Through.Contains(name)) open.Add(name);
+                if (Flat(game.Survivor.WorldFeet, to) < 0.4f && MathF.Abs(end.Y - 0.5f) < 0.2f) through.Add(name);
             }
+        }
         GD.Print("  through: " + string.Join(", ", through.Select(t => $"\"{t}\"")));
-        Check(through.SequenceEqual(Through), $"a sleeper walks through every frame that is drawn open ({through.Count} ways of {Through.Length}; shut {string.Join(", ", Through.Except(through))}; more {string.Join(", ", through.Except(Through))})");
+        Check(through.SequenceEqual(open), $"a sleeper walks through every frame that is drawn open, and over what is no higher than a step ({through.Count} ways of {open.Count}; shut {string.Join(", ", open.Except(through))}; more {string.Join(", ", through.Except(open))})");
     }
 
     static float Flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
