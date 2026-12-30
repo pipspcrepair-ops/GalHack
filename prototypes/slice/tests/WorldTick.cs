@@ -19,17 +19,24 @@ sealed partial class WorldTick
         public override void _PhysicsProcess(double delta) => Tick();
     }
 
-    readonly List<double> _ms = new();
+    /// <summary>What each took, and how long everything stood still in it while memory was collected (part of it, where that ran on the main thread), ms.</summary>
+    readonly List<double> _ms = new(), _still = new();
     ulong _cycles;
     long _started;
+    TimeSpan _stood;
 
-    public WorldTick(Node under)
+    /// <param name="from">Or a wider stretch of the tick: from the nodes of this priority on, up to those of <paramref name="to"/>.</param>
+    public WorldTick(Node under, int from = 50, int to = 50)
     {
-        under.AddChild(new At { Name = "BeforeTheWorld", ProcessPhysicsPriority = 49, Tick = () => (_started, _cycles) = (Stopwatch.GetTimestamp(), FrameProbe.Cycles()) });
-        under.AddChild(new At { Name = "AfterTheWorld", ProcessPhysicsPriority = 51, Tick = () => _ms.Add(FrameProbe.CyclesPerMs > 0 ? (FrameProbe.Cycles() - _cycles) / FrameProbe.CyclesPerMs : Stopwatch.GetElapsedTime(_started).TotalMilliseconds) });
+        under.AddChild(new At { Name = "BeforeTheWorld", ProcessPhysicsPriority = from - 1, Tick = () => (_started, _stood, _cycles) = (Stopwatch.GetTimestamp(), GC.GetTotalPauseDuration(), FrameProbe.Cycles()) });
+        under.AddChild(new At { Name = "AfterTheWorld", ProcessPhysicsPriority = to + 1, Tick = () => { _ms.Add(FrameProbe.CyclesPerMs > 0 ? (FrameProbe.Cycles() - _cycles) / FrameProbe.CyclesPerMs : Stopwatch.GetElapsedTime(_started).TotalMilliseconds); _still.Add((GC.GetTotalPauseDuration() - _stood).TotalMilliseconds); } });
     }
 
-    public void Clear() => _ms.Clear();
+    public void Clear()
+    {
+        _ms.Clear();
+        _still.Clear();
+    }
 
     /// <summary>How many there have been: within one, which it is.</summary>
     public int Count => _ms.Count;
@@ -38,7 +45,11 @@ sealed partial class WorldTick
     public double Take(IReadOnlyCollection<int> ticks)
     {
         double took = ticks.Sum(t => _ms[t]);
-        foreach (int t in ticks.OrderDescending()) _ms.RemoveAt(t);
+        foreach (int t in ticks.OrderDescending())
+        {
+            _ms.RemoveAt(t);
+            _still.RemoveAt(t);
+        }
         return took;
     }
 
@@ -49,5 +60,5 @@ sealed partial class WorldTick
 
     /// <summary>What it took, and how often it took more than so much, ms.</summary>
     public string Told(double most) => _ms.Count == 0 ? "no ticks" : $"median {Middle:F2} ms, worst {Worst:F2} on tick {_ms.IndexOf(Worst) + 1}, over {most:F0} ms on {_ms.Count(m => m > most)} of {_ms.Count}"
-        + (Over(2) is > 0 and var n ? $", over 2 on {n}: {string.Join(", ", _ms.Select((m, i) => (Ms: m, Tick: i + 1)).Where(t => t.Ms > 2).OrderByDescending(t => t.Ms).Take(12).Select(t => $"{t.Ms:F1} on {t.Tick}"))}" : "");
+        + (Over(2) is > 0 and var n ? $", over 2 on {n}: {string.Join(", ", _ms.Select((m, i) => (Ms: m, Tick: i + 1, Still: _still[i])).Where(t => t.Ms > 2).OrderByDescending(t => t.Ms).Take(12).Select(t => $"{t.Ms:F1} on {t.Tick}{(t.Still > 1 ? $" ({t.Still:F0} of it memory being collected)" : "")}"))}" : "");
 }
