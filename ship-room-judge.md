@@ -21,7 +21,7 @@ The judge is a fresh agent who drew none of it. The job is to say what the owner
 - With the furniture taken out, is it a plain box?
 - Is anything there only to fill space? (A hangar is meant to be empty: owner, 24 Dec. Ask instead whether its floor is clear for the craft it takes.)
 - Does a slope, line, beam or frame stop? Does it stop for a reason one can see, or does it end in mid-air?
-- Does any inner corner, where two faces meet, stand bare and square with no reason one can see? Outside too, and from underneath (owner, 31 Dec).
+- Does any inner corner, where two faces meet, stand bare and square with no reason one can see? Outside too, and from underneath (owner, 31 Dec: no sharp corners, outside or in; inner corners, and looking from underneath, are Planning's readings).
 - Do neighbouring faces that should carry the same lines or panels carry them?
 - Does any wall look like bricks? Is there a column in the middle of a view?
 - Can someone in the shower or on the toilet be seen from either edge of the open door, or from the corridor?
