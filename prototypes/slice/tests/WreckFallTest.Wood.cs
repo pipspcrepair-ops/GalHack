@@ -422,6 +422,10 @@ public partial class WreckFallTest
         readonly (int Blocks, double Hp, float Harm) _whole;
         readonly int _on;
         readonly float _g, _tick, _into;
+        /// <summary>How deep a plant was in it as the engine first moved it, m, as far as one is let stand (<see cref="Deep"/>), and whether that has been read. It turned solid with the ground: the engine pushes
+        /// it out of that, and it falls so much further. The ground and what is built aren't counted: one held in those is the hold's own fault.</summary>
+        float _plant;
+        bool _moves;
         float _up, _moved, _more, _fast, _drop, _low, _fell, _hit;
         string _what;
         /// <summary>How far along it a corner is, m from its middle, and how its two ends and its middle have gone since it was let go, m over where they were held.</summary>
@@ -492,11 +496,19 @@ public partial class WreckFallTest
             N.Vector3 middle = _v.Body.WorldCenterOfMass;
             float down = _was.Y - middle.Y, goes = _v.Body.WorldPointVelocity(middle).Length();
             _ticks++;
+            if (!_moves && !_t.Zone.Held.Contains(_v.Body) && goes > 0f)
+            {
+                _moves = true;
+                PhysicsDirectBodyState3D touched = PhysicsServer3D.BodyGetDirectState(((FreeBinding)_v.Binding).Rigid.GetRid());
+                for (int i = 0; i < touched.GetContactCount(); i++)
+                    if (_t.Zone.Streamer.SolidHit(touched.GetContactCollider(i), touched.GetContactColliderShape(i), out FloraSolid s) && s.Plant >= 0)
+                        _plant = Mathf.Clamp((touched.GetContactColliderPosition(i) - touched.GetContactLocalPosition(i)).Dot(touched.GetContactLocalNormal(i)), _plant, Deep);
+            }
             (_up, _drop, _moved, _fast) = (MathF.Max(_up, -down), MathF.Max(_drop, down), MathF.Max(_moved, N.Vector3.Distance(middle, _was)), MathF.Max(_fast, goes));
             // (What the way down so far has given it, from the highest it has been, and the tick it is read in: more than that has come from something else.)
-            float more = goes - MathF.Sqrt(2f * _g * (down + _up)) - _g * _tick;
+            float more = goes - MathF.Sqrt(2f * _g * (down + _up + _plant)) - _g * _tick;
             _more = MathF.Max(_more, more);
-            if (_over < 0 && (more > 0f || _up > 0.02f + _into)) _over = _ticks;
+            if (_over < 0 && (more > 0f || _up > Rise)) _over = _ticks;
             if (!_t.Zone.Held.Contains(_v.Body) && _path.Count < 400 && (_over < 0 || _ticks < _over + 15))
             {
                 PhysicsDirectBodyState3D state = PhysicsServer3D.BodyGetDirectState(((FreeBinding)_v.Binding).Rigid.GetRid());
@@ -570,7 +582,10 @@ public partial class WreckFallTest
         /// <summary>One that lay stays there, no worse for it; one that came down is no worse than by the blow its own way down is worth.</summary>
         public bool Worth => Lying ? Whole(_v) == _whole && _moved <= Moves : _hit <= Strikes && _v.Body.Damage - _whole.Harm <= May;
 
-        public bool Ends(int slept) => Lying ? Worth : _up < 0.02f + _into && _more <= 0f && Worth && slept < 60 * Falls;
+        /// <summary>How far up it may go, m: out of the top of a tree it was held in, or of a plant that turned solid in it.</summary>
+        float Rise => 0.02f + MathF.Max(_into, _plant);
+
+        public bool Ends(int slept) => Lying ? Worth : _up < Rise && _more <= 0f && Worth && slept < 60 * Falls;
 
         public override string ToString()
         {
@@ -578,8 +593,8 @@ public partial class WreckFallTest
             N.Vector3 went = _v.Body.WorldCenterOfMass - _was;
             var whole = Whole(_v);
             return $"{(Lying ? "held lying" : "held as it came down")} on {_on} blocks, tilted {Tilt(_held.Basis):F1} degrees; let go it went {-went.Y:F2} m down and {new Vector2(went.X, went.Z).Length():F2} m sideways, {_moved:F2} m from there at the most, "
-                + $"{_up:F2} m up, {_fast:F2} m/s its fastest where {MathF.Sqrt(2f * _g * (_drop + _up)):F2} is what the way down gives, tilted {Tilt(now.Basis):F1} degrees now, what it stood on {(now * _foot - _held * _foot).Length():F2} m from where it was, "
-                + $"{_whole.Blocks - whole.Blocks} blocks and {whole.Harm - _whole.Harm:F2} harm the worse{(Lying ? "" : $" where {May:F2} is what its way down is worth, its end {_low:F2} m of it, {Strikes:F1} m/s (from the highest that end has been {_fell:F2} m, {Struck(_fell):F1} m/s)")}{(_hit > 0f ? $", struck {_what} at {_hit:F1} m/s" : "")}{_onto}{(_dropped > Strikes ? _loose : "")}{(_into > 0f ? $"; held {_into:F2} m in the top of a tree" : "")}"
+                + $"{_up:F2} m up, {_fast:F2} m/s its fastest where {MathF.Sqrt(2f * _g * (_drop + _up + _plant)):F2} is what the way down gives, tilted {Tilt(now.Basis):F1} degrees now, what it stood on {(now * _foot - _held * _foot).Length():F2} m from where it was, "
+                + $"{_whole.Blocks - whole.Blocks} blocks and {whole.Harm - _whole.Harm:F2} harm the worse{(Lying ? "" : $" where {May:F2} is what its way down is worth, its end {_low:F2} m of it, {Strikes:F1} m/s (from the highest that end has been {_fell:F2} m, {Struck(_fell):F1} m/s)")}{(_hit > 0f ? $", struck {_what} at {_hit:F1} m/s" : "")}{_onto}{(_dropped > Strikes ? _loose : "")}{(_into > 0f ? $"; held {_into:F2} m in the top of a tree" : "")}{(_plant > 0f ? $"; a plant {100f * _plant:F1} cm in it on the first tick, {100f * _up:F1} cm up" : "")}"
                 + (Lying || Worth ? "" : BothEnds())
                 + (Lying || _over < 0 ? "" : $"; let go, tick by tick, its middle's height, its speed, what it touches and how that pushed it (m/s): {string.Join(" | ", _path)}");
         }
@@ -587,7 +602,7 @@ public partial class WreckFallTest
 
     static float Tilt(Basis b) => Mathf.RadToDeg(b.Y.Normalized().AngleTo(Vector3.Up));
 
-    string Let => $"; nothing that grows past the solid ground is deeper than {Deep:F1} m in it (a tree on solid ground stays, a loose piece breaks none: told if deeper than {ATick:F2} m, a tick of a fall); held lying it has moved no more than {Moves:F1} m, held as it came down it ends its fall: never higher than it was but for what it was in such a tree, no faster than the way down from its highest gives, no more harm than that is worth, still in {Falls:F0} s";
+    string Let => $"; nothing that grows past the solid ground is deeper than {Deep:F1} m in it (a tree on solid ground stays, a loose piece breaks none: told if deeper than {ATick:F2} m, a tick of a fall); held lying it has moved no more than {Moves:F1} m, held as it came down it ends its fall: never higher than it was but for what it was in such a tree or a plant in it (the engine's first tick, {Deep:F1} m at the most), no faster than the way down from its highest gives, no more harm than that is worth, still in {Falls:F0} s";
 
     /// <summary>A column of the ground, m.</summary>
     const float Column = TerrainStreamer.Interest.Apart * 0.5f;
