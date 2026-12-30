@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using N = System.Numerics;
 
@@ -164,10 +165,22 @@ public sealed class HullCopies
     void Leaving(Thing t, Thing holder)
     {
         t.Binding.Near = true;
-        Aabb box = t.At * t.Box;
-        bool leaves = t.Moves && !holder.Box.Encloses(Swept(box, t.Velocity * Ahead).Grow(t.Turning * t.Radius * Ahead)); // (a long nose turned is out over the edge before its middle goes anywhere)
+        Aabb box = t.At * t.Box, way = Swept(box, t.Velocity * Ahead).Grow(t.Turning * t.Radius * Ahead); // (a long nose turned is out over the edge before its middle goes anywhere)
+        bool leaves = !holder.Box.Encloses(way), now = !holder.Box.Encloses(box);
+        // (Its holder's bounds are no wall: the ground comes up between a base's wings, under its panel and over its buried roof.)
+        if (!leaves && t.Moves) (leaves, now) = (Stands(way.Grow(0.5f), holder), Stands(box.Grow(0.5f), holder));
+        if (!t.Moves) leaves = t.Body.Motion == Motion.Free && t.Binding.Shapes.Copies.Any(c => c.In == holder.Body.Frame); // (what the engine moves lies on it, asleep)
         float soon = LooseBy(t, holder);
-        if (leaves || t.Seated || soon < float.PositiveInfinity) Want(t, holder.Body.Frame, leaves, now: leaves && !holder.Box.Encloses(box), soon);
+        if (leaves || t.Seated || soon < float.PositiveInfinity) Want(t, holder.Body.Frame, leaves, now: leaves && now, soon);
+    }
+
+    /// <summary>Whether anything nothing moves stands in a box of a structure's cabin, in the space outside it.</summary>
+    bool Stands(Aabb box, Thing holder)
+    {
+        if (_host.SpaceIn(holder.Body.Frame) is not { } space || !space.IsInsideTree()) return false;
+        _by.Size = box.Size;
+        return WorldQuery.Of(space).OverlapsHere(_by, holder.At * new Transform3D(Basis.Identity, box.GetCenter()), Mask.Rules(Layers.OutsideMask | (holder.Body.Frame != null ? Layers.Interior : 0u)), 1,
+            holder.Binding.Collider.GetRid()).Count > 0;
     }
 
     /// <summary>How near what lies loose in the space outside is by a held structure, m.</summary>
