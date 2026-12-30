@@ -173,7 +173,9 @@ public partial class WreckFallTest
         for (int t = 0; t < 900 && !(t > 60 && v.Body.Asleep && !Zone.Held.Contains(v.Body)); t++) { yield return 0; into = MathF.Max(into, Into(v)); }
         string came = $"{(Zone.Held.Contains(v.Body) ? "held still" : "let go")}, {(v.Body.Asleep ? "asleep" : "AWAKE")}, {into:F2} m into the land at the deepest";
         at = Foot();
-        for (int k = -1; k <= 1; k++) Zone.Edits.Blast(new N.Vector3(at.X + 3f * k, Zone.Grounds.Top(at.X + 3f * k, at.Z), at.Z), 3.5f); // STAGING: what they dig, at once
+        // STAGING: what they dig, at once. (Where each goes off is read before the first does: the next would go off at the bottom of the hole the last one made, deep enough to leave the crust the foot stands on.)
+        var charges = Enumerable.Range(-1, 3).Select(k => new N.Vector3(at.X + 3f * k, Zone.Grounds.Top(at.X + 3f * k, at.Z), at.Z)).ToList();
+        foreach (N.Vector3 charge in charges) Zone.Edits.Blast(charge, 3.5f);
         float End() => v.Body.WorldPoint(new N.Vector3(2.5f, 2f, 0f) * cell).Y; // (its middle there: the beam, 3 blocks wide and 5 high, may turn over as it goes)
         float air = Under(5f), stood = End();
         if (air < 1f) throw new InvalidOperationException($"SET-UP MISS: only {air:F2} m of air under the foot blown out");

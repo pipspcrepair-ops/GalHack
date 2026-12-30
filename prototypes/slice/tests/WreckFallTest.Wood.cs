@@ -128,6 +128,7 @@ public partial class WreckFallTest
         foreach (int x in Within(v, n => left = n)) yield return x;
         var after = Whole(v);
         GD.Print($"  (the world's own tick, from when it was held to when it was let go: {worst.Ms:F2} ms at the most, on the {worst.Tick}th; {Zone.Planet.Felled.Count - felled} plants felled, {Zone.Planet.Felled.Count} on the world's list; {Slice.Surface.TickJobs.LateByName}; {Slice.Surface.TickJobs.ByName})");
+        GD.Print($"  (how it moves from when it was let go, its fastest corner each half second, cm/s: {goes.Moved()}; under 3 cm/s for good after {goes.StillAfter(0.03f):F1} s, 5 after {goes.StillAfter(0.05f):F1}, 10 after {goes.StillAfter(0.1f):F1})");
         foreach (int x in Pictured(v, one, "in-a-wood", mid, along.Cross(Vector3.Up) * 105f + Vector3.Up * 45f)) yield return x;
         Check(free >= 0 && slept >= 0 && slept - free < 60 * 30 && up < 0.3f && left == 0 && goes.Worth && worst.Ms < MostTick,
             $"nor in a big wreck come down among them, which lies still where it is when somebody walks up to it ({v.Structure.Count} blocks, {stood} plants in it as it came to rest, {left} now; {(free < 0 ? "never let go" : $"let go after {free / 60f:F1} s")}, {(slept < 0 ? "AWAKE after a minute" : $"asleep {(slept - free) / 60f:F1} s after")}, thrown up {up:F2} m; {after.Blocks} blocks at {after.Hp:F0} for {whole.Blocks} at {whole.Hp:F0}, harm {after.Harm:F2} for {whole.Harm:F2}{(hits.Count == 0 ? "" : $", hit {hits.Count} times: {string.Join("; ", hits.Take(8))}")}; {goes}; the world's own tick {worst.Ms:F1} ms at the most)");
@@ -207,10 +208,9 @@ public partial class WreckFallTest
         }
         float Steep(Vector3 p) => new[] { Vector3.Left, Vector3.Right, Vector3.Forward, Vector3.Back }.Max(d => MathF.Abs(Zone.Grounds.Natural(p.X + 3f * d.X, p.Z + 3f * d.Z) - Zone.Grounds.Natural(p.X, p.Z)));
         // (Round four centres; where more than next to nothing grows, round more of them, further and further off, till one is found: low scrub on dunes has a tree in thirty, and an edge every sixteen metres.)
-        var centres = Enumerable.Range(0, 81).Select(c => (X: c % 9 - 4, Z: c / 9 - 4)).OrderBy(c => c.X is 0 or 1 && c.Z is 0 or 1 ? 0 : c.X * c.X + c.Z * c.Z).ToList();
-        for (int k = 0; k < centres.Count && lay == null && (k < 4 || known >= 160); k++)
+        for (int k = 0; k < Centres.Count && lay == null && (k < 4 || known >= 160); k++)
         {
-            Vector3 centre = Zone.Grounds.NaturalAt(_game.Start.X + centres[k].X * 900f, _game.Start.Z + centres[k].Z * 900f);
+            Vector3 centre = Zone.Grounds.NaturalAt(_game.Start.X + Centres[k].X, _game.Start.Z + Centres[k].Z);
             foreach (int x in Known(centre, 300f, l => near = l)) yield return x;
             if (k < 4) known += near.Count;
             (all, looked) = (all + near.Count, k + 1);
@@ -249,10 +249,10 @@ public partial class WreckFallTest
         ulong roll = Rolled();
         GD.Print($"  (across-a-hulk: roll {roll})");
         lay = null;
-        int some = 0;
-        foreach (int x in LaidAcross(() => Hulk(roll), Column - 0.5f, "across-a-hulk", (l, n) => (lay, some) = (l, n))) yield return x;
-        if (lay == null && known < 400) NotHere("a hulk across the edge of the solid ground", $"next to nothing grows there, {known} plants and boulders within 300 m of four spots, {some} spots with some under both its ends, and it came to rest in none");
-        else if (lay is not { } big) throw new InvalidOperationException($"SET-UP MISS: no hulk came to rest across the edge of the solid ground with plants in it ({some} spots with some over both, {known} plants within 300 m of four spots)");
+        string sought = null;
+        foreach (int x in LaidAcross(() => Hulk(roll), Column - 0.5f, "across-a-hulk", (l, told) => (lay, sought) = (l, told), wood: known >= 400)) yield return x;
+        if (lay == null && known < 400) NotHere("a hulk across the edge of the solid ground", $"next to nothing grows there, {known} plants and boulders within 300 m of four spots, and it came to rest in none: {sought}");
+        else if (lay is not { } big) throw new InvalidOperationException($"SET-UP MISS: no hulk came to rest across the edge of the solid ground with plants in it ({sought}; {known} plants within 300 m of four spots)");
         else Check(big.Clean, $"nor has a hulk come to rest across the edge of the solid ground{Let} ({big.Told})");
 
         // A Frigate's wreck, half of it over ground that is solid, some of that kept round somebody, on its last six metres down: what grows under its other half, and stands in it by now, may not turn
@@ -260,66 +260,88 @@ public partial class WreckFallTest
         Structure Half() => TestRows.Ours(Zone.Data.Blueprint("frigate.gbp"));
         var (first, last) = Half().Bounds();
         lay = null;
-        foreach (int x in LaidAcross(Half, 0.5f * Math.Max(last.X - first.X + 1, last.Z - first.Z + 1) * cell, "half-on-solid-ground", (l, n) => (lay, some) = (l, n), from: 6f)) yield return x;
-        if (lay == null && known < 400) NotHere("a Frigate's wreck half on solid ground", $"next to nothing grows there, {known} plants and boulders within 300 m of four spots, {some} spots with some under its half past the edge, and it came to rest in none");
-        else if (lay is not { } half) throw new InvalidOperationException($"SET-UP MISS: no Frigate came to rest half on solid ground with plants in its other half ({some} spots with some there, {known} plants within 300 m of four spots)");
+        foreach (int x in LaidAcross(Half, 0.5f * Math.Max(last.X - first.X + 1, last.Z - first.Z + 1) * cell, "half-on-solid-ground", (l, told) => (lay, sought) = (l, told), wood: known >= 400, from: 6f)) yield return x;
+        if (lay == null && known < 400) NotHere("a Frigate's wreck half on solid ground", $"next to nothing grows there, {known} plants and boulders within 300 m of four spots, and it came to rest in none: {sought}");
+        else if (lay is not { } half) throw new InvalidOperationException($"SET-UP MISS: no Frigate came to rest half on solid ground with plants in its other half ({sought}; {known} plants within 300 m of four spots)");
         else Check(half.Clean, $"nor has a Frigate's wreck come down half on solid ground and half off it, which nothing throws up on its way{Let} ({half.Told})");
     }
 
-    /// <summary>What comes down along the map's own way, so much of it over the last of the solid ground and the rest past it: where the most stands in its way, over both.</summary>
+    /// <summary>How far from the start what grows at an edge is looked for, m each way: the four that were always looked round, then more, further and further off.</summary>
+    static readonly List<(float X, float Z)> Centres = Enumerable.Range(0, 81).Select(c => (X: c % 9 - 4, Z: c / 9 - 4)).OrderBy(c => c.X is 0 or 1 && c.Z is 0 or 1 ? 0 : c.X * c.X + c.Z * c.Z)
+        .Select(c => (c.X * 900f, c.Z * 900f)).ToList();
+
+    /// <summary>
+    /// What comes down along the map's own way, so much of it over the last of the solid ground and the rest past it: where the most stands in its way, over both, round four centres; where none of those
+    /// will do, round one more at a time.
+    /// </summary>
     /// <param name="on">How much of its length is over the solid ground, m.</param>
-    /// <param name="lay">What came of it (<see cref="Lay"/>), and how many spots had some under both.</param>
+    /// <param name="lay">What came of it (<see cref="Lay"/>), and how it was looked for.</param>
+    /// <param name="wood">More than next to nothing grows there: it is worth looking round more than the four.</param>
     /// <param name="from">How high it is let go from, m, where nothing grows on its solid side; 0: from over the highest that does there, where some does.</param>
-    IEnumerable<int> LaidAcross(Func<Structure> made, float on, string name, Action<(bool Clean, string Told)?, int> lay, float from = 0f)
+    IEnumerable<int> LaidAcross(Func<Structure> made, float on, string name, Action<(bool Clean, string Told)?, string> lay, bool wood, float from = 0f)
     {
+        const int Most = 25; // (centres, the furthest 2.5 km off: 3 to 5 s each, and the whole scene has 15 minutes in the gate)
         (bool, string)? came = null;
         Structure s = made();
         var (min, max) = s.Bounds();
         float cell = s.Grid.CellSize, low = min.Y * cell - cell * 0.5f, turn = max.X - min.X > max.Z - min.Z ? 0f : MathF.PI * 0.5f;
-        var spots = new List<(int Least, Transform3D At, int Solid, int Side, Vector3 Other, float Over, List<(long, N.Vector3)> Under)>();
-        for (int k = 0; k < 12; k++)
+        var search = System.Diagnostics.Stopwatch.StartNew();
+        // What each rule of the search turned down, in their order, and what came of the rest.
+        int looked = 0, ways = 0, wet = 0, bare = 0, clear = 0, tried = 0, loose = 0;
+        for (int first = 0; first < Most && came == null && (first == 0 || wood); first = looked)
         {
-            // (Four pads, and beside each at a hull's width both ways.)
-            Vector3 pad = _play.FlatSpot(_game.Start + new Vector3(k / 3 is 1 or 3 ? 900f : 0f, 0f, k / 3 >= 2 ? 900f : 0f), 300f, 2f, 0.3f, span: 30f, dry: 40f) + Vector3.Back * ((k % 3 - 1) * 30f);
-            foreach (int side in new[] { 1, -1 })
-                foreach (float yaw in new[] { turn, turn + MathF.PI })
-                {
-                    var basis = new Basis(Vector3.Up, yaw);
-                    var ends = new[] { min, max }.Select(c => basis * (new Vector3(c.X, 0f, c.Z) * cell)).ToArray();
-                    float near = ends.Min(e => e.X) - 0.5f * cell, far = ends.Max(e => e.X) + 0.5f * cell, end = pad.X + (side > 0 ? near : far);
-                    int solid = Mathf.FloorToInt((end + side * MathF.Max(0f, on - Column + 0.5f)) / Column);
-                    float edge = (side > 0 ? solid + 1 : solid) * Column;
-                    pad.X += edge - side * on - end;
-                    var at = new Transform3D(basis, pad with { Y = Lying(s, pad, yaw) });
-                    Vector3 other = pad + new Vector3(side > 0 ? far + 8f : near - 8f, 0f, 0f);
-                    if (!Dry(other) || !Dry(pad)) continue;
-                    bool Over(N.Vector3 root) => (Zone.Planet.NearestCopy(root.ToGodot(), pad).X - edge) * side < 0f;
-                    var way = Zone.InTheWay(s, at, 0f);
-                    yield return 0;
-                    // (Let go from over the highest on its solid side: it comes down on those, as nothing comes to lie inside a trunk the engine has.)
-                    var over = way.Where(w => Over(w.Root)).ToList();
-                    int beside = StandIn(s, pad, yaw).Count(w => !Over(w.Root));
-                    yield return 0;
-                    if (from > 0f || over.Count > 0)
-                        spots.Add((from > 0f ? beside : Math.Min(over.Count, beside), at, solid, side, other, from > 0f ? from : MathF.Max(0.5f, over.Max(w => w.Top) - low + 0.5f), over.Select(w => (w.Plant, w.Root)).ToList()));
-                }
-        }
-        // (One let go from so low comes down where nothing grows on its solid side; in a wood, where no spot is so, what grows there is taken away first.)
-        foreach (var p in spots.Where(p => p.Least > 0).OrderBy(p => from > 0f && p.Under.Count > 0).ThenByDescending(p => p.Least).Take(4))
-        {
-            if (from > 0f && p.Under.Count > 0)
+            var spots = new List<(int Least, Transform3D At, int Solid, int Side, Vector3 Other, float Over, List<(long, N.Vector3)> Under)>();
+            for (int k = first * 3; k < (first == 0 ? 4 : first + 1) * 3; k++)
             {
-                GD.Print($"  (STAGING, {name}: {p.Under.Count} plants taken away under its solid half, no spot being without)");
-                Zone.Uproot(p.Under);
+                // (A pad at each centre, and beside it at a hull's width both ways.)
+                Vector3 pad = _play.FlatSpot(_game.Start + new Vector3(Centres[k / 3].X, 0f, Centres[k / 3].Z), 300f, 2f, 0.3f, span: 30f, dry: 40f) + Vector3.Back * ((k % 3 - 1) * 30f);
+                foreach (int side in new[] { 1, -1 })
+                    foreach (float yaw in new[] { turn, turn + MathF.PI })
+                    {
+                        ways++;
+                        var basis = new Basis(Vector3.Up, yaw);
+                        var ends = new[] { min, max }.Select(c => basis * (new Vector3(c.X, 0f, c.Z) * cell)).ToArray();
+                        float near = ends.Min(e => e.X) - 0.5f * cell, far = ends.Max(e => e.X) + 0.5f * cell, end = pad.X + (side > 0 ? near : far);
+                        int solid = Mathf.FloorToInt((end + side * MathF.Max(0f, on - Column + 0.5f)) / Column);
+                        float edge = (side > 0 ? solid + 1 : solid) * Column;
+                        pad.X += edge - side * on - end;
+                        var at = new Transform3D(basis, pad with { Y = Lying(s, pad, yaw) });
+                        Vector3 other = pad + new Vector3(side > 0 ? far + 8f : near - 8f, 0f, 0f);
+                        if (!Dry(other) || !Dry(pad)) { wet++; continue; }
+                        bool Over(N.Vector3 root) => (Zone.Planet.NearestCopy(root.ToGodot(), pad).X - edge) * side < 0f;
+                        var way = Zone.InTheWay(s, at, 0f);
+                        yield return 0;
+                        // (Let go from over the highest on its solid side: it comes down on those, as nothing comes to lie inside a trunk the engine has.)
+                        var over = way.Where(w => Over(w.Root)).ToList();
+                        int beside = StandIn(s, pad, yaw).Count(w => !Over(w.Root));
+                        yield return 0;
+                        if (from <= 0f && over.Count == 0) bare++;
+                        else if (beside == 0) clear++;
+                        else spots.Add((from > 0f ? beside : Math.Min(over.Count, beside), at, solid, side, other, from > 0f ? from : MathF.Max(0.5f, over.Max(w => w.Top) - low + 0.5f), over.Select(w => (w.Plant, w.Root)).ToList()));
+                    }
             }
-            bool there = false;
-            foreach (int x in Behind(p.Solid, p.Side, p.At.Origin.Z, t => there = t)) yield return x;
-            if (!there) continue;
-            GD.Print($"  ({name}: placed {p.At.Origin.X},{p.At.Origin.Y},{p.At.Origin.Z},{p.At.Basis.GetEuler().Y},{p.Over},{p.Solid},{p.Side},{p.Other.X},{p.Other.Z})");
-            foreach (int x in Lay(made(), p.At, p.Over, p.Other, name, l => came = l)) yield return x;
-            if (came != null) break;
+            looked = first == 0 ? 4 : first + 1;
+            // (One let go from so low comes down where nothing grows on its solid side; in a wood, where no spot is so, what grows there is taken away first.)
+            foreach (var p in spots.OrderBy(p => from > 0f && p.Under.Count > 0).ThenByDescending(p => p.Least).Take(4))
+            {
+                tried++;
+                if (from > 0f && p.Under.Count > 0)
+                {
+                    GD.Print($"  (STAGING, {name}: {p.Under.Count} plants taken away under its solid half, no spot being without)");
+                    Zone.Uproot(p.Under);
+                }
+                bool there = false;
+                foreach (int x in Behind(p.Solid, p.Side, p.At.Origin.Z, t => there = t)) yield return x;
+                if (!there) { loose++; continue; }
+                GD.Print($"  ({name}: placed {p.At.Origin.X},{p.At.Origin.Y},{p.At.Origin.Z},{p.At.Basis.GetEuler().Y},{p.Over},{p.Solid},{p.Side},{p.Other.X},{p.Other.Z})");
+                foreach (int x in Lay(made(), p.At, p.Over, p.Other, name, l => came = l)) yield return x;
+                if (came != null) break;
+            }
         }
-        lay(came, spots.Count(p => p.Least > 0));
+        string told = $"{search.Elapsed.TotalSeconds:F1} s, {ways} ways to lie round {looked} centres, turned down: {wet} wet, {(from > 0f ? "" : $"{bare} with nothing in its way over the solid ground, ")}{clear} with nothing standing in it past the edge; {tried} tried, "
+            + $"the ground not solid under one end alone in {loose}";
+        GD.Print($"  ({name}: {told})");
+        lay(came, told);
     }
 
     /// <summary>
@@ -404,6 +426,8 @@ public partial class WreckFallTest
         readonly Dictionary<Body, (N.Vector3 Middle, N.Vector3 Goes, N.Vector3 Turns, float Lay)> _all = new();
         string _onto = "", _loose = "";
         readonly List<string> _path = new();
+        /// <summary>Where it was each tick, from when it was let go.</summary>
+        readonly List<Transform3D> _went = new();
         int _ticks, _over = -1;
 
         /// <param name="into">How far it was held in the top of a tree it came down on, m: it is pushed out of that first.</param>
@@ -474,6 +498,7 @@ public partial class WreckFallTest
                 _path.Add($"{_ticks}: {-100f * down:F1} cm, {way.Y:F2} up {new Vector2(way.X, way.Z).Length():F2} along{(more > 0f ? $" OVER BY {more:F2}" : "")} [{string.Join(", ", touch)}]");
             }
             Transform3D now = GodotMath.WorldTransformOf(_v.Body);
+            if (_went.Count > 0 || !_t.Zone.Held.Contains(_v.Body)) _went.Add(now);
             for (int i = 0; i < _corners.Length; i++)
             {
                 float y = (now * _corners[i]).Y;
@@ -487,6 +512,35 @@ public partial class WreckFallTest
         }
 
         public void Done() => _t.Zone.Physics.Impact -= Hit;
+
+        /// <summary>Half a second, ticks: how fast it goes is read over so long.</summary>
+        const int Half = 30;
+
+        /// <summary>How fast the corner of it that goes the fastest went at each half second since it was let go, m/s, and how far that corner is over (under: less than 0) where it is at the end, m.</summary>
+        List<(float Goes, Vector3 Corner, float Over)> Halves()
+        {
+            if (_halves.Count == _went.Count / Half) return _halves;
+            _halves.Clear();
+            for (int k = Half; k <= _went.Count; k += Half)
+            {
+                Transform3D a = _went[k - Half], b = _went[k - 1];
+                Vector3 fastest = _corners.MaxBy(c => (b * c).DistanceSquaredTo(a * c));
+                _halves.Add(((b * fastest).DistanceTo(a * fastest) * 60f / (Half - 1), fastest, (b * fastest).Y - (_went[^1] * fastest).Y));
+            }
+            return _halves;
+        }
+
+        readonly List<(float Goes, Vector3 Corner, float Over)> _halves = new();
+
+        /// <summary>How many seconds after it was let go no corner of it went as fast as that any more.</summary>
+        public float StillAfter(float speed) => (Halves().FindLastIndex(h => h.Goes >= speed) + 1) * Half / 60f;
+
+        /// <summary>How it moved from when it was let go: half second by half second, its fastest corner's speed, cm/s.</summary>
+        public string Moved()
+        {
+            var halves = Halves();
+            return string.Join(" ", halves.Select((h, i) => i % 10 == 0 ? $"[{i * 0.5f:F0} s, {(h.Corner - _corners.Aggregate(Vector3.Zero, (a, c) => a + c) / _corners.Length).Length():F0} m from its middle, {h.Over:F2} m over where it is now] {100f * h.Goes:F1}" : $"{100f * h.Goes:F1}"));
+        }
 
         /// <summary>What the end that came down the furthest may strike with: a beam's, going over its other end.</summary>
         float Strikes => Struck(_low);
