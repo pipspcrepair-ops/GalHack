@@ -1,0 +1,19 @@
+Waits for a mend (PLANNING): a hulk held up by loose pieces reads as falling ever faster, is told what it touches till it is down, and may fill the engine's room for contacts, which fails any scene.
+
+SettleTest's script with Parts = "wreckage": the third hulk of the seed let go 6 m over eight loose pieces. Run it by itself:
+  .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/SettleWreckageTest.tscn -Extra '--seed=N','--type=K'[,'--aside=CM']
+
+What it did on 30 Dec 2026 with 8,192 contacts at most (main 3c2047f2c, or 4aae72267 where it says so, and the push this came with). The engine doesn't repeat itself to the digit here:
+the same seed fills a limit in one run and none in the next, in both.
+  barren 1617835684989257450: main (4aae72267) 45.8 harm, 48,645 blocks left, asleep on tick 482, three limits full; the push the same harm, blocks and tick, none full
+  canyon 6054277253394923288: main (4aae72267) 26.6, 41,672, asleep on 2664, one full; the push 26.6, 41,672, asleep on 1932, one full
+  hot_spring_ice 1646752618349885881: main 47.3, 37,766, asleep on 2480 with none full, and on 411 with one; the push 47.3, 37,766, asleep on 363 with one full, and on 413 with none
+  dune 5272403862220425583: main 0.0, 53,189, asleep on 720, three full; the push 0.0, 53,189, asleep on 693, three full (for one tick)
+  the same hot spring from nine places a centimetre apart (--aside=0 to 8), ten runs each: main fills a limit in two, the push in one. The harm is the same on both in eight places
+    (47.3, 28.0, 15.2, 0.0, 0.0, 0.2, 89.8, 0.0); from place 7 the push took 12.5 and main 253.4: held up by a piece for 45 s, its speed grew till it was thrown off it (this very fault)
+With 12,288 contacts at most, one fall each (the push on main bae68a890; main bae68a890 too, but for barren: 4047bf508, with 8,192). No limit full in any of the six:
+  barren 1617835684989257450: 10.2 harm, 49,130 blocks left, at the ground on tick 96 on both; main asleep on 3060, told in 3,061 ticks; the push on 1862, told in 181
+  hot_spring_ice 1646752618349885881: main 28.6 harm, 37,773 blocks left, asleep on 2029; the push 90.4, 37,706, on 3306, told in 269. One fall can't tell: see the nine places above (0.0 to 89.8 on both)
+  dune 5272403862220425583: main 7.3, 53,189, asleep on 3151; the push 9.8, 53,189, on 1272, told in 197
+Whose contacts: the hulk's with the ground. On the pieces it has 15 to 50 with them and up to 200 with the ground; down flat, 54 of its shapes touch 13,600 triangles at once (the dune's 65 touch 14,800, main's from place 7 68 touch 16,500; the
+engine keeps fewer contacts than that: with room for 12,288 main filled none on the dune, with 10,240 one).

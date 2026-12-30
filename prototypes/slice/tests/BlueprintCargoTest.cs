@@ -87,7 +87,7 @@ public partial class BlueprintCargoTest : FocusScene
         {
             ("tab", () => Switch(mine, settings)), ("built", () => BothWays(mine)), ("creative", () => Creative(mine)), ("stopped", () => Stopped(mine)),
             ("disk", () => OnDisk(mine)), ("full", FullBag), ("wait", Short), ("starter", Starter), ("folded", () => Folded(mine)),
-            ("short", PutDownShort), ("saved", SavedHalf), ("others", Others), ("alike", Alike), ("dead", Dead), ("ghost", GhostKept), ("look", Look),
+            ("short", PutDownShort), ("saved", SavedHalf), ("others", Others), ("alike", Alike), ("dead", Dead), ("slope", OnASlope), ("ghost", GhostKept), ("search", Searched), ("look", Look),
         };
         string[] asked = (Arg("part") ?? Default).Split(',');
         foreach (var part in parts.Where(p => asked.Contains(p.Name)))
@@ -276,12 +276,12 @@ public partial class BlueprintCargoTest : FocusScene
     Bill Dropped() => Lying().Minus(_lay);
 
     /// <summary>A blueprint picked in the tab, its toggle pressed one way (none pressed for null), PLACE, and its core set down where the sleeper looks, on ground of its own.</summary>
-    IEnumerable<int> Start(LibraryEntry e, bool? stocked)
+    IEnumerable<int> Start(LibraryEntry e, bool? stocked, Vector3? on = null)
     {
         _lay = Lying();
         _game.Progress.AllOpen = true;
         float span = MathF.Max(14f, 0.5f * new Vector2(e.Size.X, e.Size.Z).Length() + 2f);
-        Vector3 pad = Play.FlatSpot(_from, 50f + 30f * (_spots % 5), _spots++ * 1.3f, span: span);
+        Vector3 pad = on ?? Play.FlatSpot(_from, 50f + 30f * (_spots % 5), _spots++ * 1.3f, span: span);
         Playthrough.Clearing(Zone, pad, span + 2f);
         const float back = 5.5f; // (within the hand's reach of the pad)
         foreach (int x in StandAt(_game, pad - Vector3.Forward * back)) yield return x;

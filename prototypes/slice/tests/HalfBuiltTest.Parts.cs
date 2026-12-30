@@ -12,6 +12,7 @@ using GalHack.Structures;
 using GalHack.Structures.Presentation;
 using GalHack.Testing;
 using Godot;
+using PlanetSurface;
 using PhysicsSandbox.Bridges;
 using Slice.Construction;
 using Slice.Places;
@@ -606,6 +607,59 @@ public partial class BlueprintCargoTest
         ghost.Made -= Note;
         Check(wrong == null, $"the ghost of what is left, kept up as blocks go on and come off, is the one drawn whole, corner for corner ({e.Name}: {edits} edits, {back} of them off, {chunks} chunks; {wrong ?? "all alike"})");
         Check(far == null && most > 0 && spared > 0, $"and an edit makes again only the chunks it reaches ({most} at the most of {chunks}, up to {spared} out of an edit's reach; {(most == 0 ? "NONE EVER MADE" : far ?? "none further off")})");
+        _game.Mode = was;
+        Tool.End(v);
+        Zone.Remove(v);
+        Empty();
+        foreach (int x in Ticks(5)) yield return x;
+    }
+
+    /// <summary>
+    /// The biggest of the game's own begun, and the bag short of all it could go on with: every press of the projector goes through what is left of it, eight times a second while
+    /// the button is held. By the main thread's own work, so a busy machine doesn't count against it.
+    /// </summary>
+    IEnumerable<int> Searched()
+    {
+        const double Most = 8; // (half a frame, ms)
+        LibraryEntry e = Tab.Library.Starters.MaxBy(l => l.Blocks);
+        GameMode was = _game.Mode;
+        Empty();
+        Add(Bill.Of((Items.BlockItem(e.Plan.TypeOf(e.Plan.Get(e.Plan.Core.Value)).Id).Id, 1)));
+        foreach (int x in Start(e, false)) yield return x;
+        Vessel v = Tool.Underway;
+        Structure s = v.Structure;
+        _game.Mode = GameMode.Creative;
+        for (int i = 0; i < 1000 && Tool.PlaceNext(); i++)
+            if (i % 20 == 19) yield return 0;
+        _game.Mode = GameMode.Survival;
+        foreach (int x in Ticks(30)) yield return x;
+        string Item(Block b) => Items.BlockItem(e.Plan.TypeOf(b).Id)?.Id;
+        // The kind there is the most of left that can't go on anywhere yet: the bag has it, and that helps nobody.
+        var open = Tool.Remaining.Where(b => Building.Check(s, b.cell, b.block) == PlaceError.None).Select(b => Item(b.block)).ToHashSet();
+        string idle = Tool.Remaining.Select(b => Item(b.block)).Where(i => i != null && !open.Contains(i)).GroupBy(i => i).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+        if (idle == null) throw new InvalidOperationException($"SET-UP MISS: every kind of block left of {e.Name} could go on");
+        foreach (bool with in new[] { false, true })
+        {
+            Empty();
+            if (with) Add(Bill.Of((idle, 5)));
+            int left = Tool.Remaining.Count, on = 0;
+            var said = new List<string>();
+            var took = new List<double>();
+            IEnumerable<int> Presses()
+            {
+                for (int i = 0; i < 7; i++)
+                {
+                    ulong from = FrameProbe.Cycles();
+                    if (Tool.PlaceNext()) on++;
+                    took.Add((FrameProbe.Cycles() - from) / FrameProbe.CyclesPerMs);
+                    yield return 0;
+                }
+            }
+            foreach (int x in Hearing(Tool, said, Presses())) yield return x;
+            double ms = took.OrderBy(t => t).ElementAt(took.Count / 2);
+            Check(on == 0 && said.Any(w => w.Contains("BAG 0")) && ms < Most,
+                $"with the bag short of all that could go on, a press of the projector looks through the {left} blocks left of {e.Name} in under {Most:F0} ms of the main thread's work ({(with ? $"with some {Items.Item(idle).Name} that can't go on yet" : "with nothing in it")}: {ms:F1} ms, {took.Max():F1} at the most; {on} went on; says \"{said.LastOrDefault()}\")");
+        }
         _game.Mode = was;
         Tool.End(v);
         Zone.Remove(v);

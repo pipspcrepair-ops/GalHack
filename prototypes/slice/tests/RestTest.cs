@@ -23,12 +23,13 @@ namespace Slice.Tests;
 ///   crates leaning on each other, a tall crate leaning on a landed craft; on the ground, two crates side by side under a third, and a
 ///   crate against a craft landed there. Each sleeps throughout and moves under 1 mm.
 /// - Three crates stacked at 5 g, the most any world has: they come to rest and stay there.
+/// - One that floats slowly while its weight fades to nothing, too little at a time to wake a sleeper: with nothing pulling on it, it goes no faster.
 /// - A sleeping pile wakes at once when one of it is struck, pushed over its friction or dug under, all of it, and nothing that
 ///   doesn't touch it; what lies on a landed craft wakes as it lifts off. (Wind on a thing at rest: WindTest, LooseTest.)
 /// - A long wreck asleep across a hollow wakes when the ground under one end is dug away, far from its middle, and that end comes down.
 /// - Sixty loose things in ten piles all sleep; what they cost a tick, while they settle and once they sleep, is printed.
 ///
-/// Run: tools\test.ps1 -Scene res://tests/RestTest.tscn [-Extra '--part=alone|stack|wake|yard|undermined','--ticks=36000','--shots=DIR']
+/// Run: tools\test.ps1 -Scene res://tests/RestTest.tscn [-Extra '--part=alone|stack|fade|wake|yard|undermined','--ticks=36000','--shots=DIR']
 /// (--shots with -Window saves each group as it lies, what has moved over a millimetre drawn in red where it lay.)
 /// </summary>
 public partial class RestTest : FocusScene
@@ -215,6 +216,7 @@ public partial class RestTest : FocusScene
         string part = Arg("part") ?? "all";
         if (part is "all" or "alone") foreach (int x in Alone(int.Parse(Arg("ticks") ?? "36000"))) yield return x;
         if (part is "all" or "stack") foreach (int x in Stacks()) yield return x;
+        if (part is "all" or "fade") foreach (int x in Fades()) yield return x;
         if (part is "all" or "yard") foreach (int x in Yard()) yield return x;
         if (part is "all" or "wake") foreach (int x in Wakes()) yield return x;
         if (part is "all" or "undermined") foreach (int x in Undermined()) yield return x;
@@ -484,6 +486,32 @@ public partial class RestTest : FocusScene
         Check(stands && worst.Far < Still, $"and stand there, none moving 1 mm in 10 s (standing {stands}; {worst.Name}: {worst.Said})");
         foreach (int x in Shot("stack", stack)) yield return x;
         Clear(stack);
+        Zone.Physics.Zone.Strength = own;
+        yield return 0;
+    }
+
+    // ---- Fading -------------------------------------------------------------------------------
+
+    /// <summary>A slow thing whose weight goes away by less at a time than would wake a sleeper is left with none of it (<see cref="FreeBinding"/> doesn't hand on such a change while it lies somewhere).</summary>
+    IEnumerable<int> Fades()
+    {
+        GD.Print("== Its weight fades to nothing ==");
+        float own = Gravity, pull = 0.019f;
+        Zone.Physics.Zone.Strength = pull;
+        Thing crate = Loose("a crate afloat", 60f, Crate, Flat(Floor + new Vector3(-10f, 6f, -8f)));
+        Zone.Physics.AddImpulseAt(crate.Body, new N.Vector3(0f, -0.2f * 60f, 0f), crate.Body.WorldCenterOfMass, ForceKind.Contact); // (one that hardly moved at all would sleep where it floats)
+        for (int i = 0; i < 10; i++) yield return 0;
+        while (pull > 0f)
+        {
+            Zone.Physics.Zone.Strength = pull = MathF.Max(0f, pull - 0.0018f);
+            yield return 0;
+        }
+        for (int i = 0; i < 2; i++) yield return 0;
+        Vector3 before = crate.Node.LinearVelocity;
+        for (int i = 0; i < Ticks(10f); i++) yield return 0;
+        Vector3 after = crate.Node.LinearVelocity;
+        Check((after - before).Length() < 0.005f, $"a slow thing whose weight fades to nothing in small steps goes no faster once nothing pulls on it ({before.Length() * 1000f:F2} mm/s then, {after.Length() * 1000f:F2} ten seconds on; asleep {crate.Node.Sleeping})");
+        Clear(new List<Thing> { crate });
         Zone.Physics.Zone.Strength = own;
         yield return 0;
     }
