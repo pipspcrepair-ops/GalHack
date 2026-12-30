@@ -155,8 +155,8 @@ public partial class SkyLight : Node
     /// <summary>Something that stops light changed: the field is redone soon.</summary>
     public void Touch() { foreach (Flood f in _floods) f.Dirty = true; }
 
-    /// <summary>No sleeper's field is asked for, on its way, or done and not yet seen by (tests).</summary>
-    public bool Rests => _floods.TrueForAll(f => !f.Dirty && f.Asked.Count == 0);
+    /// <summary>No sleeper's field is asked for, on its way, done and not yet seen by, or seen by and not yet shown: a late one is both in one tick, and the picture comes with the next frame (tests).</summary>
+    public bool Rests => (!Active || _toShow == null) && _floods.TrueForAll(f => !f.Dirty && f.Asked.Count == 0);
 
     /// <summary>A door of a structure standing here began to open or shut: the field is redone at once, for the way it is going.</summary>
     public void DoorMoves() { foreach (Flood f in _floods) f.Dirty = f.Door = true; }

@@ -32,6 +32,10 @@ public sealed class StructureSky
     byte[] _sides;
     /// <summary>The most daylight through each cell (<see cref="DayFlood.Most"/>), what the shader gets of it (<see cref="DayFlood.Shown"/>, four bytes a cell), and 255 in its air, 0 in what stops light.</summary>
     byte[] _open = Array.Empty<byte>(), _shown = Array.Empty<byte>(), _air = Array.Empty<byte>();
+    /// <summary>1 where a cell is rock with air right over it, none where it is one of its own blocks; empty for none. Its middle is in the ground, but the ground may lie lower at a wall's face, which then shows.</summary>
+    byte[] _foot = Array.Empty<byte>();
+    /// <summary>From a cell to the one over it, by whichever of its own ways is the nearest to up in the world.</summary>
+    int _over;
     /// <summary>Under it a layer of open sky for the shader, as nothing stops light there (moving; standing, its margin has what is there).</summary>
     int _under;
     Godot.Collections.Array<Image> _layers, _airLayers;
@@ -128,7 +132,7 @@ public sealed class StructureSky
     public StructureSky Flood(SkyAround round, DayFlood day, StructureSky last)
     {
         int count = _solid.Length;
-        byte[] solid = _solid, shut = _sides ?? (round == null ? null : new byte[count]);
+        byte[] solid = _solid, shut = _sides ?? (round == null ? null : new byte[count]), blocks = round == null ? null : (byte[])solid.Clone();
         round?.Rock.Stop(round, _min, _size, _cell, solid, shut);
         var sky = new byte[count];
         var inlets = round == null ? null : new List<DayFlood.Inlet>();
@@ -158,7 +162,8 @@ public sealed class StructureSky
         }
         inlets?.Sort(DayFlood.Order);
         // Lit from the same as last time, to the cell: its light is that too (a sleeper walked on, and the world's field with them).
-        var with = new Ground(solid, sky, shut, inlets);
+        Feet(round, solid, blocks);
+        var with = new Ground(solid, sky, shut, inlets, _foot, _over);
         if (last != null && _min == last._min && _size == last._size && _cell == last._cell && with.Same(last._with)) return last;
         (_with, _solid, _sides) = (with, Array.Empty<byte>(), null);
         day.Run(_size.X, _size.Y, _size.Z, _cell, solid, sky, inlets, shut);
@@ -173,26 +178,58 @@ public sealed class StructureSky
         var air = new byte[layer];
         for (int y = -_under; y < _size.Y; y++)
         {
-            if (y < 0)
-            {
-                Array.Fill(air, (byte)255);
-                for (int i = 0; i < layer; i++) (now[i * 4], now[i * 4 + 1], now[i * 4 + 2], now[i * 4 + 3]) = (255, 128, 128, 128);
-            }
-            else
-            {
-                Buffer.BlockCopy(_shown, y * layer * 4, now, 0, layer * 4);
-                Buffer.BlockCopy(_air, y * layer, air, 0, layer);
-            }
+            Picture(y, now, air);
             _layers.Add(Image.CreateFromData(_size.X, _size.Z, false, Image.Format.Rgba8, now));
             _airLayers.Add(Image.CreateFromData(_size.X, _size.Z, false, Image.Format.R8, air));
         }
         return this;
     }
 
-    /// <summary>All its light was worked out from: what stops light in its cells, those open to the sky, the steps light can't take, and what comes in at its edges.</summary>
-    sealed record Ground(byte[] Solid, byte[] Sky, byte[] Shut, List<DayFlood.Inlet> Inlets)
+    /// <summary>One level of its box as its blocks' shader reads it: the light of each cell (<see cref="DayFlood.Shown"/>'s four bytes) and whether it is air, by <see cref="Shows"/>.</summary>
+    public void Picture(int y, byte[] light, byte[] air)
     {
-        public bool Same(Ground o) => o != null && Solid.AsSpan().SequenceEqual(o.Solid) && Sky.AsSpan().SequenceEqual(o.Sky) && Shut.AsSpan().SequenceEqual(o.Shut)
+        int layer = _size.X * _size.Z;
+        if (y < 0)
+        {
+            Array.Fill(air, (byte)255);
+            for (int i = 0; i < layer; i++) (light[i * 4], light[i * 4 + 1], light[i * 4 + 2], light[i * 4 + 3]) = (255, 128, 128, 128);
+            return;
+        }
+        Buffer.BlockCopy(_shown, y * layer * 4, light, 0, layer * 4);
+        Buffer.BlockCopy(_air, y * layer, air, 0, layer);
+        if (_foot.Length == 0) return;
+        for (int i = 0, at = y * layer; i < layer; i++, at++)
+            if (_foot[at] != 0) { Buffer.BlockCopy(_shown, Shows(at) * 4, light, i * 4, 4); air[i] = 255; }
+    }
+
+    /// <summary>Finds which of its cells of rock have air right over them (<see cref="_foot"/>).</summary>
+    void Feet(SkyAround round, byte[] solid, byte[] blocks)
+    {
+        if (round == null) return;
+        Vector3 up = round.From.Basis.Row1; // (which way of the world's up each of its own goes)
+        float x = MathF.Abs(up.X), y = MathF.Abs(up.Y), z = MathF.Abs(up.Z);
+        _over = y >= x && y >= z ? Math.Sign(up.Y) * _size.X * _size.Z : x >= z ? Math.Sign(up.X) : Math.Sign(up.Z) * _size.X;
+        // (Its margin's outermost cells are before no face of its own.)
+        for (int cy = 1; cy < _size.Y - 1; cy++)
+        for (int cz = 1; cz < _size.Z - 1; cz++)
+        {
+            int i = Index(1, cy, cz);
+            for (int cx = 1; cx < _size.X - 1; cx++, i++)
+            {
+                if (solid[i] == 0 || blocks[i] != 0 || solid[i + _over] != 0) continue;
+                if (_foot.Length == 0) _foot = new byte[solid.Length];
+                _foot[i] = 1;
+            }
+        }
+    }
+
+    /// <summary>The cell whose light its blocks are shown in a cell: its own, or over the ground at a wall's foot the open one's above; -1 for none.</summary>
+    int Shows(int at) => _air[at] != 0 ? at : _foot.Length > 0 && _foot[at] != 0 ? at + _over : -1;
+
+    /// <summary>All its light was worked out from: what stops light in its cells, those open to the sky, the steps light can't take, and what comes in at its edges; and where the ground's foot is lit from above.</summary>
+    sealed record Ground(byte[] Solid, byte[] Sky, byte[] Shut, List<DayFlood.Inlet> Inlets, byte[] Foot, int Over)
+    {
+        public bool Same(Ground o) => o != null && Solid.AsSpan().SequenceEqual(o.Solid) && Sky.AsSpan().SequenceEqual(o.Sky) && Shut.AsSpan().SequenceEqual(o.Shut) && Over == o.Over && Foot.AsSpan().SequenceEqual(o.Foot)
             && (Inlets == null ? o.Inlets == null : o.Inlets != null && CollectionsMarshal.AsSpan(Inlets).SequenceEqual(CollectionsMarshal.AsSpan(o.Inlets)));
     }
 
@@ -272,7 +309,7 @@ public sealed class StructureSky
         return lit * lit;
     }
 
-    /// <summary>The light its field holds at a spot in its metres for a surface facing <paramref name="n"/>, not shared out over the air there yet, and how much of what is blended there is air.</summary>
+    /// <summary>The light its field shows its blocks at a spot in its metres for a surface facing <paramref name="n"/>, not shared out over the air there yet, and how much of what is blended there is air.</summary>
     public (float Light, float Air) Says(Vector3 p, Vector3 n)
     {
         Vector3 f = p / _cell, low = f.Floor();
@@ -280,8 +317,8 @@ public sealed class StructureSky
         for (int i = 0; i < 8; i++)
         {
             float cx = low.X + (i & 1), cy = low.Y + ((i >> 1) & 1), cz = low.Z + ((i >> 2) & 1), w = (1f - Math.Abs(f.X - cx)) * (1f - Math.Abs(f.Y - cy)) * (1f - Math.Abs(f.Z - cz));
-            int x = Math.Clamp((int)cx - _min.X, 0, _size.X - 1), y = Math.Clamp((int)cy - _min.Y, 0, _size.Y - 1), z = Math.Clamp((int)cz - _min.Z, 0, _size.Z - 1), at = Index(x, y, z);
-            if (_air[at] == 0) continue;
+            int x = Math.Clamp((int)cx - _min.X, 0, _size.X - 1), y = Math.Clamp((int)cy - _min.Y, 0, _size.Y - 1), z = Math.Clamp((int)cz - _min.Z, 0, _size.Z - 1), at = Shows(Index(x, y, z));
+            if (at < 0) continue;
             air += w;
             light += w * (_shown[at * 4] + (_shown[at * 4 + 1] - 128f) * n.X + (_shown[at * 4 + 2] - 128f) * n.Y + (_shown[at * 4 + 3] - 128f) * n.Z) / 255f;
         }
