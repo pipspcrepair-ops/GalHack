@@ -31,7 +31,10 @@ public static class TestRows
         float top = Rise(game, spot).Top;
         N.Vector3 at = new(spot.X, float.IsNegativeInfinity(top) ? feet.Y + 1f : top + s.Grid.CellSize * 0.5f + 0.3f, spot.Z);
         if (exact is { } place) at = place.ToNumerics();
-        Vessel v = core ? Vessel.SpawnBase(game.Zone, s, at, bearing + turn) : Vessel.SpawnGroundWreck(game.Zone, s, at, N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, -(bearing + turn)));
+        float heading = -(bearing + turn); // (a heading turns left, a bearing right)
+        Vessel v = core ? Vessel.SpawnBase(game.Zone, s, at, heading) : Vessel.SpawnGroundWreck(game.Zone, s, at, N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitY, heading));
+        float near = s.Blocks().Min(b => (Centre(v, b.pos) - feet) is var d ? new Vector2(d.X, d.Z).Length() : 0f);
+        if (exact == null && near < off - 0.1f) throw new InvalidOperationException($"SET-UP MISS: a row set {off} m off on a bearing of {bearing:F2} rad, turned {turn:F2}, has a block {near:F2} m from the sleeper");
         foreach (var (p, _) in s.Blocks()) v.ClearGround(p);
         return v;
     }

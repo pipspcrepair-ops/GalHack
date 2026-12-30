@@ -9,6 +9,9 @@
 # - user:// (APPDATA) is per slot held (.tools-local\appdata-s<n>): no two live runs share it.
 # - $env:GODOT_Q_TIMEOUT (seconds; gate.ps1 sets it): a run past it is abandoned, never killed. Its PIDs are printed for the owner
 #   and the exit code is 124. Without it a run is waited for as long as it takes.
+# - A run that holds 8 GB or more while the machine has under 8 GB of memory free is stopped, and says so (MEMORY:, exit code 125): one
+#   took 34 of 64 GB on 30 Dec. Each wrapper looks only at the run it started, by its process id; no other Godot is ever looked at or
+#   stopped, so never the owner's game. ($env:GODOT_Q_LEAST_FREE and $env:GODOT_Q_MOST, GB, are for a test of this.)
 # - Every run plays a world the queue gives it (T1.15): a fresh --seed and the next --type of the kinds (env.ps1: Get-Kinds, Step-Kinds),
 #   each added only when the caller named none (a replay names both; test-all.ps1 names each run's kind).
 # Every lock is a named mutex, so one held by a process that dies is freed automatically.
@@ -23,6 +26,7 @@ param(
 )
 
 . "$PSScriptRoot\env.ps1"
+Add-Type -AssemblyName Microsoft.VisualBasic
 $ErrorActionPreference = "Stop"   # a run that could not start must not look like a pass (exit 0)
 $exe = if ($Console) { $GodotConsole } else { $GodotEditor }
 $godotArgs = @("--audio-driver", "Dummy")
@@ -85,11 +89,28 @@ try {
     $limit = if ($env:GODOT_Q_TIMEOUT) { [double]$env:GODOT_Q_TIMEOUT } else { 0 }
     $run = [System.Diagnostics.Stopwatch]::StartNew()
     $timedOut = $false
+    $least = if ($env:GODOT_Q_LEAST_FREE) { [double]$env:GODOT_Q_LEAST_FREE } else { 8 }
+    $machine = New-Object Microsoft.VisualBasic.Devices.ComputerInfo
+    $most = if ($env:GODOT_Q_MOST) { [double]$env:GODOT_Q_MOST } else { 8 }
+    $looked = 0.0; $tooBig = $null
     do {
         $done = $p.HasExited
         foreach ($r in $readers) { while ($null -ne ($line = $r.ReadLine())) { $line } }
         if (-not $done) {
             if ($limit -and $run.Elapsed.TotalSeconds -gt $limit) { $timedOut = $true; break }
+            if (-not $tooBig -and $run.Elapsed.TotalSeconds - $looked -ge 2) {
+                $looked = $run.Elapsed.TotalSeconds
+                if ($machine.AvailablePhysicalMemory -lt $least * 1GB) {
+                    # The console program and the engine it started: its child, and no older than it (a dead program's id is given out again).
+                    $began = $p.StartTime
+                    $mine = @($p.Id) + @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | Where-Object { $_.CreationDate -ge $began } | ForEach-Object { $_.ProcessId })
+                    $holds = (Get-Process -Id $mine -ErrorAction SilentlyContinue | Measure-Object PrivateMemorySize64 -Sum).Sum / 1GB
+                    if ($holds -ge $most) {
+                        $tooBig = "MEMORY: stopped after {0:N0} s, holding {1:N1} GB with {2:N1} GB free on the machine (a run of {3:N0} GB or more is stopped under {4:N0})." -f $looked, $holds, ($machine.AvailablePhysicalMemory / 1GB), $most, $least
+                        Stop-Process -Id $mine -Force -ErrorAction SilentlyContinue
+                    }
+                }
+            }
             Start-Sleep -Milliseconds 100
         }
     } until ($done)
@@ -100,6 +121,7 @@ try {
         $code = 124
     } else {
         $p.WaitForExit(); $code = $p.ExitCode
+        if ($tooBig) { $tooBig; $code = 125 }
         Remove-Item $o, $e -Force -ErrorAction SilentlyContinue
     }
 }

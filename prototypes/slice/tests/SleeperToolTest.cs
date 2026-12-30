@@ -201,7 +201,7 @@ public partial class SleeperToolTest : Node
         float core = PlanetSurface.Fx.Bolts.Profile(PlanetSurface.Fx.Bolts.CoreShare * 2f);
         Check(mid >= 1f && core < 0.35f * mid && edge < 1e-4f && nearEdge < 1e-3f && step < 0.01f,
             $"a bolt's band: bright core ({mid:F2}), down to {core:F2} two core-widths out, then fading to nothing at its edge ({edge:F5}; {nearEdge:F5} just inside), no step over {step:F4} a 128th of the way");
-        int bad = 0, channels = 0;
+        int open = 0, twisted = 0, thin = 0, gaps = 0, channels = 0;
         var rng = Rolls.Of(nameof(BoltLook));
         Vector3 eye = _game.Survivor.WorldEye();
         foreach (float far in new[] { 3f, 40f, 300f })
@@ -214,17 +214,28 @@ public partial class SleeperToolTest : Node
                 channels++;
                 float widest = e.Max(x => x.left.DistanceTo(x.right));
                 bool ends = e[0].left.DistanceTo(e[0].right) < 0.05f * widest && e[^1].left.DistanceTo(e[^1].right) < 0.05f * widest;
+                // (Two edges side by side may lie as much as square to each other, and each corner is rounded to what a float holds that far from the world's middle: 1 mm at 8 km.)
+                float axis = MathF.Max(MathF.Abs(a.X), MathF.Abs(a.Z)), grain = 2f * (MathF.BitIncrement(axis) - axis);
                 bool untwisted = true;
-                for (int i = 1; i < e.Length; i++) if ((e[i].right - e[i].left).Dot(e[i - 1].right - e[i - 1].left) < 0f) untwisted = false;
+                for (int i = 1; i < e.Length; i++)
+                {
+                    Vector3 one = e[i - 1].right - e[i - 1].left, next = e[i].right - e[i].left;
+                    if (next.Dot(one) < -grain * (one.Length() + next.Length())) untwisted = false;
+                }
                 bool seen = widest >= a.DistanceTo(eye) * 0.004f * 0.6f * 0.99f; // (the strip narrows toward its far end to 0.6)
-                if (!ends || !untwisted || !seen || e.Length != path.Count) bad++;
+                if (!ends) open++;
+                if (!untwisted) twisted++;
+                if (!seen) thin++;
+                if (e.Length != path.Count) gaps++;
             }
-        Check(bad == 0, $"each bolt channel is one strip with an edge pair per joint, shared by the pieces either side: untwisted, closed at both ends, a few pixels wide at 3, 40 and 300 m ({channels} channels, {bad} not)");
+        Check(open + twisted + thin + gaps == 0, $"each bolt channel is one strip with an edge pair per joint, shared by the pieces either side: untwisted, closed at both ends, a few pixels wide at 3, 40 and 300 m " +
+            $"({channels} channels: {twisted} twisted, {open} open at an end, {thin} too thin, {gaps} with a joint missing)");
     }
 
     // ---- Blocks: ours whole into the bag, someone else's damaged for a share ---------------------
 
-    Vessel Row(Claim claim, bool core, float bearing, out S.Int3[] cells) => TestRows.Row(_game, claim, core, bearing, out cells);
+    /// <summary>A row on this bearing, side-on to the sleeper: pointing away, its first blocks stand before the rest, and before a door set on it.</summary>
+    Vessel Row(Claim claim, bool core, float bearing, out S.Int3[] cells, float off = 3.5f) => TestRows.Row(_game, claim, core, bearing, out cells, off, turn: MathF.PI / 2f);
 
     float _bearing = float.NaN;
 
@@ -559,7 +570,7 @@ public partial class SleeperToolTest : Node
         GD.Print("-- repair: mends and restores with the ingredients, harmless --");
         ItemCatalogue items = _game.Zone.Data.Items;
         foreach (int x in _play.Tool(ToolMode.Gather)) yield return x;
-        Vessel v = TestRows.Row(_game, Claim.Sleepers, true, NextBearing(), out S.Int3[] cells, off: 5f); // far enough that none of it stands at your feet
+        Vessel v = Row(Claim.Sleepers, true, NextBearing(), out S.Int3[] cells, off: 5f); // (all of it within the tool's 6 m)
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in _drive.Tap(Key.Q)) yield return x;
         S.Structure s = v.Structure;
