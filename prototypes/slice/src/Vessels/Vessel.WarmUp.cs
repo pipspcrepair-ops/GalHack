@@ -38,6 +38,12 @@ public sealed partial class Vessel
             v.Controller.Drive(zone.Physics, v.Body, 1f / 60f);
             v.Binding.Move(zone.Host, 1f / 60f);
         }
+        // And a painted piece on it: a coat has a shader of its own, 50 to 60 ms of the frame the first sign is stood up in, or the first piece painted.
+        if (v.AddDeco("sign-plate", Int3.Zero, 0, new[] { Int3.Zero }, Transform3D.Identity) is { } sign)
+        {
+            sign.Coats[0] = new Paint();
+            DecoPaint.Show(sign);
+        }
         zone.WarmUpFelling(); // (what it broke doing so)
         (Node hull, Node drawn) = (v.Node, v.Drawn);
         zone.Remove(v);

@@ -99,7 +99,7 @@ public sealed partial class Vessel
     /// its floor), its hull and cabin world like any structure's, so it is boarded, walked or floated
     /// through, looted and taken apart the same way.
     /// </summary>
-    public static Vessel SpawnDerelict(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, System.Collections.Generic.List<GalHack.Physics.ChunkColliders> colliders = null, bool drawLater = false, ulong id = 0)
+    public static Vessel SpawnDerelict(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, Readied ready = null, bool drawLater = false, ulong id = 0)
     {
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -119,7 +119,7 @@ public sealed partial class Vessel
         zone.AddChild(hull);
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
-        vessel.Furnish(drawLater, colliders); // drawn and made solid a chunk at a time later, if it is set adrift in play
+        vessel.Furnish(drawLater, ready); // drawn and made solid a chunk at a time later, if it is set adrift in play
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -158,12 +158,13 @@ public sealed partial class Vessel
     /// gone; with a core, one that flies (<see cref="Spawn"/>); with none, a wreck adrift as it was, or a loose piece. What stood stands: the placement check is for what is built, and a ship shot
     /// half away is put back as it was left.
     /// </summary>
-    internal static Vessel PutBack(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, Slice.Orbit.ZoneLedger.Placing kept, bool drawLater = false)
+    internal static Vessel PutBack(SurfaceZone zone, Structure s, N.Vector3 at, N.Quaternion rotation, Slice.Orbit.ZoneLedger.Placing kept, bool drawLater = false,
+        Readied ready = null)
     {
         Vessel v;
         if (kept.Grounded)
         {
-            v = SpawnGroundWreck(zone, s, at, rotation, id: kept.Id);
+            v = SpawnGroundWreck(zone, s, at, rotation, ready, kept.Id);
             if (s.Core != null) v.CorePulls();
             if (s.Core != null && s.Mode != CoreMode.Base) v.TakeFlight(); // switched to fly and not lifted yet: held where it lies till it does
         }

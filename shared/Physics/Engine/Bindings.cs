@@ -604,6 +604,65 @@ public sealed class FreeBinding : BodyBinding
         Body = body;
         _shapes = shapes;
         Dress(rigid, body);
+        if (shapes != null) (_told, rigid.MaxContactsReported) = (false, 0); // (till it first moves, and is measured: Tell)
+    }
+
+    /// <summary>How many of its contacts one that is told is told of.</summary>
+    const int Told = 4;
+
+    /// <summary>
+    /// The engine tells it what it touches, each contact with how hard it pushed. One that is too big for that (<see cref="PhysicsRules.ContactData.ToldUnder"/>) is told only while some part
+    /// of it goes faster than the speed that does no harm, or it has been told of a blow in the last tick (a crash takes more than one), and there is more in its way than the bare ground: who was
+    /// struck, and how hard, is then the engine's own word. The rest of the time it asks (<see cref="HullTouch"/>): what bears it up, and what a blow the ground alone gave it struck.
+    /// </summary>
+    bool _told = true;
+
+    /// <summary>Whether it is too big to be told always, and how far its box reaches from its middle, m, as its shapes were at <see cref="_sizeOf"/>.</summary>
+    bool _big;
+    float _reach;
+    int _sizeOf = -1;
+
+    /// <summary>Each tick it is awake, as it goes into the engine's step.</summary>
+    void Tell(PhysicsHost host, float dt)
+    {
+        if (_shapes == null) return;
+        Body b = Body;
+        PhysicsRules.ContactData rules = host.World.Rules.Contacts;
+        if (_shapes.Version != _sizeOf)
+        {
+            _sizeOf = _shapes.Version;
+            Vector3 size = _shapes.Bounds.Size;
+            _big = Mathf.Max(size.X * size.Y, Mathf.Max(size.Y * size.Z, size.Z * size.X)) > rules.ToldUnder;
+            _reach = _shapes.Bounds.GetCenter().DistanceTo(b.CenterOfMass.ToGodot()) + size.Length() * 0.5f;
+        }
+        float fastest = b.InParentComing.Length() + b.InParentTurning.Length() * _reach; // (no part of it goes faster)
+        bool strikes = fastest > rules.SafeSpeed || _told && b.InParentBlow.Length() > rules.EventSpeed;
+        bool told = !_big || strikes && Meets((fastest + Coming(host)) * dt);
+        if (told == _told) return;
+        _told = told;
+        Rigid.MaxContactsReported = told ? Told : 0;
+        foreach (HullCopy c in _shapes.Copies) ((RigidBody3D)c.Node).MaxContactsReported = Rigid.MaxContactsReported;
+    }
+
+    /// <summary>The fastest anything else goes, as this one's own space sees it, m/s: what is clear of its way now may be in it by the end of the tick (a ship flown under it, somebody falling).</summary>
+    float Coming(PhysicsHost host)
+    {
+        N.Vector3 with = Body.Frame?.WorldVelocity ?? default;
+        float most = 0f;
+        foreach (Body b in host.World.Bodies) if (b != Body && b != Body.Frame && !b.Asleep) most = Mathf.Max(most, (b.WorldVelocity - with).Length());
+        return most;
+    }
+
+    /// <summary>Whether anything but the bare ground (<see cref="Layers.World"/>: what stands fixed there is the ground for a blow) is within so far of its box, of all it can touch.</summary>
+    bool Meets(float within)
+    {
+        Transform3D at = GodotMath.TransformOf(Body);
+        if (Any(Rigid, default, at)) return true;
+        foreach (HullCopy c in _shapes.Copies)
+            if (c.As != Waits.Away && HullCopies.Between(Body, c) is var to && Any(c.Node, c.Holder, to * at)) return true;
+        return false;
+
+        bool Any(CollisionObject3D node, Rid but, Transform3D stands) => (_touch ??= new HullTouch()).Any(_shapes.Bounds.Grow(within + 0.1f), node, but, stands);
     }
 
     static void Dress(RigidBody3D rigid, Body body)
@@ -613,8 +672,7 @@ public sealed class FreeBinding : BodyBinding
         rigid.LinearDamp = 0f;
         rigid.AngularDampMode = RigidBody3D.DampMode.Replace;
         rigid.AngularDamp = 0.1f;
-        rigid.ContactMonitor = true;
-        rigid.MaxContactsReported = 4;
+        rigid.MaxContactsReported = Told;
         rigid.CanSleep = true;
         // A crate thrown at the ground at 40 m/s moves most of its own size in one tick: sweep it,
         // so it can never tunnel through the terrain's thin shell.
@@ -642,6 +700,7 @@ public sealed class FreeBinding : BodyBinding
         if (_shapes == null) return null;
         var rigid = new RigidBody3D { Name = Rigid.Name, CollisionLayer = 0, CollisionMask = 0 };
         Dress(rigid, Body);
+        rigid.MaxContactsReported = Rigid.MaxContactsReported;
         rigid.CanSleep = false; // (it is put where the wreck is each tick the wreck moves, and lies as still as the wreck does)
         return rigid;
     }
@@ -652,6 +711,7 @@ public sealed class FreeBinding : BodyBinding
         Rigid.ConstantForce = Vector3.Zero;
         Rigid.CanSleep = false;
         Rigid = (RigidBody3D)node;
+        Rigid.MaxContactsReported = _told ? Told : 0;
         Rigid.CanSleep = true;
         _weight = default;
     }
@@ -723,22 +783,30 @@ public sealed class FreeBinding : BodyBinding
     /// <summary>What it is still over so long after it last lay on it, and how long it lies on something before it is that one's, s.</summary>
     const float Bounce = 0.4f, Lain = 0.25f;
 
+    /// <summary>One that has to ask what it touches (<see cref="HullTouch"/>) asks what bears it up on one tick of so many, and whether a crash of its goes on, on one of so many.</summary>
+    const int Bearing = 6, Crash = 3;
+    int _awake; // (ticks)
+    HullTouch _touch;
+
     /// <summary>What bears it up (<see cref="Body.Support"/>): what it touches from above, that of what holds it before any other's.</summary>
     void Feel(PhysicsHost host)
     {
         Body b = Body;
         if (b.Asleep) return; // (as it lay down)
+        if (!_told && _awake % Bearing != 0) return;
+        float since = (_told ? 1 : Bearing) / 60f;
         N.Vector3 g = host.World.GravityAt(b);
         bool any = false;
         Body on = null;
         if (g.LengthSquared() > 1e-6f)
         {
             Vector3 up = -N.Vector3.Normalize(g).ToGodot();
-            Bears(Rigid.GetRid(), up);
+            Transform3D at = GodotMath.TransformOf(b);
+            Bears(Rigid, default, at, up);
             foreach (HullCopy c in _shapes.Copies)
-                if (c.As != Waits.Away) Bears(c.Node.GetRid(), HullCopies.Between(b, c).Basis * up);
+                if (c.As != Waits.Away && HullCopies.Between(b, c) is var to) Bears(c.Node, c.Holder, to * at, to.Basis * up);
         }
-        _clear = any ? 0f : _clear + 1f / 60f;
+        _clear = any ? 0f : _clear + since;
         if (!any)
         {
             if (_clear > Bounce) _lain = 0f;
@@ -746,21 +814,29 @@ public sealed class FreeBinding : BodyBinding
             return;
         }
         if (on != _next) (_next, _lain) = (on, 0f);
-        _lain += 1f / 60f;
+        _lain += since;
         if (on == b.Frame || _lain > Lain) (b.Support, b.StandsOn) = (Support.On, on);
         else if (b.Support == Support.On) (b.Support, b.StandsOn) = (b.Frame != null ? Support.Over : Support.None, null);
 
-        void Bears(Rid node, Vector3 up)
+        void Bears(CollisionObject3D node, Rid but, Transform3D at, Vector3 up)
         {
-            PhysicsDirectBodyState3D state = PhysicsServer3D.BodyGetDirectState(node);
+            if (!_told)
+            {
+                (_touch ??= new HullTouch()).Ask(_shapes, node, but, at, up, 0.6f, blow: false);
+                foreach (HullTouch.Face f in _touch.Faces) if (f.Pushes) By(f.Of);
+                return;
+            }
+            PhysicsDirectBodyState3D state = PhysicsServer3D.BodyGetDirectState(node.GetRid());
             int count = state?.GetContactCount() ?? 0;
             for (int i = 0; i < count; i++)
-            {
-                if (state.GetContactLocalNormal(i).Dot(up) < 0.6f) continue;
-                Body of = host.World.HolderFor(host.HolderOf(state.GetContactColliderObject(i), out _), b);
-                if (!any || of == b.Frame) on = of;
-                any = true;
-            }
+                if (state.GetContactLocalNormal(i).Dot(up) >= 0.6f) By(state.GetContactColliderObject(i));
+        }
+
+        void By(GodotObject thing)
+        {
+            Body of = host.World.HolderFor(host.HolderOf(thing, out _), b);
+            if (!any || of == b.Frame) on = of;
+            any = true;
         }
     }
 
@@ -777,6 +853,44 @@ public sealed class FreeBinding : BodyBinding
                 other, other != null ? Surface.Body : GodotQuery.SurfaceOf(collider), Push: state.GetContactImpulse(i).Length()));
         }
     }
+
+    /// <summary>
+    /// The same of one that has to ask: what it touches where the engine's step has left it, those that push it the way of its blow first (up, where it had none). Where nothing there does
+    /// that, what it touched as the step began: it struck that and is past it.
+    /// </summary>
+    void Ask(PhysicsHost host, bool blow)
+    {
+        Body b = Body;
+        N.Vector3 way = MathX.SafeNormalize(blow ? b.InParentBlow : -host.World.GravityAt(b), N.Vector3.UnitY);
+        _touch ??= new HullTouch();
+        if (!From(false) && blow) From(true);
+
+        bool From(bool began)
+        {
+            bool found = Of(Rigid, default, began ? new Transform3D(new Basis(_left.Rotation.ToGodot()), _left.Position.ToGodot()) : GodotMath.TransformOf(b), Transform3D.Identity);
+            foreach (HullCopy c in _shapes.Copies)
+                if (c.As != Waits.Away && (!began || c.Was != null) && HullCopies.Between(b, c) is var to)
+                    found |= Of(c.Node, c.Holder, began ? c.Was.Value : to * GodotMath.TransformOf(b), to.AffineInverse());
+            return found;
+        }
+
+        bool Of(CollisionObject3D node, Rid but, Transform3D at, Transform3D back)
+        {
+            _touch.Ask(_shapes, node, but, at, back.Basis.Inverse() * way.ToGodot(), 0.7f, blow);
+            bool found = false;
+            foreach (HullTouch.Face f in _touch.Faces)
+            {
+                Body other = host.Touched(f.Of);
+                if (!f.Pushes && _touch.Faces.Exists(o => o.Pushes && host.Touched(o.Of) == other)) continue; // (a wall it scrapes as it lands has no part in the floor's blow, and both are the ground)
+                _contacts.Add(new Contact((back * f.Point).ToNumerics(), (back.Basis * f.Normal).ToNumerics(), other, other != null ? Surface.Body : GodotQuery.SurfaceOf(f.Of)));
+                found |= f.Pushes;
+            }
+            return found;
+        }
+    }
+
+    /// <summary>Where it was as the engine's step began.</summary>
+    (N.Vector3 Position, N.Quaternion Rotation) _left;
 
     /// <summary>Velocity of the centre of mass, which is what the engine keeps.</summary>
     N.Vector3 ComVelocity(Body b) => b.InParentPointVelocity(b.InParentCenterOfMass);
@@ -807,9 +921,12 @@ public sealed class FreeBinding : BodyBinding
         bool blow = b.InParentBlow.Length() > host.World.Rules.Contacts.EventSpeed;
         if (!blow && !host.World.Crashing(b)) return;
 
+        if (!_told && !blow && _awake % Crash != 0) return;
+
         _contacts.Clear();
-        Touching(host, Rigid.GetRid(), Transform3D.Identity);
-        if (_shapes != null)
+        if (!_told) Ask(host, blow);
+        else Touching(host, Rigid.GetRid(), Transform3D.Identity);
+        if (_told && _shapes != null)
             foreach (HullCopy c in _shapes.Copies)
                 if (c.As != Waits.Away) Touching(host, c.Node.GetRid(), HullCopies.Between(b, c).AffineInverse());
         if (blow) host.World.FreeBodyImpact(b, b.InParentBlow, _contacts);
@@ -822,20 +939,31 @@ public sealed class FreeBinding : BodyBinding
         b.InParentComing = b.InParentTurning = N.Vector3.Zero;
         _slept = b.Asleep;
         if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
+        _awake++;
+        _left = (b.InParentPosition, b.InParentRotation);
         if (Rigid.Sleeping) Rigid.Sleeping = false;
         Vector3 before = Rigid.LinearVelocity; // read first: an impulse may change it at once
         N.Vector3 weight = b.PendingForceFrom(ForceKind.Gravity);
         Vector3 push = (b.PendingTotalForce - weight).ToGodot(), impulse = b.PendingTotalImpulse.ToGodot();
         if (weight == N.Vector3.Zero) weight = b.Mass * host.World.GravityAt(b); // (woken since the forces were summed)
-        if (weight != _weight) Rigid.ConstantForce = (_weight = weight).ToGodot();
+        bool slow = weight != N.Vector3.Zero && before.LengthSquared() < Slow * Slow; // (with nothing pulling on it, it lies on nothing: all of it handed on, the last of its weight's going too)
+        if (weight != _weight && !Little(weight - _weight)) Rigid.ConstantForce = (_weight = weight).ToGodot();
+        if (Little(push.ToNumerics())) push = Vector3.Zero;
         if (push != Vector3.Zero) Rigid.ApplyCentralForce(push);
         if (impulse != Vector3.Zero) Rigid.ApplyCentralImpulse(impulse);
         if (b.PendingSpin != N.Vector3.Zero) Rigid.AngularVelocity += b.PendingSpin.ToGodot(); // (before the impulse: set after it, it would take the impulse back)
         if (b.PendingSpinImpulse != N.Vector3.Zero) Rigid.ApplyTorqueImpulse(b.PendingSpinImpulse.ToGodot());
-        _expected = before + (push + weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
+        _expected = before + (push + _weight.ToGodot()) / b.Mass * dt + impulse / b.Mass;
         (b.InParentComing, b.InParentTurning) = (_expected.ToNumerics(), Rigid.AngularVelocity.ToNumerics());
         _hasExpected = true;
+        Tell(host, dt);
+
+        // Each force given wakes the engine's body. What wouldn't wake one that sleeps (PhysicsWorld.ApplyForces) doesn't keep one awake that hardly moves: a breath of wind, its weight a hair less a little higher up.
+        bool Little(N.Vector3 force) => slow && force.LengthSquared() < 1e-4f * b.Mass * b.Mass;
     }
+
+    /// <summary>Slower than this it hardly moves, m/s.</summary>
+    const float Slow = 0.5f;
 
     protected override void Put()
     {

@@ -70,6 +70,7 @@ public partial class WorldManager
     /// <summary>Everything that holds items or blocks, in every zone, with where it is (the ledger's view).</summary>
     public IEnumerable<Holder> Holders()
     {
+        foreach (SurfaceZone zone in AllZones()) zone.CrashSites?.Written(); // (a wreck let go of a moment ago is the ledger's by now; space has no crash sites)
         foreach (Slice.Player.Sleeper sleeper in Game.Sleepers) // each its own holder, by its ID
         {
             Survivor s = sleeper.Body;
@@ -172,6 +173,7 @@ public partial class WorldManager
         {
             if (zone.Vessels.Exists(v => v.Id == kept.Id) || zone.Loot.All.Exists(l => l.Id == kept.Id) || zone.Devices.Exists(d => d.Id == kept.Id)
                 || zone.Bikes.All.Any(b => b.Id == kept.Id)) continue; // there already
+            if (type == "structure" && kept.Grounded && kept.FromPlan && claim == GalHack.Claims.Claim.None) continue; // a crash site's wreck, nobody's: it stands again once somebody is near (Hulks)
             if (type == "structure" && kept.Blueprint != null)
             {
                 if (!steps)
@@ -205,17 +207,53 @@ public partial class WorldManager
     /// now, not the plan's? It is once anything on it has changed, wherever it is: there already, put back here as it was left
     /// (<paramref name="back"/>), gone to another world, or destroyed (null). False for one never met or left as it was, which the plan makes, the same.
     /// </summary>
-    internal bool KeptOf(SurfaceZone zone, ulong id, out Vessel back)
+    /// <param name="read">What the ledger says of it, read on a worker before (<see cref="Reads"/>); read here and now if there is none, or its record has changed since.</param>
+    internal bool KeptOf(SurfaceZone zone, ulong id, out Vessel back, Remembered read = null)
     {
         back = zone.Vessels.Find(v => v.Id == id);
         if (back != null) return true;
-        string record = Slice.Game.Seeds.Record(id);
-        if (Ledger == null || !Ledger.Knows(record, out var kept)) return false;
+        if (Ledger?.Of(Slice.Game.Seeds.Record(id)) is not { } r) return false;
+        if (read == null || !ReferenceEquals(read.Record, r)) read = Reads(zone, id)();
+        var kept = read.Kept;
         if (kept.Destroyed || kept.Zone != WorldKeyOf(zone)) return true;
         if (kept.Place?.Blueprint == null) return false;
-        back = PutBack(zone, record, kept.Place, kept.Items, kept.Build);
+        if (read.Craft == null) return true; // (its blueprint won't load, said)
+        back = SetDown(zone, read.Craft, kept.Place, kept.Items, drawLater: false, read.Ready);
+        back.Build = HalfBuilt.From(kept.Build, zone.Data);
+        if (kept.Place.Base && !kept.Place.Grounded) back.ClearGround(rooms: true);
         return true;
     }
+
+    /// <summary>What the ledger says of a thing its world's plan makes, its record read whole: the structure it was left as, readied, if the ledger keeps how it stands here.</summary>
+    internal sealed record Remembered(GalHack.Persistence.SaveRecord Record, (Slice.Game.WorldKey Zone, ZoneLedger.Placing Place, Bill Items, bool Destroyed, ZoneLedger.Building Build) Kept,
+        Structure Craft, Slice.Vessels.Readied Ready);
+
+    /// <summary>The reading of what the ledger says of a thing (<see cref="KeptOf"/>), for a worker: a big wreck's record is some megabytes. Null where it says nothing.</summary>
+    internal Func<Remembered> Reads(SurfaceZone zone, ulong id)
+    {
+        if (Ledger?.Of(Slice.Game.Seeds.Record(id)) is not { } r) return null;
+        Slice.Game.WorldKey here = WorldKeyOf(zone);
+        return () =>
+        {
+            var kept = ZoneLedger.Reading(r);
+            if (kept.Destroyed || kept.Zone != here || kept.Place?.Blueprint == null || Read(zone, r.Id, kept.Place) is not { } s) return new(r, kept, null, null);
+            return new(r, kept, s, Slice.Vessels.Readied.Of(s));
+        };
+    }
+
+    /// <summary>
+    /// A wreck about to be let go of (<see cref="Slice.Places.Hulks"/>), as its record will say it, but for its blueprint, which <see cref="RecordOf"/> writes on a worker
+    /// once it is out of play: nothing changes it from then on. One just as its plan made it is recorded so, and its plan makes it again.
+    /// </summary>
+    internal Holder LeavingOf(Vessel v, SurfaceZone zone)
+    {
+        Bill items = v.Cargo();
+        return new Holder(Slice.Game.Seeds.Record(v.Id), "structure", WorldKeyOf(zone), null, v.Name, items, v.Structure.Count, v.Structure.Claim,
+            v.AsPlanned(items) ? null : PlacingOf(v, zone, text: false), new Bill());
+    }
+
+    /// <summary>Its whole record (any thread: the structure is out of play).</summary>
+    internal static GalHack.Persistence.SaveRecord RecordOf(Holder h, Structure s) => ZoneLedger.Record(h.Place == null ? h : h with { Place = h.Place with { Blueprint = Blueprint.Save(s) } });
 
     /// <summary>Has the ledger ever had this structure?</summary>
     internal bool Met(ulong id) => Ledger != null && Ledger.Knows(Slice.Game.Seeds.Record(id), out _);
@@ -249,9 +287,9 @@ public partial class WorldManager
     /// lockers' owners). <paramref name="items"/>: what it held that none of those says (<see cref="Holder.Rest"/>), for its containers
     /// by the fill order; what they have no room for is set down by it.
     /// </summary>
-    static Vessel SetDown(SurfaceZone zone, Structure s, ZoneLedger.Placing kept, Bill items, bool drawLater)
+    static Vessel SetDown(SurfaceZone zone, Structure s, ZoneLedger.Placing kept, Bill items, bool drawLater, Slice.Vessels.Readied ready = null)
     {
-        Vessel w = Vessel.PutBack(zone, s, At(zone, kept).ToNumerics(), TurnOf(zone, kept), kept, drawLater);
+        Vessel w = Vessel.PutBack(zone, s, At(zone, kept).ToNumerics(), TurnOf(zone, kept), kept, drawLater, ready);
         w.DressLater(kept.Dressing?.Select(d => d.Piece()), zone.Decor);
         if (w.Storage.AddAll(zone.Data.Items.Still(items)) is { IsEmpty: false } left) w.SetDownAt(w.Machines.Keys.FirstOrDefault(), left); // (its containers, lockers and fridges came back holding their own: this is what its machines' runs had taken)
         w.Restore(kept.Air, zone.Game.Clock);
@@ -281,14 +319,15 @@ public partial class WorldManager
     /// container's place, a set-down device's place and turn; in an orbit, in its own body's frame (the zone's fixed frame), or for a structure in a moon's reach in the
     /// moon's, which carries it. (A wreck as its plan made it needs none: <see cref="Vessel.AsPlanned"/>.)
     /// </summary>
-    internal static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone)
+    /// <param name="text">With a structure's blueprint, its whole text: not where a worker writes that after (<see cref="RecordOf"/>).</param>
+    internal static ZoneLedger.Placing PlacingOf(object thing, SurfaceZone zone, bool text = true)
     {
         OrbitZone o = zone as OrbitZone;
         N.Vector3 Here(N.Vector3 p) => o != null ? o.Home.ToGlobe(p) : p; // (only structures are carried by a moon: a bag or a device hangs where it was let go)
         N.Quaternion Turned(N.Quaternion q) => o != null ? N.Quaternion.Normalize(N.Quaternion.Conjugate(o.Home.Turn) * q) : q;
         return thing switch
         {
-            Vessel v when v.Lies() is var (by, at, t) => new ZoneLedger.Placing(v.Id, Blueprint.Save(v.Structure), Floats(at), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
+            Vessel v when v.Lies() is var (by, at, t) => new ZoneLedger.Placing(v.Id, text ? Blueprint.Save(v.Structure) : null, Floats(at), Turn(t), v.AirRecords(), Base: v.IsBase, Landed: v.Controller is { Frozen: true }, Charge: v.Power.ChargeMJ,
                 Beside: by is { IsOrbitBody: false } ? by.Body.Anchor.Key : 0, FromPlan: v.FromPlan, Grounded: v.LiesAsItFell, Dressing: v.KeepDressing()),
             Device d when Turned(d.GlobalBasis.GetRotationQuaternion().ToNumerics()) is var t => new ZoneLedger.Placing(d.Id, null, Floats(Here(d.GlobalPosition.ToNumerics())), Turn(t), Item: d.ItemId, Alight: d.Alight),
             Slice.Vehicles.HoverBike b when Turned(GalHack.Physics.MathX.Yaw(b.Yaw)) is var t => new ZoneLedger.Placing(b.Id, null, Floats(Here(b.Position.ToNumerics())), Turn(t), Item: Slice.Vehicles.HoverBike.ItemId, Look: b.Style),

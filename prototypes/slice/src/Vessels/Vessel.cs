@@ -426,9 +426,9 @@ public sealed partial class Vessel
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
     /// <param name="turned">The whole of how it is turned, where that is more than its heading (set down on a slope, or put back as it was).</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false, N.Quaternion? turned = null)
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false, N.Quaternion? turned = null, Readied ready = null)
     {
-        if (!stood) Building.Legal(s); // (one put back stands as it stood)
+        if (!stood && ready == null) Building.Legal(s); // (one put back stands as it stood, and one readied was looked at then)
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
@@ -452,7 +452,7 @@ public sealed partial class Vessel
         zone.AddChild(hull);
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
-        vessel.Furnish(drawLater);
+        vessel.Furnish(drawLater, ready);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
         body.InParentRotation = turned ?? body.InParentRotation;
@@ -465,9 +465,9 @@ public sealed partial class Vessel
     /// A structure in base mode set down on the ground: one fixed body (shared physics' base:
     /// nothing ever moves it, no gravity, wind or rescue), walked on in the zone's own world.
     /// </summary>
-    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0, bool stood = false)
+    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0, bool stood = false, Readied ready = null)
     {
-        if (!stood) Building.Legal(s);
+        if (!stood && ready == null) Building.Legal(s);
         s.Mode = CoreMode.Base;
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -490,7 +490,7 @@ public sealed partial class Vessel
         zone.AddChild(node);
         vessel.HullShapes = new StructureShapes(node);
         vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
-        vessel.Furnish(drawLater);
+        vessel.Furnish(drawLater, ready);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -535,9 +535,9 @@ public sealed partial class Vessel
     static MassProperties MassOf(Structure s) =>
         s.Count > 0 ? StructureBridge.Mass(s) : new MassProperties(100f, N.Vector3.Zero);
 
-    void Furnish(bool drawLater = false, List<ChunkColliders> made = null)
+    void Furnish(bool drawLater = false, Readied made = null)
     {
-        List<ChunkColliders> colliders = made ?? StructureBridge.Colliders(Structure);
+        List<ChunkColliders> colliders = made?.Colliders ?? StructureBridge.Colliders(Structure);
         // A loose body (a wreck, cut off and free) collides in every part, fittings too: a lamp cut off a wall must lie on the ground.
         List<ChunkColliders> hull = Body.Motion == GalHack.Physics.Motion.Free ? StructureBridge.Colliders(Structure, null, fittings: true) : colliders;
         if (drawLater) foreach (ChunkColliders c in Collides(hull)) _pendingShapes.Enqueue((HullShapes, c));
@@ -545,7 +545,8 @@ public sealed partial class Vessel
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
         View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, DisplaySource = Read, SkySource = () => Zone.Light?.Within(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
-        View.Setup(Structure, drawLater);
+        if (made?.Rooms.Of != null) (_rooms, _roomsVersion) = made.Rooms; // (its first lamp asks for the air round it)
+        View.Setup(Structure, drawLater, made?.Day);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
         Drawn.AddChild(Fx);
@@ -566,23 +567,34 @@ public sealed partial class Vessel
     /// <summary>Collision still to build, hull first then cabin (a structure set down whole builds it over a few ticks).</summary>
     readonly Queue<(StructureShapes shapes, ChunkColliders chunk)> _pendingShapes = new();
 
-    /// <summary>Collision chunks still to build.</summary>
-    public int PendingShapes => _pendingShapes.Count;
+    /// <summary>The hull and the cabin whose chunks are all built and which are still to go into their spaces, one a tick: each is one compound, tens of ms for a big wreck's.</summary>
+    int _toReturn;
+
+    /// <summary>Collision still to build: its chunks, then the hull's compound and the cabin's.</summary>
+    public int PendingShapes => PendingChunks > 0 ? PendingChunks + 2 : _toReturn;
+    /// <summary>Of it, the chunks alone.</summary>
+    public int PendingChunks => _pendingShapes.Count;
 
     /// <summary>
     /// Builds up to <paramref name="most"/> chunks of the collision still to build (its world's tick's: <see cref="SurfaceZone.BuildShapes"/>).
-    /// The hull stays out of its space till its last chunk is in (<see cref="StructureShapes.Hold"/>): its compound is built once.
+    /// The hull stays out of its space till its last chunk is in (<see cref="StructureShapes.Hold"/>): its compound is built once, on a call of its own after that, and the cabin's on the next.
     /// </summary>
     public void BuildPendingShapes(int most)
     {
-        if (_pendingShapes.Count == 0) return;
-        HullShapes.Hold();
-        Cabin.Shapes.Hold();
-        for (int built = 0; built < most && _pendingShapes.TryDequeue(out var next); built++) next.shapes.Apply(new[] { next.chunk });
-        if (_pendingShapes.Count == 0)
+        if (PendingShapes == 0) return;
+        if (_pendingShapes.Count > 0)
         {
-            HullShapes.Return();
-            Cabin.Shapes.Return();
+            HullShapes.Hold();
+            Cabin.Shapes.Hold();
+            _toReturn = 2;
+            for (int built = 0; built < most && _pendingShapes.TryDequeue(out var next); built++) next.shapes.Apply(new[] { next.chunk });
+            if (most < int.MaxValue) return;
+        }
+        if (_toReturn == 2) HullShapes.Return();
+        if (_toReturn == 1 || most == int.MaxValue) Cabin.Shapes.Return();
+        _toReturn = most == int.MaxValue ? 0 : _toReturn - 1;
+        if (_toReturn == 0)
+        {
             float reach = 2f * Body.Shape.Radius; // (its origin may be at one end of it)
             Zone.TurnedSolid(new Rect2(Body.WorldPosition.X - reach, Body.WorldPosition.Z - reach, 2f * reach, 2f * reach));
         }
