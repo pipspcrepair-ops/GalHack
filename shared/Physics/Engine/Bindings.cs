@@ -44,6 +44,9 @@ public abstract class BodyBinding
     /// <summary>After the tick: free bodies hand their summed force and impulse to the engine.</summary>
     public virtual void Flush(PhysicsHost host, float dt) { }
 
+    /// <summary>Its velocity past what holds it, where that has changed how it goes and the body not (<see cref="PhysicsWorld.Carried"/>).</summary>
+    internal virtual void Regain(PhysicsHost host) { }
+
     /// <summary>The body was moved by the rules (a rescue, a placement): its node is put there, at rest, and what it draws with it, at once.</summary>
     public void Teleport()
     {
@@ -912,6 +915,49 @@ public sealed class FreeBinding : BodyBinding
         if (_shapes is { Copies.Count: > 0 }) Pushed(host);
     }
 
+    /// <summary>
+    /// How it goes and turns in the space round the wreck that has it among its blocks (<see cref="PhysicsWorld.Carried"/>), and what of that it went into the engine's step with, past the wreck. Null: it is
+    /// carried, or nothing holds it.
+    /// </summary>
+    ((N.Vector3 Goes, N.Vector3 Turns) Round, (N.Vector3 Goes, N.Vector3 Turns) Past)? _own;
+
+    /// <summary>
+    /// It goes into the step so that it comes where its own way takes it in the space round the wreck, wherever the wreck will be. (By the wreck's velocity alone it would drift: past one that turns
+    /// once in six seconds, 50 m from its middle, 0.4 m/s outwards.)
+    /// </summary>
+    void Own(PhysicsHost host, float dt)
+    {
+        Body b = Body, holder = b.Frame;
+        _own = null;
+        if (holder == null || holder.Asleep || PhysicsWorld.Carried(b)) return;
+        host.BindingOf(holder)?.Flush(host, dt); // (where that will be is known once it has gone into the step itself)
+        Pose hold = holder.InParent;
+        N.Vector3 middle = b.InParentCenterOfMass, at = hold.Point(middle);
+        N.Vector3 goes = hold.PointVelocity(at) + MathX.Rotate(hold.Rotation, ComVelocity(b)), turns = hold.AngularVelocity + MathX.Rotate(hold.Rotation, b.InParentAngularVelocity);
+        float angle = holder.InParentTurning.Length() * dt;
+        N.Quaternion then = angle > 1e-7f ? N.Quaternion.Normalize(MathX.AxisAngle(N.Vector3.Normalize(holder.InParentTurning), angle) * hold.Rotation) : hold.Rotation;
+        N.Vector3 about = hold.Local(holder.InParentCenterOfMass), will = MathX.Unrotate(then, at + goes * dt - holder.InParentCenterOfMass - holder.InParentComing * dt) + about;
+        N.Vector3 past = (will - middle) / dt, turned = MathX.Unrotate(hold.Rotation, turns - holder.InParentTurning);
+        Rigid.LinearVelocity = past.ToGodot();
+        Rigid.AngularVelocity = turned.ToGodot();
+        _own = ((goes, turns), (past, turned));
+    }
+
+    /// <summary>What the step did to it is its own, and what it did to the wreck round it isn't: a wreck that strikes the ground and turns throws nothing that lies beside its blocks.</summary>
+    internal override void Regain(PhysicsHost host)
+    {
+        if (_own is not var (round, past) || Body.Frame is not { } holder) return;
+        _own = null;
+        Body b = Body;
+        Pose hold = holder.InParent;
+        N.Vector3 goes = round.Goes + MathX.Rotate(hold.Rotation, Rigid.LinearVelocity.ToNumerics() - past.Goes), turns = round.Turns + MathX.Rotate(hold.Rotation, Rigid.AngularVelocity.ToNumerics() - past.Turns);
+        N.Vector3 middle = MathX.Unrotate(hold.Rotation, goes - hold.PointVelocity(hold.Point(b.InParentCenterOfMass)));
+        b.InParentAngularVelocity = MathX.Unrotate(hold.Rotation, turns - hold.AngularVelocity);
+        b.InParentVelocity = middle - N.Vector3.Cross(b.InParentAngularVelocity, b.InParentCenterOfMass - b.InParentPosition);
+        Rigid.LinearVelocity = middle.ToGodot();
+        Rigid.AngularVelocity = b.InParentAngularVelocity.ToGodot();
+    }
+
     public override void Strike(PhysicsHost host)
     {
         if (_shapes != null && Near) Feel(host);
@@ -935,13 +981,17 @@ public sealed class FreeBinding : BodyBinding
 
     public override void Flush(PhysicsHost host, float dt)
     {
+        if (_flushed == host.World.Tick) return;
+        _flushed = host.World.Tick;
         Body b = Body;
         b.InParentComing = b.InParentTurning = N.Vector3.Zero;
+        _own = null;
         _slept = b.Asleep;
         if (b.Asleep) return; // (what would wake it already has: PhysicsWorld.ApplyForces, AddImpulse)
         _awake++;
         _left = (b.InParentPosition, b.InParentRotation);
         if (Rigid.Sleeping) Rigid.Sleeping = false;
+        Own(host, dt);
         Vector3 before = Rigid.LinearVelocity; // read first: an impulse may change it at once
         N.Vector3 weight = b.PendingForceFrom(ForceKind.Gravity);
         Vector3 push = (b.PendingTotalForce - weight).ToGodot(), impulse = b.PendingTotalImpulse.ToGodot();
@@ -962,6 +1012,9 @@ public sealed class FreeBinding : BodyBinding
         bool Little(N.Vector3 force) => slow && force.LengthSquared() < 1e-4f * b.Mass * b.Mass;
     }
 
+    /// <summary>The tick it last went into the step in: what holds it goes first, asked by it.</summary>
+    long _flushed = -1;
+
     /// <summary>Slower than this it hardly moves, m/s.</summary>
     const float Slow = 0.5f;
 
@@ -974,6 +1027,7 @@ public sealed class FreeBinding : BodyBinding
         Rigid.Sleeping = false;
         Rigid.ResetPhysicsInterpolation();
         _hasExpected = false;
+        _own = null;
     }
 
     /// <summary>Starts the engine body off with the core body's motion (spawning a wreck mid-flight).</summary>

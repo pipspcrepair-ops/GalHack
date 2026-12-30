@@ -369,6 +369,13 @@ public sealed class PhysicsWorld
         if (holder != body.Frame) Riding.Move(body, holder);
     }
 
+    /// <summary>
+    /// Whether a body goes the way of what holds it, as all does that stands on it or flies with it. Not so a loose piece that nothing bears up in a wreck the engine tumbles: it is among that
+    /// one's blocks, no more. It keeps its own way in the space round the wreck, whatever the wreck strikes, and it is the air there that it meets.
+    /// </summary>
+    public static bool Carried(Body body) =>
+        body.Frame is { } holder && !(holder.Motion == Motion.Free && body.Motion == Motion.Free && body.Support == Support.None && IsStructure(body));
+
     /// <summary>A structure was put down landed: whose it is, is found at once, as nothing moves it any more.</summary>
     internal void Landing(Body body)
     {

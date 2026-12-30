@@ -121,7 +121,7 @@ public sealed class WeatherBridge : IForceProvider
         }
 
         /// <summary>
-        /// The velocity the air acts against. Riders on a hull: relative to the hull. Flown
+        /// The velocity the air acts against. Riders on a hull: relative to the hull (<see cref="Riding.PastTheAir"/>). Flown
         /// vessels: none, unless a tornado has hold of them. Their handling model's top speed
         /// already is their air resistance, so still air must not slow them (the four numbers stay
         /// true); they feel the wind's own push, ½ρ·CdA·|w|·w, and a tornado's full grip.
@@ -133,7 +133,7 @@ public sealed class WeatherBridge : IForceProvider
                 if (_body.Kind == BodyKind.Vessel && _body.Motion == GalHack.Physics.Motion.Kinematic
                     && _bridge.Forces.PhaseOf(this) != VortexPhase.Caught && _body.Tossed <= 0f)
                     return GVector3.Zero;
-                return Riding.DirectionToWorld(_body.Frame, _body.InParentVelocity).ToGodot();
+                return Riding.PastTheAir(_body).ToGodot();
             }
         }
 
