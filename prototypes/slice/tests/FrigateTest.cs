@@ -282,6 +282,7 @@ public partial class FrigateTest : FocusScene
         Playthrough.Clearing(_game.Zone, _v.Body.WorldPosition.ToGodot(), 90f); // STAGING: the trees and boulders round it felled, for the craft and the laser
         N.Vector3 placed = _v.Body.WorldPosition; // (where PLACE left it: the laser and the crew fly it off again)
         float heading = MathX.Heading(_v.Body.WorldRotation);
+        _asPlaced = _v.Body.InParentRotation;
         string only = Arg("only"); // one of them alone, quickly: a craft's name, laser, or stick
         if (only == "stick")
         {
@@ -341,7 +342,7 @@ public partial class FrigateTest : FocusScene
         string[] cases = Arg("case")?.Split(',') ?? new[] { "placed", "legs", "hover", "orbit" };
         if (cases.Contains("placed"))
         {
-            _v.Controller.PlaceLanded(_v.Body, placed, heading); // STAGING: put back where PLACE left it, as whatever came before may have left it in the air
+            PutBack(placed, heading); // STAGING: put back where PLACE left it, as whatever came before may have left it in the air
             foreach (int x in _drive.Wait(60)) yield return x;
             foreach (int x in Knock("the ship as PLACE left it", false)) yield return x;
         }
@@ -486,6 +487,16 @@ public partial class FrigateTest : FocusScene
     /// <summary>A point of the plan (x to starboard, up, z from the stern to the bow, m) in the world.</summary>
     Vector3 Plan(float x, float y, float z) => At(x - 0.5f, y - 0.5f, 13.5f - z);
 
+    N.Quaternion _asPlaced; // (leaning as PLACE stood it: put back level at that height, it would hang over its slope)
+
+    /// <summary>The ship back where PLACE left it, at rest and leaning as it did.</summary>
+    void PutBack(N.Vector3 placed, float heading)
+    {
+        _v.Controller.PlaceLanded(_v.Body, placed, heading);
+        _v.Body.InParentRotation = _asPlaced;
+        _v.Binding.Teleport();
+    }
+
     /// <summary>
     /// STAGING: the ship put back where PLACE left it, knocked awake as any touch wakes it, and left to come to rest by the game's own rule
     /// (VesselController.Settle), as it lies when a player has landed it: what moves it after that is what is done to it. (Set down by its nearest foot
@@ -493,7 +504,7 @@ public partial class FrigateTest : FocusScene
     /// </summary>
     IEnumerable<int> Settled(N.Vector3 placed, float heading)
     {
-        _v.Controller.PlaceLanded(_v.Body, placed, heading);
+        PutBack(placed, heading);
         foreach (int x in _drive.Wait(60)) yield return x;
         _v.Controller.Wake(_v.Body);
         for (int i = 0; i < 60 * 20 && !_v.Controller.Frozen; i++) yield return 0;
@@ -548,7 +559,7 @@ public partial class FrigateTest : FocusScene
             if (press != 0 && name == "Rover") continue; // (it rides its cushion)
             int ship = _v.Structure.BlockCount;
             if (onLegs) foreach (int x in Settled(placed, heading)) yield return x;
-            else _v.Controller.PlaceLanded(_v.Body, placed, heading); // STAGING: put back where PLACE left it
+            else PutBack(placed, heading); // STAGING: put back where PLACE left it
             foreach (int x in _drive.Wait(60)) yield return x;
             gear.Probe(_game.Zone.Physics, _v.Body);
             GD.Print($"  (measured: {how}, for the {name}: its nearest foot {gear.FootAltitude:F2} m over the ground, holding {gear.Attached})");
