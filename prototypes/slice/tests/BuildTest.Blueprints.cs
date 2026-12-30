@@ -286,6 +286,7 @@ public partial class BuildTest
             var probe = new PlanetSurface.FrameProbe(this);
             double worst = 0, before = 0;
             WholePlacement job = null;
+            RoomReport given = null;
             for (int attempt = 0; attempt < 6 && v == null; attempt++, n++)
             {
                 // Level ground as wide as it is, and you a few metres short of it, facing it: PLACE puts it just ahead.
@@ -320,6 +321,7 @@ public partial class BuildTest
                     yield return 0;
                 }
                 v = job?.Vessel;
+                given = v?.Rooms; // (as it stands up: once its fields come on they are worked out afresh)
                 for (int t = 0; t < 20; t++)
                 {
                     yield return 0;
@@ -349,10 +351,10 @@ public partial class BuildTest
             var others = _game.Zone.Vessels.TakeWhile(o => o != v).Where(o => o.PendingShapes > 0).Select(o => $"{o.Name}'s {o.PendingShapes}").ToList();
             Check(v.PendingShapes == 0 && v.View.Waiting == 0,
                 $"{e.Name}: its collision and look all built ({v.PendingShapes} and {v.View.Waiting} chunks to come{(others.Count > 0 ? $", behind {string.Join(", ", others)}" : "")})");
-            // What a worker made ready of it before it stood is of the blocks it stands with.
-            RoomReport now = GalHack.Structures.Rooms.Detect(v.Structure);
-            Check(v.Rooms.Rooms.Count == now.Rooms.Count && v.Rooms.Sealed.Sum(r => r.Cells.Count) == now.Sealed.Sum(r => r.Cells.Count),
-                $"{e.Name}: the rooms it was given as it stood up are those its blocks make ({v.Rooms.Rooms.Count} of {now.Rooms.Count}, {v.Rooms.Sealed.Sum(r => r.Cells.Count)} of {now.Sealed.Sum(r => r.Cells.Count)} cells sealed)");
+            // What a worker made ready of it before it stood is of the blocks it stands with: the design's own, its fields not on yet.
+            RoomReport now = GalHack.Structures.Rooms.Detect(e.Plan);
+            Check(given.Rooms.Count == now.Rooms.Count && given.Sealed.Sum(r => r.Cells.Count) == now.Sealed.Sum(r => r.Cells.Count),
+                $"{e.Name}: the rooms it was given as it stood up are those its blocks make ({given.Rooms.Count} of {now.Rooms.Count}, {given.Sealed.Sum(r => r.Cells.Count)} of {now.Sealed.Sum(r => r.Cells.Count)} cells sealed)");
             foreach (int x in Moves(e, v)) yield return x;
         }
 
