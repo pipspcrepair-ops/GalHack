@@ -168,7 +168,7 @@ public sealed class Ground
     }
 
     /// <summary>
-    /// The highest of the ground's faces at a column as it stands now: what is drawn there and what collides, for what has to stand on it (<see cref="Top"/>, the density's zero, lies up to 15 cm
+    /// The highest of the ground's faces at a column as it stands now: what is drawn there and what collides, for what has to stand on it (<see cref="Top"/>, the density's zero, lies up to 20 cm
     /// off them on steep broken ground). Negative infinity with no ground under it. x and z wrap.
     /// </summary>
     public float Face(double x, double z)
@@ -176,6 +176,96 @@ public sealed class Ground
         float cx = Wrap(x, Width), cz = Wrap(z, Height);
         return SurfaceColumn.Highest(Store, cx, cz, Natural(cx, cz) + OverNatural, MinChunkY * S, (int)MostClimb) ?? float.NegativeInfinity;
     }
+
+    /// <summary>The same at or under a height, for what is there already, under a rock or in a hollow: down from it, or from inside the ground, the face over it.</summary>
+    public float Face(double x, double z, float from)
+    {
+        float cx = Wrap(x, Width), cz = Wrap(z, Height);
+        return SurfaceColumn.Highest(Store, cx, cz, MathF.Min(from, Most(cx, cz) ?? Natural(cx, cz) + OverNatural), MinChunkY * S, Solid(new Vector3(cx, from, cz)) ? (int)MostClimb : 0) ?? float.NegativeInfinity;
+    }
+
+    /// <summary>
+    /// A height no ground stands over round a column, whatever is dug: the most of the undug surface in its square of the map (<see cref="PlanetTerrainSource.Column"/>), and what a face can stand over
+    /// that; null where nobody has read that square. It rests on digging being all that is ever done to the ground: every edit only takes cells away (<see cref="Remove"/>).
+    /// </summary>
+    public float? Most(double x, double z)
+    {
+        int cx = (int)Math.Floor((Wrap(x, Width) - 0.5) / S), cz = (int)Math.Floor((Wrap(z, Height) - 0.5) / S);
+        return Source.ColumnIfRead(cx, cz)?.Max + OverNatural;
+    }
+
+    /// <summary>
+    /// The same over a rectangle, for asking it of many columns there: how high the ground can stand anywhere in one of the map's squares (<see cref="Most"/>), and over one column (<see cref="At"/>).
+    /// A face over a column lies between the four cells round it, so no higher than the highest of them as they were before any digging; beside a cliff's wall it can stand over them all
+    /// (<see cref="OverNatural"/>). A square nobody has read is read when it is asked. x and z wrap.
+    /// </summary>
+    public readonly struct Bound
+    {
+        /// <summary>What the density's zero can lie over the cells' own heights on open ground, m: rounding.</summary>
+        const float Slack = 0.02f;
+
+        const int P = S + 2; // (a square's heights, and one past it each way)
+        readonly PlanetTerrainSource _source;
+        readonly PlanetTerrainSource.Column[] _squares;
+        readonly int _x, _z, _across;
+
+        internal Bound(PlanetTerrainSource source, float x0, float z0, float x1, float z1, in Bound had)
+        {
+            _source = source;
+            (_x, _z) = (Of(x0), Of(z0));
+            _across = Of(x1) - _x + 1;
+            int deep = Of(z1) - _z + 1;
+            if (had._source == source && (had._x, had._z, had._across, had.Squares) == (_x, _z, _across, _across * deep))
+            {
+                _squares = had._squares;
+                return;
+            }
+            _squares = new PlanetTerrainSource.Column[_across * deep];
+            if (had._source != source) return;
+            for (int i = 0; i < had.Squares; i++)
+                if (had._x + i % had._across - _x is var x and >= 0 && x < _across && had._z + i / had._across - _z is var z and >= 0 && z < deep) _squares[x + _across * z] = had._squares[i];
+        }
+
+        static int Of(float v) => (int)MathF.Floor((v - 0.5f) / S);
+
+        public int Squares => _squares.Length;
+
+        /// <summary>Which of the squares a column is in.</summary>
+        public int Square(float x, float z) => Of(x) - _x + _across * (Of(z) - _z);
+
+        /// <summary>Whether somebody has read that square already.</summary>
+        public bool Read(int square) => (_squares[square] ??= _source.ColumnIfRead(_x + square % _across, _z + square / _across)) != null;
+
+        public float Most(int square) => (_squares[square] ??= _source.ColumnAt(_x + square % _across, _z + square / _across)).Max + OverNatural;
+
+        public float At(float x, float z)
+        {
+            int sx = Of(x), sz = Of(z), i = sx - _x + _across * (sz - _z), k = (int)MathF.Floor(x - 0.5f) - sx * S + 1 + P * ((int)MathF.Floor(z - 0.5f) - sz * S + 1);
+            float[] h = (_squares[i] ??= _source.ColumnAt(sx, sz)).Heights;
+            float a = h[k], b = h[k + 1], c = h[k + P], d = h[k + P + 1], high = MathF.Max(MathF.Max(a, b), MathF.Max(c, d));
+            return high + (high - MathF.Min(MathF.Min(a, b), MathF.Min(c, d)) > PlanetTerrainSource.WallFrom ? OverNatural : Slack);
+        }
+    }
+
+    /// <summary>How high the ground can stand over a rectangle of columns (<see cref="Bound"/>).</summary>
+    /// <param name="had">One asked for before whose squares are likely the same: what was read for it isn't read again, whoever has forgotten it since.</param>
+    public Bound Over(float x0, float z0, float x1, float z1, in Bound had = default) => new(Source, x0, z0, x1, z1, had);
+
+    /// <summary>
+    /// A height the ground of a rectangle is well under, without reading its squares: the most of the undug surface on a lattice over it and a step past it, and what can stand between the lattice's points.
+    /// Hundreds of times cheaper than the squares, and tens of metres too high.
+    /// </summary>
+    public float Rough(float x0, float z0, float x1, float z1)
+    {
+        const int step = PlanetTerrainSource.ReliefStep;
+        float most = float.NegativeInfinity;
+        for (float x = MathF.Floor(x0 / step - 1f) * step; x < x1 + 2f * step; x += step)
+            for (float z = MathF.Floor(z0 / step - 1f) * step; z < z1 + 2f * step; z += step) most = MathF.Max(most, Source.SurfaceHeight(Wrap(x, Width), Wrap(z, Height), step));
+        return most + BetweenPoints;
+    }
+
+    /// <summary>How far the ground can stand over the highest of the points of that lattice round it, m: twice the most found on any of five worlds, 19 m on one of mesas (WreckFallTest measures it).</summary>
+    public const float BetweenPoints = 40f;
 
     /// <summary>Whether anything was dug out of the chunk holding a point or the one under it: a quick look before walking its column down.</summary>
     public bool DugNear(Vector3 p)

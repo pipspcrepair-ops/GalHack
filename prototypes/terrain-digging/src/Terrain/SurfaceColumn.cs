@@ -5,7 +5,7 @@ namespace TerrainDigging.Terrain;
 
 /// <summary>
 /// The height of the ground's faces over one column, from its cells alone: the same triangles <see cref="SurfaceNetsMesher"/> draws there and its collision is made of (their corners and the
-/// way each quad is split are the mesher's own), whether or not the chunk is meshed. The density's zero, asked at the column itself, lies up to 15 cm off them on steep broken ground.
+/// way each quad is split are the mesher's own), whether or not the chunk is meshed. The density's zero, asked at the column itself, lies up to 20 cm off them on steep broken ground.
 /// </summary>
 public static class SurfaceColumn
 {

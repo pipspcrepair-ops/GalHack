@@ -1170,14 +1170,14 @@ public sealed class Playthrough
     /// out, never any less flat, round the whole world. None on it is a SET-UP MISS: never ground that wasn't checked.
     /// Dry over its whole span, or as far round as <paramref name="dry"/> asks (a craft driven off it rides on a pool beside it).
     /// </summary>
-    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f, float dry = 0f)
+    public Vector3 FlatSpot(Vector3 near, float distance, float startAngle = 0f, float spread = 0.35f, float within = float.MaxValue, float span = 5f, float dry = 0f, Func<Vector3, bool> taken = null)
     {
         SurfaceZone zone = Game.Zone;
         var world = zone.Grounds.Of(near);
         float reach = Math.Max(world.Width, world.Height) / 2f; // (past that the rings wrap round onto ground looked at)
         float[] allows = { spread, spread * 2f, spread * 4f };
         var rings = new (Vector3 Ground, float Worst, Vector3 Raw)[96];
-        int looked = 0, wet = 0, rough = 0, taken = 0;
+        int looked = 0, wet = 0, rough = 0, built = 0;
         float least = float.PositiveInfinity;
         for (int first = 0; first / 16 * 6f <= reach; first += rings.Length)
         {
@@ -1202,7 +1202,7 @@ public sealed class Playthrough
                 least = MathF.Min(least, worst);
                 if (worst >= allows[^1]) rough++;
                 else if (!Dry(g, MathF.Max(span, dry))) wet++;
-                else if (!Clear(g, span)) taken++;
+                else if (!Clear(g, span) || taken?.Invoke(g) == true) built++;
                 else rings[k].Worst = worst;
             }
             foreach (float allow in allows)
@@ -1210,7 +1210,7 @@ public sealed class Playthrough
                     if (worst < allow) return Found(g, raw);
         }
         throw new InvalidOperationException($"SET-UP MISS: no flat, dry, clear spot {span:F0} m round anywhere on this world ({distance + reach:F0} m round {near})"
-            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {taken} built on, dug, in a ruin or under something)");
+            + $" (of {looked} looked at: {wet} under water or off the height asked, {rough} rising {allows[^1]:F2} m or more across it (the flattest {least:F2} m), {built} built on, dug, in a ruin or under something)");
     }
 
     /// <summary>Dry all over: every point of a lattice (12 m, closer on a small round) across the round is over the water line and out of the world's water or lava.</summary>

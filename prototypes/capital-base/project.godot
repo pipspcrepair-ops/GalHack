@@ -27,7 +27,7 @@ common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 jolt_physics_3d/limits/max_bodies=20480
 jolt_physics_3d/limits/max_body_pairs=8192
-jolt_physics_3d/limits/max_contact_constraints=8192
+jolt_physics_3d/limits/max_contact_constraints=12288
 
 [rendering]
 

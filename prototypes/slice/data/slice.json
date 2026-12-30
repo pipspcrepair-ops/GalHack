@@ -173,7 +173,8 @@
     "baseFall": 6,
     // The most a landed craft may leave under a foot, m: a share of half its footprint's diagonal, 2 m at most (owner, 27 Dec). One without legs
     // may have as much under its lowest layer. Past it, PLACE says NO LEVEL GROUND AHEAD and a visiting ship looks elsewhere.
-    "craftGap": { "share": 0.2, "least": 0.75, "most": 2 },
+    // Where no spot ahead lets a craft with legs stand level, PLACE turns it to the slope, by so many degrees at most (owner, 27 Dec: "allow the ship to tilt so it can rest on the slope.").
+    "craftGap": { "share": 0.2, "least": 0.75, "most": 2, "turn": 15 },
     "starterBlueprint": "starter.gbp",
     // The BLUEPRINTS tab's starter set, in data/blueprints.
     "library": ["starter.gbp", "rover.gbp", "dart.gbp", "shuttle.gbp", "outpost.gbp", "tank.gbp", "hauler.gbp", "frigate.gbp"],

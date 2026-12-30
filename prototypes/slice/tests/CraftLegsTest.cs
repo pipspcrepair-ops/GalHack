@@ -24,9 +24,9 @@ namespace Slice.Tests;
 /// A landed craft's legs look at the ground again (T4.5). One that lands with nobody near finds no solid ground under its feet; walked up to, every leg is out as far as its own ground is
 /// (--part=walk): the world's own ship where it chose to land and on the most uneven ground it fits, and a sleeper's craft left there, put away and brought back. One that comes down hard
 /// stands back up on its legs once it has settled (--part=drop): five small forms fallen from 3 m and from 9 m, on flat ground and on uneven, one that struck before its legs were out; with
-/// somebody and a crate on its deck; not under a rock, nor without power (--part=held). Twenty parked cost nothing a tick (--part=parked).
+/// somebody and a crate on its deck; not under a rock, nor without power (--part=held). The ground dug from under one, it comes down onto what is left (--part=dug). What it does where nobody is near and no ground is solid, when something there changes (--part=far). Twenty parked cost nothing a tick (--part=parked).
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CraftLegsTest.tscn [-Extra '--seed=N','--type=K','--part=walk|drop|held|parked','--shots=folder'] [-Window]
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/CraftLegsTest.tscn [-Extra '--seed=N','--type=K','--part=walk|drop|held|dug|far|parked','--shots=folder'] [-Window]
 /// </summary>
 public partial class CraftLegsTest : FocusScene
 {
@@ -57,6 +57,8 @@ public partial class CraftLegsTest : FocusScene
             if (first && Part("parked")) foreach (int x in Parked(TestRows.Ours(_game.StarterPlan))) yield return x;
             if (first && Part("drop")) foreach (int x in Dropped()) yield return x;
             if (first && Part("held")) foreach (int x in HeldOrNot()) yield return x;
+            if (first && Part("dug")) foreach (int x in DugAway()) yield return x;
+            if (first && Part("far")) foreach (int x in WithNobodyNear()) yield return x;
             if (visited.Again) foreach (int x in Visited(visited)) yield return x;
             if (first && Part("walk")) foreach (int x in LeftThere(TestRows.Ours(_game.StarterPlan))) yield return x;
             first = false;
@@ -79,6 +81,9 @@ public partial class CraftLegsTest : FocusScene
         public override string ToString() => $"{Out:F2} of {Length:F2} out{(Ground is { } g ? $", its ground {g:F2} down" : ", nothing solid under it")}, its sole {Sole * 100f:F0} cm over the ground";
     }
 
+    /// <summary>What a craft's foot would stand on along a line, all of it in the world: a base whose floor it stands on holds it, and its rays are asked in that one's space.</summary>
+    N3? Footing(Vessel v, N3 from, N3 to) => Zone.Physics.Footing(v.Body, v.Body.IntoParent(from), v.Body.IntoParent(to), out RayHit hit, out _) ? v.Body.OutOfParent(hit.Point) : null;
+
     List<Foot> Feet(Vessel v)
     {
         var feet = new List<Foot>();
@@ -87,11 +92,11 @@ public partial class CraftLegsTest : FocusScene
         {
             GearLeg leg = gear.Leg(i);
             N3 hip = v.Body.WorldPoint(leg.Hip), sole = v.Body.WorldPoint(leg.Hip - N3.UnitY * MathF.Max(0.05f, gear.Reach(i))) - N3.UnitY * Sole;
-            float? ground = Zone.Physics.Footing(v.Body, hip + N3.UnitY * 0.5f, hip - N3.UnitY * 30f, out RayHit hit, out _) ? hip.Y - hit.Point.Y : null;
+            N3? on = Footing(v, hip + N3.UnitY * 0.5f, hip - N3.UnitY * 30f);
             // (On steep broken ground its face lies up to 15 cm under the height the plan gives for the point: Grounds.Top.)
             Vector3 near = new(1f, 6f, 1f);
-            float face = ground != null ? hit.Point.Y : new GroundFaces(Zone, hip.ToGodot() - near, hip.ToGodot() + near).At(hip.X, hip.Z).Where(y => y < hip.Y + 0.5f).DefaultIfEmpty(float.NaN).Max();
-            feet.Add(new(gear.Reach(i), leg.Length, ground, sole.Y - face));
+            float face = on?.Y ?? new GroundFaces(Zone, hip.ToGodot() - near, hip.ToGodot() + near).At(hip.X, hip.Z).Where(y => y < hip.Y + 0.5f).DefaultIfEmpty(float.NaN).Max();
+            feet.Add(new(gear.Reach(i), leg.Length, hip.Y - on?.Y, sole.Y - face));
         }
         return feet;
     }
@@ -109,7 +114,7 @@ public partial class CraftLegsTest : FocusScene
         return s.Blocks().Where(b => s.TypeOf(b.block).Function != "gear").SelectMany(b => s.CellsOf(b.pos, b.block)).Select(c =>
         {
             N3 p = v.Body.WorldPoint(StructureBridge.CellCenter(s, c) - N3.UnitY * half);
-            return Zone.Physics.Footing(v.Body, p + N3.UnitY * 0.5f, p - N3.UnitY * 60f, out RayHit hit, out _) ? p.Y - hit.Point.Y : float.PositiveInfinity;
+            return Footing(v, p + N3.UnitY * 0.5f, p - N3.UnitY * 60f) is { } on ? p.Y - on.Y : float.PositiveInfinity;
         }).DefaultIfEmpty(float.NaN).Min();
     }
 
@@ -295,6 +300,24 @@ public partial class CraftLegsTest : FocusScene
         v.Power.ChargeMJ = v.Power.CapacityMJ;
     }
 
+    /// <summary>
+    /// STAGING: a flat spot so far out for a craft to stand on, level: of a dozen, the first where its legs take up the ground, else the one that leaves
+    /// least under a foot. (A flat spot may step 1.4 m within a craft's reach, a mesa's edge say, and a long craft's feet reach past what is looked at.)
+    /// </summary>
+    Vector3 FlatFor(Structure plan, float off)
+    {
+        var stands = new Standing(plan, new StructureVessel(plan, Zone.Data.Handling).Legs, Zone.Data.Rules.Build.CraftGap);
+        float span = 1.2f * RoughGroundSweep.Reach(plan);
+        (Vector3 At, float Gap)? best = null;
+        for (int k = 0; k < 12 && best is not { Gap: < Standing.Any }; k++)
+        {
+            Vector3 at = Play.FlatSpot(_game.Start, off + 20f * k, 0f, 0.35f, span: span); // (its own ground: a cratered world has none flat for twice that)
+            float gap = stands.Legs.Count == 0 ? 0f : stands.On(Underfoot.Ground(Zone), Basis.Identity, at.X, at.Z)?.Gap ?? float.MaxValue;
+            if (best is not { } b || gap < b.Gap) best = (at, gap);
+        }
+        return best.Value.At;
+    }
+
     /// <summary>Where a craft stands parked on a spot: its origin's height.</summary>
     float Stood(Structure s, Vector3 spot, float heading)
     {
@@ -452,18 +475,21 @@ public partial class CraftLegsTest : FocusScene
     }
 
     /// <summary>STAGING: a crate of 100 kg let down at a point of the world.</summary>
-    Body Crate(N3 at, float side)
+    Body Crate(N3 at, float side) => Crate(Zone, at, side, System.Numerics.Quaternion.Identity, out _);
+
+    internal static Body Crate(SurfaceZone zone, N3 at, float side, System.Numerics.Quaternion turned, out Node3D node)
     {
-        Body b = Zone.Physics.Register(new BodySpec
+        Body b = zone.Physics.Register(new BodySpec
         {
             Kind = BodyKind.Crate, Motion = GalHack.Physics.Motion.Free, Label = "crate", Mass = 100f, DragArea = side * side, Density = 450f,
-            Shape = StuckShape.Box(side), Position = at, Rotation = System.Numerics.Quaternion.Identity,
+            Shape = StuckShape.Box(side), Position = at, Rotation = turned,
         });
         var n = new RigidBody3D { Name = $"Crate{b.Id}", CollisionLayer = Layers.Props, CollisionMask = Layers.PropMask };
         n.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = Vector3.One * side } });
         n.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = Vector3.One * side }, MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("e85d04") } });
-        Zone.AddChild(n);
-        Zone.Host.Bind(b, new FreeBinding(n, b)).Teleport();
+        zone.AddChild(n);
+        zone.Host.Bind(b, new FreeBinding(n, b)).Teleport();
+        node = n;
         return b;
     }
 
@@ -579,7 +605,7 @@ public partial class CraftLegsTest : FocusScene
             Vector3 p = (wide ? middle : foot) + new Vector3(MathF.Cos(a), 0f, MathF.Sin(a)) * (wide ? RoughGroundSweep.Reach(v.Structure) + 6f : 5f);
             return p with { Y = MathF.Max(Zone.Grounds.Natural(p.X, p.Z), foot.Y) + (face is { } deck ? deck.Y - foot.Y + 2f : wide ? 2.5f : 0.9f) };
         }
-        Vector3 mid = wide ? middle with { Y = foot.Y + 2.5f } : foot + Vector3.Up * 0.9f;
+        Vector3 mid = wide ? middle with { Y = face is { } level ? level.Y + 1f : foot.Y + 2.5f } : foot + Vector3.Up * 0.9f;
         Vector3 eye = Eye(new[] { 1, -1, 2, -2, 3, -3, 0 }.MinBy(k => { Vector3 e = Eye(k); return Enumerable.Range(1, 8).Max(i => { Vector3 p = e.Lerp(mid, i / 9f); return Zone.Grounds.Natural(p.X, p.Z) - p.Y; }); }));
         var lamp = new OmniLight3D { Position = eye + Vector3.Up * 1.5f, OmniRange = 22f, LightEnergy = 2.5f }; // (a high latitude's noon is dim)
         Zone.AddChild(lamp);
