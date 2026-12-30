@@ -423,9 +423,9 @@ public sealed class StructureShapes
 
     /// <summary>
     /// The same a piece at a time: the parts still to ask about are in <paramref name="left"/> (the whole hull is part 0) and are left there after <paramref name="most"/> asks. They are
-    /// those of this <see cref="Version"/>: its shapes changed, it is begun again.
+    /// those of this <see cref="Version"/>: its shapes changed, it is begun again. Those furthest <paramref name="first"/>'s way (in the structure's axes) are asked about first.
     /// </summary>
-    public void Near(System.Func<Aabb, bool> by, List<HullShape> into, Stack<int> left, int most = int.MaxValue)
+    public void Near(System.Func<Aabb, bool> by, List<HullShape> into, Stack<int> left, int most = int.MaxValue, Vector3 first = default)
     {
         if (_list.Count == 0)
         {
@@ -446,13 +446,16 @@ public sealed class StructureShapes
             if (p.Count > Few)
             {
                 int halves = p.Halves > 0 ? p.Halves : Halve(at);
-                left.Push(halves + 1);
-                left.Push(halves);
+                int then = first != default && Far(_parts[halves + 1].Box) > Far(_parts[halves].Box) ? 0 : 1;
+                left.Push(halves + then);
+                left.Push(halves + 1 - then);
                 continue;
             }
             for (int i = p.First; i < p.First + p.Count; i++)
                 if (!_sorted[i].Off) into.Add(_sorted[i]);
         }
+
+        float Far(Aabb box) => box.GetCenter().Dot(first) + 0.5f * box.Size.Dot(first.Abs());
     }
 
     /// <summary>Halves a part at the middle of its longest side, the shapes put on the side their own middle is (all on one side: by count), the first time something is by it: gives its first half's place.</summary>
