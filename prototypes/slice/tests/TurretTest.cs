@@ -10,6 +10,7 @@ using GalHack.Testing;
 using Godot;
 using PlanetSurface.Terrain;
 using Slice.Game;
+using Slice.Places;
 using Slice.Player;
 using Slice.Surface;
 using Slice.Vessels;
@@ -40,10 +41,12 @@ public partial class TurretTest : Node
     readonly Stopwatch _clock = Stopwatch.StartNew();
     WildlifePatch _wild;
     readonly HashSet<ulong> _ours = new();
+    readonly HashSet<Town> _peace = new();
 
     /// <summary>
     /// STAGING: only what the scene puts near is near, for the whole run, every frame: any other creature, living or dead, a native
-    /// wandering in or one a patch brings as the sleeper moves, is taken away, so nothing but its own crosses a turret's line.
+    /// wandering in or one a patch brings as the sleeper moves, is taken away, so nothing but its own crosses a turret's line. A
+    /// settlement whose people are hostile is left in peace with us: a turret rightly takes those of them who fight, the closer first.
     /// </summary>
     void Keep()
     {
@@ -53,6 +56,13 @@ public partial class TurretTest : Node
             WildSim sim = _wild.SimAt(i, out _);
             foreach (Creature c in sim.Creatures)
                 if (!c.Removed && !_ours.Contains(c.Born)) sim.Remove(c);
+        }
+        SurfaceZone zone = _game.Zone;
+        foreach (Town t in zone.Places.Towns.Where(t => t.Memory.Mood == PoiGenerator.Gen.Mood.Hostile))
+        {
+            var fight = t.People.Where(t.Hostile).Select(q => { Vector3 at = t.World(q.Pos); return zone.NearestCopy(at, _game.Survivor.WorldFeet).DistanceTo(_game.Survivor.WorldFeet); }).ToList();
+            if (_peace.Add(t)) GD.Print($"  (set-up: a hostile settlement is left in peace with us: {fight.Count} of its {t.People.Count} people would fight, the nearest {(fight.Count > 0 ? $"{fight.Min():F0} m off" : "none")})");
+            t.Memory.Mood = PoiGenerator.Gen.Mood.Peaceful;
         }
     }
 

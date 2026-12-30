@@ -1,0 +1,10 @@
+# The corner under the hull behind the ramp: no bare square corner outside (owner, 31 Dec; craft-design-rules.md, "Avoid bare square corners, outside and in")
+# a row of slopes along the ramp's back, a corner piece at each end, and on along the ramp's port side to the hull's edge; painted as the hull's underside
+block -20..19 0 -34 hardened-plated slope rot=-y+z
+block -21 0 -34 hardened-plated hip-45 rot=-y+z
+block 20 0 -34 hardened-plated hip-45 rot=-y+x
+block -21 0 -36..-35 hardened-plated slope rot=-y-x
+face -21..20 0 -34 -y paint=2b2d42
+face 20 0 -34 -z paint=2b2d42
+face -21 0 -36..-35 -y paint=2b2d42
+face -21 0 -36 -z paint=2b2d42

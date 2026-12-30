@@ -74,7 +74,8 @@ public partial class VehicleGroundTest
         float apart = Mathf.RadToDeg(MathF.Abs(Mathf.Wrap(bike.Yaw - _game.Survivor.Yaw, -MathF.PI, MathF.PI)));
         Check(apart < 3f, $"Survival: let go of Alt, the view eases back onto the bike's heading ({apart:F1}° apart after a second)");
 
-        // A short ride, then F off: beside the bike, which stops where it is left; E at it puts it back in the pack.
+        // A short ride, then F off: beside the bike, which stops where it is left; E at it puts it back in the pack. (Back over the ground it came along: on past it there may be an edge, and it was in the air when F was pressed.)
+        bike.Yaw = _game.Survivor.Yaw = YawOf(-way);
         _game.Controls.Hold(Key.W);
         for (int i = 0; i < 60; i++) yield return 0;
         _game.Controls.Hold(Key.W, false);

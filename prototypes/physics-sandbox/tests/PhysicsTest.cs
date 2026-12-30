@@ -1787,10 +1787,18 @@ public partial class PhysicsTest : Node
         float worstFoot = 0f, shortest = float.MaxValue, longest = 0f;
         float minGround = float.MaxValue, maxGround = float.MinValue;
         int standing = 0;
+        float off = 0f, steepest = 0f;
         for (int i = 0; i < gear.Count; i++)
         {
             if (!gear.Touching(i)) continue;
             standing++;
+            // (the ground's own lean there, by its height a hand's breadth to either side)
+            N.Vector3 at = gear.FootGround[i], facing = gear.FootFacing[i];
+            const float hand = 0.05f;
+            var leans = N.Vector3.Normalize(new N.Vector3(_w.Ground(at.X - hand, at.Z).Y - _w.Ground(at.X + hand, at.Z).Y, 2f * hand, _w.Ground(at.X, at.Z - hand).Y - _w.Ground(at.X, at.Z + hand).Y));
+            static float Degrees(N.Vector3 a, N.Vector3 b) => Mathf.RadToDeg(MathF.Acos(Math.Clamp(N.Vector3.Dot(a, b), -1f, 1f)));
+            off = MathF.Max(off, Degrees(facing, leans));
+            steepest = MathF.Max(steepest, Degrees(leans, N.Vector3.UnitY));
             // Each telescoping leg reaches its own ground: its foot is on it, whatever the others stand on.
             float foot = ship.Body.InParentPoint(gear.Leg(i).Hip).Y - gear.Reach(i) - gear.FootGround[i].Y;
             worstFoot = MathF.Max(worstFoot, MathF.Abs(foot));
@@ -1804,6 +1812,9 @@ public partial class PhysicsTest : Node
             $"landing gear on uneven ground: it comes out by itself, and {standing} of {gear.Count} telescoping legs reach their own ground, " +
             $"{maxGround - minGround:F1} m uneven, out {shortest:F2} to {longest:F2} m, every foot within {worstFoot * 100f:F0} cm of it; attached, it raises Landed and stops simulating" +
             (ship.Vessel.Frozen ? "" : $" (not landed: came out {cameOut}, attached {gear.Attached}, hull on a floor {ship.Body.OnFloor}, let go {letGo}, {ship.Body.InParentVelocity.Length():F2} m/s)"));
+
+        Check(standing >= 2 && steepest > 3f && off < 2f,
+            $"and it knows how the ground leans under each foot, for a shoe drawn lying on it: within {off:F1} degrees of the ground's own lean, {steepest:F1} at the steepest foot");
 
         // And it goes in again by itself as the craft climbs away: there is no button.
         int climb = 0;
