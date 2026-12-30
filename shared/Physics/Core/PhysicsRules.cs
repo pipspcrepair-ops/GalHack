@@ -78,6 +78,9 @@ public sealed class PhysicsRules
 
         /// <summary>And, stopped but still touching it, once it has lasted this long: one that scrapes along and then meets a wall has hit twice. One not stopped yet, its first corner crumpled, may be clear of it for as long, if what it comes down on next stops it the same way. s.</summary>
         public float HitLongest { get; set; } = 0.5f;
+
+        /// <summary>A loose structure is told by the engine what it touches while no face of its box is over this; a bigger one only while it is fast enough to do harm and has more than the ground in its way. m².</summary>
+        public float ToldUnder { get; set; } = 100f;
     }
 
     public sealed class CraterData
