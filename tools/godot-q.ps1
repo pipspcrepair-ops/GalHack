@@ -12,6 +12,8 @@
 # - A run that holds 8 GB or more while the machine has under 8 GB of memory free is stopped, and says so (MEMORY:, exit code 125): one
 #   took 34 of 64 GB on 30 Dec. Each wrapper looks only at the run it started, by its process id; no other Godot is ever looked at or
 #   stopped, so never the owner's game. ($env:GODOT_Q_LEAST_FREE and $env:GODOT_Q_MOST, GB, are for a test of this.)
+# - A run that crashes leaves its memory in $env:GODOT_Q_DUMPS (F:\galhack-dumps on the owner's machine; none where that folder isn't),
+#   written by .NET as it dies and by nothing else: a crash seen once can then be read (31 Dec). The newest four are kept.
 # - Every run plays a world the queue gives it (T1.15): a fresh --seed and the next --type of the kinds (env.ps1: Get-Kinds, Step-Kinds),
 #   each added only when the caller named none (a replay names both; test-all.ps1 names each run's kind).
 # Every lock is a named mutex, so one held by a process that dies is freed automatically.
@@ -80,6 +82,10 @@ while (-not $slot) {
 $env:APPDATA = Join-Path $root (".tools-local\appdata-s" + $slotName.Substring($slotName.Length - 1))
 New-Item -ItemType Directory -Force -Path $env:APPDATA | Out-Null
 Write-Host ("queue: got a slot after {0:N0} s" -f $waited.Elapsed.TotalSeconds)
+# (No space in its path: the program that writes it takes what follows one for another argument, and writes nothing. A caller that set its own keeps it.)
+$dumps = if ($env:GODOT_Q_DUMPS) { $env:GODOT_Q_DUMPS } else { "F:\galhack-dumps" }
+$keeps = -not $env:DOTNET_DbgEnableMiniDump -and $dumps -notmatch '\s' -and (Test-Path $dumps)
+if ($keeps) { $env:DOTNET_DbgEnableMiniDump = "1"; $env:DOTNET_DbgMiniDumpType = "2"; $env:DOTNET_DbgMiniDumpName = Join-Path $dumps "$tree-%p.dmp" }
 try {
     # The run's output goes to files and is echoed as it comes, so an abandoned run keeps its output and is never cut off.
     $o = Join-Path $env:TEMP "q-$PID.out"; $e = Join-Path $env:TEMP "q-$PID.err"
@@ -126,6 +132,10 @@ try {
     }
 }
 finally {
+    if ($keeps) {
+        Remove-Item Env:DOTNET_DbgEnableMiniDump, Env:DOTNET_DbgMiniDumpType, Env:DOTNET_DbgMiniDumpName -ErrorAction SilentlyContinue   # (a caller's next run sets its own)
+        Get-ChildItem $dumps -Filter "*.dmp" | Sort-Object LastWriteTime -Descending | Select-Object -Skip 4 | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
     $slot.ReleaseMutex(); $slot.Dispose()
     $own.ReleaseMutex(); $own.Dispose()
 }

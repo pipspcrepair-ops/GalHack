@@ -37,6 +37,7 @@ public sealed class LandingGear
         _legs = legs;
         _drop = new float[legs.Length];
         FootGround = new Vector3[legs.Length];
+        FootFacing = new Vector3[legs.Length];
         FootFound = new bool[legs.Length];
         FootBody = new Body[legs.Length];
         FootTree = new long[legs.Length];
@@ -88,6 +89,12 @@ public sealed class LandingGear
 
     /// <summary>The surface under each foot at the last probe (valid where <see cref="FootFound"/>).</summary>
     public Vector3[] FootGround { get; }
+
+    /// <summary>
+    /// The way that surface faces (one long, never down through it), for a shoe drawn lying on it: nothing the craft does goes by this. Where the land has no
+    /// face to ask yet, the way it faced before, or the craft's own up.
+    /// </summary>
+    public Vector3[] FootFacing { get; }
     public bool[] FootFound { get; }
 
     /// <summary>The registered body under each foot (a structure's deck), or null for the ground.</summary>
@@ -211,14 +218,16 @@ public sealed class LandingGear
             bool found = world.Footing(body, from, to, out RayHit hit, out long tree);
             Vector3 ground = hit.Point;
             Body on = hit.Body;
+            Vector3 before = FootFound[i] ? FootFacing[i] : up, facing = Vector3.Dot(hit.Normal, up) < 0f ? -hit.Normal : hit.Normal; // (a face wound the wrong way is still stood on)
             bool unsolid = land != null && !land.Solid(body.OutOfParent(hip));
             if (unsolid && land.Meets(body.OutOfParent(from), body.OutOfParent(to), out Vector3 met) && body.IntoParent(met) is var lies && (!found || Vector3.Dot(lies - ground, up) > 0f))
-                (found, ground, on, tree) = (true, lies, null, 0);
+                (found, ground, facing, on, tree) = (true, lies, before, null, 0);
             if (!afresh && (keep || unsolid) && Touching(i) && StillOver(i, hip, up) is { } was && (!found || was < Vector3.Dot(hip - ground, up)))
-                (found, ground, on, tree) = (true, FootGround[i], FootBody[i], FootTree[i]);
+                (found, ground, facing, on, tree) = (true, FootGround[i], before, FootBody[i], FootTree[i]);
             (FootFound[i], FootBody[i], FootTree[i]) = (found, found ? on : null, found ? tree : 0);
             if (!found) continue;
             FootGround[i] = ground;
+            FootFacing[i] = facing;
             _drop[i] = Vector3.Dot(hip - ground, up);
             if (_drop[i] - leg.Length < lowest) (lowest, _under) = (_drop[i] - leg.Length, FootBody[i]);
             contact |= Touching(i);

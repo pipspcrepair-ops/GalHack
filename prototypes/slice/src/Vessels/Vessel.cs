@@ -111,9 +111,25 @@ public sealed partial class Vessel
     /// <summary>The blueprint it is half built from, or null: its own, never a piece's cut off it, and gone for good with its core.</summary>
     public Slice.Construction.HalfBuilt Build;
 
-    /// <summary>Half built, it is still where it was last stood as it grew, not flown off or knocked away.</summary>
-    public bool StandsAsBuilt =>
-        Build is { Done: false } build && Zone.HasGround && Zone.Planet.NearestCopy(Body.WorldPosition.ToGodot(), build.StoodAt).DistanceTo(build.StoodAt) < 0.01f;
+    /// <summary>Slower than this, m/s, what stands on the ground is at rest there, awake or not.</summary>
+    const float Still = 0.1f;
+
+    /// <summary>
+    /// Half built, it stands on the ground as it grows: at rest there on its feet or its hull, wherever that is. Knocked, it comes down onto them a little lower than it was stood, and an edit
+    /// wakes it, so neither its place nor its sleep is asked. Not in flight, not while it moves, and not leaning further than any craft is stood: the weather threw it there, and it lies as it
+    /// is. On another structure it stands so while it is where it was last stood.
+    /// </summary>
+    public bool StandsAsBuilt
+    {
+        get
+        {
+            if (Build is not { Done: false } build || !Zone.HasGround) return false;
+            if (Body.Frame != null || Controller is not VesselController c)
+                return Zone.Planet.NearestCopy(Body.WorldPosition.ToGodot(), build.StoodAt).DistanceTo(build.StoodAt) < 0.01f;
+            bool rests = c.Frozen || c.Settling || (c.Gear is { Attached: true } || Body.OnFloor) && Body.InParentVelocity.Length() < Still;
+            return c.Parked && rests && MathX.Up(Body.WorldRotation).Y > MathF.Cos(Mathf.DegToRad(Zone.Data.Rules.Build.CraftGap.Turn + 0.5f));
+        }
+    }
 
     /// <summary>Half built, it stands on the ground on the lowest blocks it has so far, held as a landed one is.</summary>
     public void StandAsBuilt()
@@ -426,9 +442,9 @@ public sealed partial class Vessel
     /// <param name="drawLater">Its look is drawn over the next frames, within their budget (a big structure set down whole).</param>
     /// <param name="id">the ID it had, put back from its record; 0 for one made now</param>
     /// <param name="turned">The whole of how it is turned, where that is more than its heading (set down on a slope, or put back as it was).</param>
-    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false, N.Quaternion? turned = null)
+    public static Vessel Spawn(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool landed, bool drawLater = false, ulong id = 0, bool stood = false, N.Quaternion? turned = null, Readied ready = null)
     {
-        if (!stood) Building.Legal(s); // (one put back stands as it stood)
+        if (!stood && ready == null) Building.Legal(s); // (one put back stands as it stood, and one readied was looked at then)
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
         {
@@ -452,7 +468,7 @@ public sealed partial class Vessel
         zone.AddChild(hull);
         vessel.HullShapes = new StructureShapes(hull);
         vessel.Binding = zone.Host.Bind(body, new HullBinding(hull, vessel.HullShapes));
-        vessel.Furnish(drawLater);
+        vessel.Furnish(drawLater, ready);
         if (landed) vessel.Controller.PlaceLanded(body, at, heading);
         else vessel.Controller.Place(body, at, heading);
         body.InParentRotation = turned ?? body.InParentRotation;
@@ -465,9 +481,9 @@ public sealed partial class Vessel
     /// A structure in base mode set down on the ground: one fixed body (shared physics' base:
     /// nothing ever moves it, no gravity, wind or rescue), walked on in the zone's own world.
     /// </summary>
-    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0, bool stood = false)
+    public static Vessel SpawnBase(SurfaceZone zone, Structure s, N.Vector3 at, float heading, bool drawLater = false, ulong id = 0, bool stood = false, Readied ready = null)
     {
-        if (!stood) Building.Legal(s);
+        if (!stood && ready == null) Building.Legal(s);
         s.Mode = CoreMode.Base;
         MassProperties mass = MassOf(s);
         Body body = zone.Physics.Register(new BodySpec
@@ -490,7 +506,7 @@ public sealed partial class Vessel
         zone.AddChild(node);
         vessel.HullShapes = new StructureShapes(node);
         vessel.Binding = zone.Host.Bind(body, new FixedBinding(node, vessel.HullShapes));
-        vessel.Furnish(drawLater);
+        vessel.Furnish(drawLater, ready);
         vessel.Binding.Teleport();
         vessel.Attach(zone);
         return vessel;
@@ -545,6 +561,7 @@ public sealed partial class Vessel
         Zone.Host.Draws(Body, new Drawn { Name = Structure.Name.Replace(" ", "") });
         View = new StructureMesh { Name = "View", PowerSource = () => ForceFields.PoweredFor(this), Holds = at => Turrets.Holding(at), ReadoutSource = () => Readouts, DisplaySource = Read, SkySource = () => Zone.Light?.Within(this), AirSource = AirShareAt, Fault = (what, e) => Zone.Fault($"{what}, {Name}", e) };
         Drawn.AddChild(View);
+        if (made?.Rooms.Of != null) (_rooms, _roomsVersion) = made.Rooms; // (its first lamp asks for the air round it)
         View.Setup(Structure, drawLater, made?.Day);
         View.Fx.Airless = () => !Zone.HasAir; // its world's air, not its layer: a vacuum moon's too
         Fx = new VesselFx { Name = "Fx" };
