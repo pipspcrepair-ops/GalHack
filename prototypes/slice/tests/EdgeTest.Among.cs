@@ -86,11 +86,11 @@ public partial class EdgeTest
                 apart[i] = MathF.Max(apart[i], (Goes(one) - Goes(twin) - before[i]).Length());
             }
         }
-        // (In a window, a picture of each with its twin, from outside the wreck: side by side at one height as they should be, and the wreck behind the one.)
+        // (In a window, a picture of each with its twin, from over them: side by side as they should be, the one between the blocks of the wreck.)
         if (FailShots != null)
             for (int i = 0; i < pairs.Count; i++)
             {
-                Vector3 one = Middle(pairs[i].In), twin = Middle(pairs[i].Out), outward = (one - Middle(ring)).Slide(Vector3.Up).Normalized(), look = (one + twin) * 0.5f, eye = look + outward * 26f + Vector3.Up * 4f;
+                Vector3 one = Middle(pairs[i].In), twin = Middle(pairs[i].Out), outward = (one - Middle(ring)).Slide(Vector3.Up).Normalized(), look = (one + twin) * 0.5f, eye = look + outward * 17f + Vector3.Up * 24f;
                 _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
                 foreach (int x in Play.Drive.Wait(3)) yield return x;
                 Shot($"among-{pairs[i].What.Split(' ')[^1]}");
