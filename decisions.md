@@ -30,7 +30,7 @@ Topics: [Start and journey](#start-and-journey) · [Sleepers, death and respawn]
 - **Skill points, not level bands**: points buy tree nodes with prerequisites; spare points are tradeable; finds reveal branches. "reward players skill points" (4 Dec) → §7 "Tech tree"
 - **Gravity by size**: 0.2 g on 8 km worlds and moons, 1 g at 16 km, 2.2 g at 32 km, 5 g at 64 km (22 Nov; the 0.2 and 2.2 g figures are Planning's reading, from Planning's notes) → §8, solar-systems.md §8
 - **A crouched sleeper gets through a 1 m gap** (30 Dec): "We're going to have to update the crouch so it allows through 1m gaps". Today it needs about 1.12 m. Which gaps and how it looks is Planning's reading in the row → §14, root-fix-tasks.md T7.34
-- **The first crouch poses are turned down** (30 Dec, on the 1 m crouch drawn two ways, A and B): "Those crouches all look awful" → root-fix-tasks.md T7.34
+- **Every crouch is always low enough for a 1 m gap, in a better stance, perhaps a crawl** (30 Dec, on the 1 m crouch drawn two ways, A always low, B only when needed): "Those crouches all look awful", then "I'd go A, but we need a better crouch stance. Perhaps a crawl would be better?" → root-fix-tasks.md T7.34
 
 ### Tools, gathering and crafting
 
