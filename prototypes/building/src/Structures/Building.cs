@@ -156,6 +156,9 @@ public static class Building
         return PlaceError.None;
     }
 
+    /// <summary>What stands holds a block at <paramref name="p"/> by a face: the last of <see cref="Check"/>, and the cheapest to ask of thousands of places of which few can.</summary>
+    public static bool Holds(Structure s, Int3 p, in Block b) => Attach(s, p, b) == PlaceError.None;
+
     /// <summary>Whether a block at <paramref name="p"/> shares a face with a neighbour, both sides able to hold there.</summary>
     static PlaceError Attach(Structure s, Int3 p, in Block b)
     {

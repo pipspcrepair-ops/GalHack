@@ -66,12 +66,17 @@ public partial class DarkTest : Node
         foreach (int x in Refreshed()) yield return x;
     }
 
-    /// <summary>Waits till creatures see by a field asked for after now (two may be asked for already).</summary>
+    /// <summary>The longest the sky's light may take to come anew, s: a full machine's workers have taken over five for one job.</summary>
+    const double MostLate = 60;
+
+    /// <summary>Waits till creatures see by a field asked for after now (two may be asked for already), however late a busy machine brings it: what is judged by the one from before says nothing.</summary>
     IEnumerable<int> Refreshed()
     {
         int floods = Light.Floods;
-        for (int i = 0; i < 240 && Light.Floods < floods + 3; i++)
+        var waited = Stopwatch.StartNew();
+        while (Light.Floods < floods + 3)
         {
+            if (waited.Elapsed.TotalSeconds > MostLate) throw new InvalidOperationException($"SET-UP MISS: the sky's light came anew {Light.Floods - floods} times of 3 in {MostLate:F0} s");
             Light.Touch();
             yield return 0;
         }
@@ -425,11 +430,15 @@ public partial class DarkTest : Node
             {
                 if (dx * dx + dz * dz < 18 * 18) continue;
                 float High(float x, float z) => zone.Grounds.NaturalAt(outside.X + dx + x, outside.Z + dz + z).Y;
+                // (All of the wall in the light's field, which is 32 m up and down from the eye: by a cliff the steepest ground lay 47 m under it.)
+                bool In(float x, float z) => Light.Field.Holds(Mathf.FloorToInt(outside.X + dx + x), Mathf.FloorToInt(High(x, z)) - 6, Mathf.FloorToInt(outside.Z + dz + z))
+                    && Light.Field.Holds(Mathf.FloorToInt(outside.X + dx + x), Mathf.FloorToInt(High(x, z)) + 10, Mathf.FloorToInt(outside.Z + dz + z));
+                if (!In(-9f, -9f) || !In(9f, -9f) || !In(-9f, 9f) || !In(9f, 9f)) continue;
                 float over = MathF.Abs(High(5f, 0f) - High(-5f, 0f)) + MathF.Abs(High(0f, 5f) - High(0f, -5f));
                 if (over > steepest && over < 5f) (steepest, slope) = (over, new Vector3(outside.X + dx + 34f, 0f, outside.Z + dz)); // (Set stands it 34 m west of what it is given)
             }
         _slope = slope;
-        if (steepest < 0.5f) throw new InvalidOperationException($"SET-UP MISS: no ground within 50 m slopes under a wall ({steepest:F2} m in ten at the most)");
+        if (steepest < 0.5f) throw new InvalidOperationException($"SET-UP MISS: no ground within 50 m, and in the light's field, slopes under a wall ({steepest:F2} m in ten at the most)");
         foreach (var (turned, up) in new[] { (23f, 0.1f), (23f, 0.6f), (45f, 0.35f), (45f, 0.85f), (68f, 0.1f), (68f, 0.6f), (113f, 0.35f), (113f, 0.85f) })
         {
             foreach (int x in Set(s, slope, turned, up)) yield return x;
