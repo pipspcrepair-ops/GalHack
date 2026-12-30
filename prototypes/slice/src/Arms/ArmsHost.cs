@@ -369,7 +369,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             Sleeper s = Game.Sleepers[si];
             if (s == source || s.Suit.Dead || s.Body.Zone != Zone) continue;
-            Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
+            Vector3 chest = s.Body.WorldOn(1.1f);
             if (ShotPool.InCone(o, nd, cos, cone.Range, chest.ToNumerics()) && !SolidBetween(origin, chest)) HurtSleeper(s, new HitInfo(d.Damage, d.Class, d.Tags, by), origin);
         }
         // The look: short licks of flame thrown along the wedge.
@@ -1208,7 +1208,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             Sleeper s = Game.Sleepers[si];
             if (Array.IndexOf(done, s, 0, count) >= 0 || s.Suit.Dead || s.Body.Zone != Zone) continue;
-            Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
+            Vector3 chest = s.Body.WorldOn(1.1f);
             float d = p.DistanceTo(chest);
             if (d < best && !SolidBetween(p, chest)) { best = d; target = s; bestAt = chest; }
         }

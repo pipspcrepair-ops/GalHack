@@ -180,6 +180,7 @@ public partial class CrouchTest : Node
         // ---- Halfway down, it is met as high as it is drawn; and run at the passage, it gets in ------------------
         foreach (int x in MetAsDrawn(rig)) yield return x;
         foreach (int x in RunAtIt(rig)) yield return x;
+        foreach (int x in FlameAndArc(rig)) yield return x;
 
         // ---- Hops and the jetpack from a crouch ---------------------------------------------------------------
         S.PlaceOutside(rig.Start.ToNumerics());
@@ -396,6 +397,42 @@ public partial class CrouchTest : Node
 
     /// <summary>How near the passage's mouth the key may come, m, for a body on the move to go in without being held up (its round is 0.35 of it).</summary>
     const float Smooth = 0.65f;
+
+    /// <summary>A flame thrown and an arc's jump at them, over a wall a metre high and in the open, standing and crouched: only behind the wall and crouched is one out of both.</summary>
+    IEnumerable<int> FlameAndArc(CrouchRig rig)
+    {
+        Vector3 at = rig.Start + new Vector3(-3f, 0f, 1f), from = new(at.X + 3f, rig.Top + 1.5f, at.Z);
+        GalHack.Arms.WeaponDef thrower = _game.Arms.Table.Get("pressure-thrower");
+        float flamed = 0f;
+        void Dealt(GalHack.Arms.HitKind kind, object thing, float amount) { if (ReferenceEquals(thing, _game.Local)) flamed += amount; }
+        _game.Arms.Dealt += Dealt;
+        foreach (bool wall in new[] { false, true })
+        {
+            StaticBody3D block = null;
+            if (wall)
+            {
+                block = new StaticBody3D { CollisionLayer = GalHack.Physics.Layers.World, CollisionMask = 0, Position = new Vector3(at.X + 0.9f, rig.Top + 0.5f, at.Z) };
+                block.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1f, 1f, 2f) } });
+                _game.Zone.AddChild(block);
+            }
+            foreach (bool low in new[] { false, true })
+            {
+                S.PlaceOutside(at.ToNumerics());
+                Keys.Hold(Key.Ctrl, low);
+                foreach (int x in _drive.Wait(60)) yield return x;
+                flamed = 0f;
+                _game.Arms.FireFrom(thrower, from, S.WorldFeet + Vector3.Up * 0.9f - from, 0f, this);
+                bool arced = _game.Arms.Nearest(from.ToNumerics(), 7f, 0f, Array.Empty<object>(), 0, out object met, out _) && ReferenceEquals(met, _game.Local), safe = wall && low;
+                Check(flamed > 0f == !safe && arced == !safe, $"{(low ? "crouched" : "standing")} {(wall ? "behind a wall a metre high" : "in the open")}, one is {(safe ? "out of" : "in")} a flame's harm and an arc's (flame {flamed:F0}, arc {(arced ? "jumps to them" : "doesn't")})");
+                _game.Local.Suit.Vitals.Health = _game.Local.Suit.Sim.Data.Vitals.Health.Max;
+                foreach (int x in _drive.Wait(20)) yield return x;
+            }
+            block?.QueueFree();
+        }
+        Keys.ReleaseAll();
+        _game.Arms.Dealt -= Dealt;
+        foreach (int x in _drive.Wait(60)) yield return x;
+    }
 
     /// <summary>What solid stands just ahead of the body, -Z (when a walk stops short).</summary>
     string InTheWay()
