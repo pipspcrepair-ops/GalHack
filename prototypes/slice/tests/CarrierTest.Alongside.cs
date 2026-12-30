@@ -41,7 +41,6 @@ public partial class CarrierTest
         foreach (int x in Watch(0.5f)) yield return x; // (their flight models have run by then)
         // Up to speed first, the two together.
         foreach (int x in Watch(5f, () => { Fly(a, cruise); Fly(b, cruise); })) yield return x;
-        int tick = 0;
         N.Vector3 stood = mine.Body.InParentPosition, stands = other.Body.InParentPosition;
         float Between() => N.Vector3.Distance(a.Body.WorldPosition, b.Body.WorldPosition) - 2f * (mouth + Out); // (from the one's end to the other's)
         bool staged = mine.Body.Frame == a.Body && other.Body.Frame == b.Body && Between() > 2f;
@@ -52,17 +51,13 @@ public partial class CarrierTest
             yield return x;
             most = MathF.Max(most, Overlap.Deep(mine, other));
             least = MathF.Min(least, Between());
-            float now = Overlap.Deep(mine, other);
-            if (tick++ % 20 == 0 && Between() < 0.6f || now > 0.05f)
-            {
-                N.Vector3 off = b.Body.WorldPosition - a.Body.WorldPosition;
-                GD.Print($"    TRACE {tick}: {now * 100f:F1} cm in, {Between():F3} apart, a off b {off.X:F3} {off.Y:F2} {off.Z:F3}, a goes {a.Body.WorldVelocity:F2}, b {b.Body.WorldVelocity:F2}; mine at {mine.Body.InParentPosition - stood:F3} goes {mine.Body.InParentVelocity:F2} asleep {mine.Body.Asleep}; other at {other.Body.InParentPosition - stands:F3} goes {other.Body.InParentVelocity:F2} asleep {other.Body.Asleep}");
-            }
             fast = MathF.Max(fast, a.Body.WorldVelocity.Length());
         }
+        N.Vector3 last = b.Body.WorldPosition - a.Body.WorldPosition;
+        float past = MathF.Abs(last.X); // (their noses are pointed: they glance off each other)
         float slid = MathF.Max(N.Vector3.Distance(mine.Body.InParentPosition, stood), N.Vector3.Distance(other.Body.InParentPosition, stands));
         Check(staged && most < 0.05f && least < 0.3f && mine.Body.Frame == a.Body && other.Body.Frame == b.Body,
-            $"two carriers fly side by side at {fast:F0} m/s, a craft standing out of each, and one closes on the other: the craft come up against each other and never into each other (from {began:F1} m apart to {least:F2}; "
+            $"two carriers fly side by side at {fast:F0} m/s, a craft standing out of each, and one closes on the other: the craft come up against each other and never into each other ({began:F1} m apart end to end at first, and in the end {past:F1} m past each other aside; "
             + $"the one {most * 100f:F1} cm in the other at the most; they moved {slid * 100f:F1} cm where they stand)");
         foreach (Vessel v in new[] { mine, other, a, b }) Zone.Remove(v);
         foreach (int x in Play.Drive.Wait(5)) yield return x;

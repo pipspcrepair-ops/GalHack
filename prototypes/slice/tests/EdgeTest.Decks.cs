@@ -43,7 +43,7 @@ public partial class EdgeTest
             if (!staged) Fail($"SET-UP MISS: two craft nose to nose, the other {second}: {v.Name} is held by {holds?.Label ?? "the world"} {holds?.Id}, the other by {its?.Label ?? "the world"} {its?.Id}");
             if (name != "rover") Hang(v); // (a rover floats already)
             N.Vector3 from = v.Body.WorldCenterOfMass, was = other.Body.WorldCenterOfMass;
-            int held = 0, ticks = 0;
+            int held = 0, ticks = 0, brushed = 0;
             float most = 0f;
             float rose = 0f, aside = 0f;
             for (; ticks < 360 && N.Vector3.Distance(v.Body.WorldCenterOfMass, from) < 6f; ticks++)
@@ -51,6 +51,7 @@ public partial class EdgeTest
                 Play.Drive.Pilot.Creep(v, from.ToGodot() + way * 9f, true);
                 yield return 0;
                 if (v.Body.Frame != null) held++;
+                if (v.Body.Frame == other.Body && !Over(v, other)) brushed++;
                 most = MathF.Max(most, Overlap.Deep(v, other));
                 Vector3 off = (v.Body.WorldCenterOfMass - from).ToGodot();
                 (rose, aside) = (MathF.Max(rose, off.Y), MathF.Max(aside, MathF.Abs(off.Dot(way.Cross(Vector3.Up)))));
@@ -64,6 +65,7 @@ public partial class EdgeTest
             Zone.Remove(v);
             Zone.Remove(other);
             foreach (Vessel d in decks) Zone.Remove(d);
+            Check(staged && brushed == 0, $"and flown over the other's nose it is never that one's while its middle is not over it ({name}s, the other {second}: {brushed} of {ticks} ticks)");
             foreach (int x in Play.Drive.Wait(20)) yield return x;
         }
     }
@@ -110,6 +112,14 @@ public partial class EdgeTest
             foreach (Vessel gone in new[] { v, other, pad, beside }) Zone.Remove(gone);
             foreach (int x in Play.Drive.Wait(20)) yield return x;
         }
+    }
+
+    /// <summary>Whether the middle of the one is over the other, in its own axes: it could stand on it there.</summary>
+    static bool Over(Vessel v, Vessel other)
+    {
+        N.Vector3 middle = other.Body.FromWorld(v.Body.WorldCenterOfMass);
+        Aabb box = other.HullShapes.Bounds;
+        return middle.X > box.Position.X && middle.X < box.End.X && middle.Z > box.Position.Z && middle.Z < box.End.Z;
     }
 
     Structure Legless(string name)

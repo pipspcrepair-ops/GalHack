@@ -449,7 +449,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
 
     /// <summary>
     /// What bears it up now that it has moved (<see cref="Body.Support"/>), for the one test of whose it is: what its gear is attached to, or its hull rests on; for a craft on its
-    /// hover plates, what lies under its middle. Off the deck of what holds it, it is over it for a hop yet.
+    /// hover plates, what lies under its middle, whatever its hull touches. Off the deck of what holds it, it is over it for a hop yet.
     /// </summary>
     /// <param name="down">put down landed: what is right under it bears it, gear or no</param>
     void Feel(PhysicsWorld world, Body body, bool down = false)
@@ -457,6 +457,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         float over = GroundDistance - body.Shape.FeetBelowOrigin;
         bool stands = Gear is { Attached: true } || _rest != null || body.Underfoot != null || body.OnFloor || down && over < LandingGear.Touch;
         Body on = Gear is { Attached: true } ? Gear.On(body.Frame) : _rest is var (r, _) ? r : body.Underfoot ?? (down ? _below : null);
+        // (Its plates or its engines hold it up: what its hull touches bears it only where that is under its middle. A nose that brushed another craft's made it that one's, swung about by its every tilt.)
+        bool flown = !down && Gear is not { Attached: true } && (Flight.Seated && Flight.AnyThrust || Hover != null && (Stats.CanLiftOff || Zone.Gravity <= 0f));
+        if (stands && flown && world.HolderFor(on, body) != world.HolderFor(_below, body)) stands = false;
         if (!stands && Hover is { Grounded: true }) (stands, on) = (true, _below);
         Body holder = stands ? world.HolderFor(on, body) : null;
         Clamped = holder != null && (Gear is { Attached: true } || Hover is not { Grounded: true }) && !(Flight.Seated && Flight.AnyThrust);
