@@ -414,7 +414,7 @@ public partial class DarkTest : Node
         SurfaceZone zone = _game.Zone;
         Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Foot\"\ngrid 1m\nmode base\ngravity off\nblock -7..7 0..3 0 iron-plated\nblock 7 4 0 core\n", zone.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"SET-UP MISS: the wall's blueprint doesn't load: {string.Join("; ", errors)}");
-        int seen = 0, dark = 0, metreDark = 0, newDark = 0, steps = 0, metreSteps = 0, metres = 0, black = 0;
+        int seen = 0, dark = 0, metreDark = 0, newDark = 0, steps = 0, metreSteps = 0, metres = 0, black = 0, faces = 0, faceHalf = 0, faceNew = 0;
         float most = 0f, open = 1f;
         // The steepest ground near that a wall can stand on: along it the foot meets the light's metres at every height.
         Vector3 slope = outside;
@@ -477,6 +477,23 @@ public partial class DarkTest : Node
                 for (float x = -7.4f; x <= 7.4f; x += 0.08f) Walk(i => (x, (0.52f + i * 0.01f) * side), 109);
                 for (float z = 0.52f; z <= 1.6f; z += 0.04f) Walk(i => (-7.4f + i * 0.01f, z * side), 1481);
             }
+            // The wall's own faces along the foot, from the ground up, in its own light: half a metre out from one the ground can be all there is.
+            StructureSky own = Light.Field.Insides.Find(q => q.Of == wall).Sky ?? throw new InvalidOperationException("SET-UP MISS: the light's field hasn't the wall in it");
+            foreach (float side in new[] { -1f, 1f })
+                for (int i = 0; i <= 1480; i++)
+                {
+                    float x = -7.4f + i * 0.01f;
+                    Vector3 at = wall.ToWorld(new System.Numerics.Vector3(x, 0f, 0.5f * side));
+                    for (float y = MathF.Max(-0.49f, zone.Grounds.NaturalAt(at.X, at.Z).Y - at.Y + 0.005f); y <= 0.6f; y += 0.01f)
+                    {
+                        var p = new Vector3(x, y, 0.5f * side);
+                        var (light, air) = own.Says(p + new Vector3(0f, 0f, 0.5f * side), new Vector3(0f, 0f, side));
+                        float half = air > 0.002f ? Math.Clamp(light / air, 0f, 1f) : 0f;
+                        faces++;
+                        if (half * half < 0.1f) faceHalf++;
+                        else if (own.Facing(p, new Vector3(0f, 0f, side)) < 0.1f) faceNew++;
+                    }
+                }
             zone.Remove(wall);
             foreach (int x in Refreshed()) yield return x;
         }
@@ -487,6 +504,7 @@ public partial class DarkTest : Node
         Check(newDark == 0, $"no spot of the ground along a wall's foot is black that isn't by the air a metre out alone ({newDark} of {seen})");
         Check(dark * 10 <= metreDark, $"and next to none of it there is black ({dark} spots, {metreDark} by the air a metre out alone)");
         Check(steps < metreSteps, $"and it has fewer sharp steps from light to dark, a tenth and more in a centimetre ({steps}, {metreSteps} by the air a metre out alone)");
+        Check(faceNew == 0 && faces > 1000, $"no spot of the wall's own faces along its foot is black that isn't by the air half a metre out alone ({faceNew} of {faces}; {faceHalf} by that alone)");
         // (PLANNING, 30 December: by the pictures of the darkest spots, soft shade by the wall. Out in the daylight a twentieth is nothing to see.)
         Check(most <= 0.3f, $"and no spot of the ground there is darker than by the air a metre out alone by more than 0.3 ({most:F2} at the most)");
     }

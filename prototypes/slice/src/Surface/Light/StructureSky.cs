@@ -255,6 +255,39 @@ public sealed class StructureSky
     /// <summary>How open a spot in the structure's own metres is, 0 to 1, or null past what it answers for: its box less the outermost cells.</summary>
     public float? OpenAt(Vector3 p) => Holds(p.X / _cell, p.Y / _cell, p.Z / _cell, out _, out _, out _) ? Mean(p / _cell, out _, out _) : null;
 
+    /// <summary>
+    /// How lit its daylight leaves one of its own faces at a spot in its metres, facing <paramref name="n"/>, 0 to 1: the shaders' own sum (BlockMaterials,
+    /// day_at), worked here for whoever has no picture to read it from.
+    /// </summary>
+    public float Facing(Vector3 p, Vector3 n)
+    {
+        var (there, a) = Says(p + n * (0.5f * _cell), n);
+        float lit = a > 0.002f ? Math.Clamp(there / a, 0f, 1f) : 0f;
+        if (a < 0.5f)
+        {
+            var (here, b) = Says(p, n);
+            float own = Mathf.Lerp(a + b > 0.02f ? Math.Clamp((there + here) / (a + b), 0f, 1f) : lit, b > 0.02f ? Math.Clamp(here / b, 0f, 1f) : 0f, Mathf.SmoothStep(0.02f, 0.06f, b));
+            lit = Mathf.Lerp(own, lit, Mathf.SmoothStep(0.02f, 0.5f, a));
+        }
+        return lit * lit;
+    }
+
+    /// <summary>The light its field holds at a spot in its metres for a surface facing <paramref name="n"/>, not shared out over the air there yet, and how much of what is blended there is air.</summary>
+    public (float Light, float Air) Says(Vector3 p, Vector3 n)
+    {
+        Vector3 f = p / _cell, low = f.Floor();
+        float light = 0f, air = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            float cx = low.X + (i & 1), cy = low.Y + ((i >> 1) & 1), cz = low.Z + ((i >> 2) & 1), w = (1f - Math.Abs(f.X - cx)) * (1f - Math.Abs(f.Y - cy)) * (1f - Math.Abs(f.Z - cz));
+            int x = Math.Clamp((int)cx - _min.X, 0, _size.X - 1), y = Math.Clamp((int)cy - _min.Y, 0, _size.Y - 1), z = Math.Clamp((int)cz - _min.Z, 0, _size.Z - 1), at = Index(x, y, z);
+            if (_air[at] == 0) continue;
+            air += w;
+            light += w * (_shown[at * 4] + (_shown[at * 4 + 1] - 128f) * n.X + (_shown[at * 4 + 2] - 128f) * n.Y + (_shown[at * 4 + 3] - 128f) * n.Z) / 255f;
+        }
+        return (light, air);
+    }
+
     /// <summary>Whether something that stops light is at a spot in the structure's own metres.</summary>
     public bool Stops(Vector3 p) => Holds(p.X / _cell, p.Y / _cell, p.Z / _cell, out int x, out int y, out int z) && _air[Index(x, y, z)] == 0;
 
