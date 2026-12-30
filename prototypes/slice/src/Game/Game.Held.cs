@@ -36,7 +36,7 @@ public partial class Game
     const float BesideLooked = 1.2f;
 
     /// <summary>How far a roof is looked for over the chest, m: past the longest gun, stood upright; and how far off the middle, m.</summary>
-    const float RoofLooked = 1.6f, RoofAside = 0.35f;
+    const float RoofLooked = 1.6f, RoofAside = 0.35f, RoofAhead = 0.9f;
 
     /// <summary>
     /// How far it is from the middle of a body to what stands before it at chest height, across its breadth, m. Nothing they hold goes
@@ -57,13 +57,18 @@ public partial class Game
             Vector3 to = -hit.Normal.Slide(up);
             if (to.LengthSquared() < 0.25f) continue; // (a floor or a roof)
             to = to.Normalized();
-            beside[k] = new Vector3(to.Dot(right), to.Dot(ahead), MathF.Max(0.01f, (hit.Point - chest).Dot(to)));
+            float off = MathF.Max(0.01f, (hit.Point - chest).Dot(to)), front = to.Dot(ahead);
+            float opens = 0f;
+            if (front > 0.5f && room > off / front + 0.05f) // (it ends before the middle, which is free past it: the wall beside an opening, a ladder's rail)
+                for (opens = 0.45f; opens > 0.27f && s.Zone.Look(chest + right * (opens * Wildlife.Beside.Side(k)), ahead, off / front + 0.2f, Mask.Solid, out _, s.Aboard);) opens -= 0.05f;
+            beside[k] = new Vector4(to.Dot(right), front, off, opens);
         }
         // The roof over them, over what they hold to either side, and ahead (where no wall is nearer).
         float over = RoofLooked;
-        static bool Free(Vector3 wall) => wall.Z <= 0f || wall.Z > RoofAside + 0.05f;
+        static bool Free(Vector4 wall) => wall.Z <= 0f || wall.Z > RoofAside + 0.05f;
         foreach (Vector3 off in new[] { Vector3.Zero, Free(beside[2]) ? right : Vector3.Zero, Free(beside[3]) ? -right : Vector3.Zero, room > RoofAside + 0.05f ? ahead : Vector3.Zero })
             if (s.Zone.Look(chest + off * RoofAside, up, over, Mask.Solid, out LookHit hit, s.Aboard)) over = MathF.Max(0.01f, hit.Distance);
+        if (room > RoofAhead + 0.05f && s.Zone.Look(chest + ahead * RoofAhead, up, over, Mask.Solid, out LookHit lintel, s.Aboard)) over = MathF.Max(0.01f, lintel.Distance); // (a doorway's lintel, over a bow drawn before it)
         return (room, beside, over < RoofLooked ? (chest - s.WorldFeet).Dot(up) + over : 0f);
     }
 

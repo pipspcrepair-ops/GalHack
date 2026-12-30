@@ -9,8 +9,8 @@ namespace Wildlife;
 /// </summary>
 public sealed partial class HumanRig
 {
-    /// <summary>How far off the ground what is held stays, and off a wall or a roof, m; and how far before that it starts to go upright.</summary>
-    const float GroundClear = 0.1f, WallClear = 0.12f, WallLead = 0.25f;
+    /// <summary>How far off the ground what is held stays, and off a wall or a roof, m; and how far before that it starts to go upright (raised along a wall beside them it goes aside from it first, so far).</summary>
+    const float GroundClear = 0.1f, WallClear = 0.12f, WallLead = 0.25f, Slides = 0.28f, SlideLead = 0.06f, HandWide = 0.1f;
 
     /// <summary>How far the grip itself stays off a wall, m: a hand and a sleeve go beyond it.</summary>
     const float GripClear = 0.21f;
@@ -59,16 +59,54 @@ public sealed partial class HumanRig
     /// </summary>
     float DrawRoom(in Gesture g, float room)
     {
-        if (room == float.MaxValue) return 1f;
+        if (room == float.MaxValue)
+        {
+            (_bowFits, _bowLean) = (true, 0f);
+            return 1f;
+        }
+        BowRoom(g);
         float ahead = Math.Clamp((room - 0.35f) / 0.55f, 0f, 1f);
         for (int k = 0; k < Beside.Ways; k++)
             if (g.Short > 0f && _beside[k].Z > 0f && _beside[k].X > 0.4f) ahead = MathF.Min(ahead, Math.Clamp((_beside[k].Z / _beside[k].X - 0.4f) / 0.25f, 0f, 1f));
-        if (_roof > 0f)
+        return _bowFits ? ahead : 0f;
+    }
+
+    /// <summary>Whether a bow drawn here fits between the walls, the ground and the roof about it, leant over as far as that takes; and how far it leans for them, radians.</summary>
+    bool _bowFits = true;
+    float _bowLean;
+
+    /// <summary>How far a drawn bow's tips stay off what is about them, and the fist on it, m; the furthest it leans from upright, and how fast, radians and radians a second.</summary>
+    const float BowTip = 0.04f, BowFist = 0.15f, BowOver = 1.05f, BowLeans = 4f;
+
+    /// <summary>Where a body 1.8 m tall holds a drawn bow, level (right, up, ahead, from its feet), and its upper limb's way: standing, and crouched.</summary>
+    static readonly Vector3 BowStood = new(0.23f, 1.57f, 0.87f), BowLow = new(0.44f, 0.67f, 0.91f), LimbStood = new(0.08f, 1f, 0f), LimbLow = new(0.5f, 0.87f, 0f);
+
+    /// <summary>Whether there is a lean that brings both ends of a drawn bow clear of what is about it, and the least such. Told from where it is held drawn, not from where it is now: that shifts as it is drawn.</summary>
+    void BowRoom(in Gesture g)
+    {
+        float crouch = Math.Clamp(g.Crouch, 0f, 1f), tall = _f.Height / 1.8f;
+        Vector3 at = BowStood.Lerp(BowLow, crouch) * tall, d = LimbStood.Lerp(LimbLow, crouch).Normalized() * BowLimb;
+        float In(float a)
         {
-            float tall = Mathf.Lerp(0.82f, 0.42f, Math.Clamp(g.Crouch, 0f, 1f)) * _f.Height + g.Long * (g.Short > 0f ? 0.87f : 1f) + WallClear; // (drawn, the bow is up at the shoulder)
-            ahead = MathF.Min(ahead, Math.Clamp((_roof - tall) / 0.1f + 1f, 0f, 1f));
+            Vector3 way = d.Rotated(Vector3.Forward, a);
+            return MathF.Max(MathF.Max(MathF.Max(End(at + way, BowTip), End(at - way, BowTip)), End(at, BowFist)), MathF.Cos(BowOver) * BowLimb - MathF.Abs(way.Y));
         }
-        return ahead;
+        float End(Vector3 p, float off)
+        {
+            float past = off - p.Y;
+            if (_roof > 0f) past = MathF.Max(past, p.Y + off + 0.03f - _roof);
+            for (int k = 0; k < Beside.Ways; k++)
+                if (_beside[k].Z > 0f && Meets(_beside[k], k, p.X, off)) past = MathF.Max(past, p.X * _beside[k].X + p.Z * _beside[k].Y + off - _beside[k].Z);
+            return past;
+        }
+        float best = In(0f), lean = 0f, side = _bowLean < 0f ? -1f : 1f;
+        for (float a = 0.0875f; a < 2f * BowOver && best > 0f; a += 0.0875f)
+        {
+            if (In(side * a) is var one && one < best - 0.001f) (best, lean) = (one, side * a);
+            if (best > 0f && In(-side * a) is var other && other < best - 0.001f) (best, lean) = (other, -side * a);
+        }
+        _bowFits = best < (_bowFits ? 0.03f : 0.005f);
+        _bowLean = _dt > 0f ? Mathf.MoveToward(_bowLean, _bowFits ? lean : 0f, BowLeans * _dt) : lean;
     }
 
     /// <summary>Whether a hand has let go of what it can't reach, and how far it is still on it.</summary>
@@ -92,7 +130,7 @@ public sealed partial class HumanRig
             // (Each wall once, however many ways it is seen.)
             var from = new Vector3(-_beside[k].X, 0f, -_beside[k].Y);
             float more = Near(_beside[k].Z) - MathF.Max(0f, off.Dot(from));
-            if (_beside[k].Z > 0f && more > 0f) off += from * more;
+            if (_beside[k].Z > 0f && _beside[k].W <= 0f && more > 0f) off += from * more;
         }
         _elbowsOff = new Vector3(Ease(_elbowsOff.X, off.X, 14f), 0f, Ease(_elbowsOff.Z, off.Z, 14f));
         return _room = g.Room;
@@ -108,7 +146,7 @@ public sealed partial class HumanRig
     {
         float free = Clear(room);
         for (int k = 0; k < Beside.Ways; k++)
-            if (_beside[k].Z > 0f && _beside[k].X > 0f) free = MathF.Min(free, 1f - Math.Clamp(g.Crouch, 0f, 1f) * _beside[k].X * (1f - Clear(_beside[k].Z)));
+            if (_beside[k].Z > 0f && _beside[k].W <= 0f && _beside[k].X > 0f) free = MathF.Min(free, 1f - Math.Clamp(g.Crouch, 0f, 1f) * _beside[k].X * (1f - Clear(_beside[k].Z)));
         return free;
 
         static float Clear(float wall) => Math.Clamp((wall - 0.4f) / 0.4f, 0f, 1f);
@@ -116,32 +154,47 @@ public sealed partial class HumanRig
 
     /// <summary>
     /// How far a thing at a place (from their middle: right, up as it is drawn, ahead), lying along a way and reaching so far both ways, goes past where it is clear
-    /// of what stands about them, m (under 0: it is clear by that much).
+    /// of what stands about them, m (under 0: it is clear by that much). <paramref name="slides"/>: how far it goes aside from
+    /// a wall at their side that it points along, m, before it turns up.
     /// </summary>
-    float Past(Vector3 at, Vector3 along, float far, float behind)
+    float Past(Vector3 at, Vector3 along, float far, float behind, float slides = 0f)
     {
-        float past = MathF.Max(at.Z + MathF.Max(along.Z * far, -along.Z * behind) + WallClear, at.Z + GripClear) - _room;
+        float past = at.Z + MathF.Max(MathF.Max(along.Z * far, -along.Z * behind) + WallClear, GripClear) - _room;
         if (_roof > 0f) past = MathF.Max(past, 5f * (at.Y + MathF.Max(along.Y * far, -along.Y * behind) + WallClear - _roof)); // (level under it, it needn't turn: only just before it would touch)
-        for (int k = 0; k < Beside.Ways; k++) past = MathF.Max(past, Past(_beside[k], at, along, far, behind));
+        for (int k = 0; k < Beside.Ways; k++) past = MathF.Max(past, Past(k, at, along, far, behind, slides));
         return past;
     }
 
-    static float Past(Vector3 wall, Vector3 at, Vector3 along, float far, float behind)
+    float Past(int k, Vector3 at, Vector3 along, float far, float behind, float slides = 0f)
     {
+        Vector4 wall = _beside[k];
         if (wall.Z <= 0f) return float.MinValue;
-        float lean = along.X * wall.X + along.Z * wall.Y;
-        return at.X * wall.X + at.Z * wall.Y + MathF.Max(MathF.Max(lean * far, -lean * behind) + WallClear, GripClear) - wall.Z;
+        float lean = along.X * wall.X + along.Z * wall.Y, grip = at.X * wall.X + at.Z * wall.Y - wall.Z, past = float.MinValue;
+        if (Meets(wall, k, at.X, 0.06f)) past = grip + GripClear;
+        if (Meets(wall, k, at.X + along.X * far, 0.04f)) past = MathF.Max(past, grip + lean * far + WallClear);
+        if (Meets(wall, k, at.X - along.X * behind, 0.04f)) past = MathF.Max(past, grip - lean * behind + WallClear);
+        if (wall.W > 0f) return slides > 0f ? MathF.Min(past, (Over(wall, k, at, along, far) - slides) * WallLead / SlideLead) : past;
+        float along2 = Mathf.SmoothStep(0.35f, 0.1f, MathF.Abs(lean)) * Mathf.SmoothStep(0.5f, 0.9f, MathF.Abs(wall.X)) * slides;
+        return along2 > 0f ? Mathf.Lerp(past, (past - along2) * WallLead / SlideLead, along2 / Slides) : past;
     }
 
+    /// <summary>How far to a side a thing and its hand reach over the edge of the opening before them, m.</summary>
+    static float Over(Vector4 wall, int k, Vector3 at, Vector3 along, float far) => MathF.Max(at.X * Beside.Side(k) + HandWide, (at.X + along.X * far) * Beside.Side(k) + 0.06f) - wall.W;
+
+    /// <summary>Whether what is so far to their right, and so broad, is before a face, and not before the opening it is the edge of.</summary>
+    static bool Meets(Vector4 wall, int k, float x, float broad) => wall.W <= 0f || x * Beside.Side(k) + broad > wall.W;
+
     /// <summary>Moves a thing straight out of each wall about them that it is in, off the ground and out of the roof.</summary>
-    Vector3 Out(Vector3 at, Vector3 along, float far, float behind)
+    Vector3 Out(Vector3 at, Vector3 along, float far, float behind, float slides = 0f)
     {
+        for (int k = 0; k < Beside.Ways && slides > 0f; k++)
+            if (_beside[k].W > 0f && Past(k, at, along, far, behind) > 0f && Over(_beside[k], k, at, along, far) is > 0f and var over && over < slides) at.X -= over * Beside.Side(k); // (aside, into the opening)
         at.Y += MathF.Max(0f, 0.03f - at.Y - MathF.Min(along.Y * far, -along.Y * behind));
         if (_roof > 0f) at.Y -= MathF.Max(0f, at.Y + MathF.Max(along.Y * far, -along.Y * behind) + WallClear - _roof);
         for (int i = 0; i < 3; i++)
         {
             at.Z -= MathF.Max(0f, at.Z + MathF.Max(MathF.Max(along.Z * far, -along.Z * behind) + WallClear, GripClear) - _room);
-            for (int k = 0; k < Beside.Ways; k++) at -= new Vector3(_beside[k].X, 0f, _beside[k].Y) * MathF.Max(0f, Past(_beside[k], at, along, far, behind));
+            for (int k = 0; k < Beside.Ways; k++) at -= new Vector3(_beside[k].X, 0f, _beside[k].Y) * MathF.Max(0f, Past(k, at, along, far, behind));
         }
         return at;
     }
@@ -171,7 +224,8 @@ public sealed partial class HumanRig
         if (room < float.MaxValue)
         {
             Vector3 at = Own(grip, g, fwd, right), way = new(d.Dot(right), d.Y, d.Dot(fwd));
-            float near = Math.Clamp(Past(at, way, far, behind) / WallLead + 1f, 0f, 1f);
+            float near = Math.Clamp(Past(at, way, far, behind, kind == HoldKind.Bow ? 0f : Slides * Math.Clamp(g.Aim, 0f, 1f)) / WallLead + 1f, 0f, 1f);
+            if (kind == HoldKind.Bow) near = Mathf.Lerp(near, Math.Clamp((at.Z + GripClear - _room) / WallLead + 1f, 0f, 1f), BowDrawn(g)); // (drawn, it is clear of the rest as it leans)
             _upright = _dt > 0f ? Mathf.MoveToward(_upright, near, _dt / UprightSeconds) : near;
             float on = Mathf.SmoothStep(0f, 1f, _upright);
             if (on > 0f)
@@ -277,7 +331,7 @@ public sealed partial class HumanRig
         {
             Vector3 at = Own(h.L, g, fwd, right);
             float wall = at.Z - _room;
-            for (int k = 0; k < Beside.Ways; k++) if (_beside[k].Z > 0f) wall = MathF.Max(wall, at.X * _beside[k].X + at.Z * _beside[k].Y - _beside[k].Z);
+            for (int k = 0; k < Beside.Ways; k++) if (_beside[k].Z > 0f && Meets(_beside[k], k, at.X, 0.06f)) wall = MathF.Max(wall, at.X * _beside[k].X + at.Z * _beside[k].Y - _beside[k].Z);
             h.LW *= Lets(wall + 0.05f, -0.03f, 0f); // (in a place too narrow for it, that end is in the wall)
         }
     }
@@ -287,6 +341,13 @@ public sealed partial class HumanRig
     {
         _letsGo = by > off || _letsGo && by > again;
         return Follow(ref _stillOn, _letsGo ? 0f : 1f);
+    }
+
+    /// <summary>A way, as posed on a body drawn this much shorter, turned about another as it is drawn.</summary>
+    static Vector3 Leant(Vector3 dir, Vector3 about, float s, float by)
+    {
+        Vector3 d = new Vector3(dir.X, dir.Y * s, dir.Z).Normalized().Rotated(new Vector3(about.X, about.Y * s, about.Z).Normalized(), by);
+        return new Vector3(d.X, d.Y / s, d.Z).Normalized();
     }
 
     /// <summary>The way of what stands no steeper than it may under a roof: slanting ahead (0), back (1), or on its way round between them, by the side it is held at.</summary>
@@ -315,7 +376,7 @@ public sealed partial class HumanRig
             float most = MathF.Max(e.Z + sleeve - _room, sleeve - e.Y);
             if (_roof > 0f) most = MathF.Max(most, e.Y + sleeve - _roof);
             for (int k = 0; k < Beside.Ways; k++)
-                if (_beside[k].Z > 0f) most = MathF.Max(most, e.X * _beside[k].X + e.Z * _beside[k].Y + sleeve - _beside[k].Z);
+                if (_beside[k].Z > 0f && Meets(_beside[k], k, e.X, sleeve)) most = MathF.Max(most, e.X * _beside[k].X + e.Z * _beside[k].Y + sleeve - _beside[k].Z);
             return most;
         }
         float straight = In(0f);
@@ -350,6 +411,9 @@ public sealed partial class HumanRig
         return At(turn * on).Normalized();
     }
 
+    /// <summary>How far a bow is drawn where it fits so, 0 to 1 (0 at once where it no longer does).</summary>
+    float BowDrawn(in Gesture g) => _bowFits ? Math.Clamp(g.Aim, 0f, 1f) * _drawRoom : 0f;
+
     /// <summary>Which way round each elbow last went out of a wall (1, -1; 0: neither yet).</summary>
     readonly int[] _elbowWent = new int[2];
 
@@ -358,7 +422,8 @@ public sealed partial class HumanRig
     {
         float far = MathF.Max(0.05f, g.Long), behind = kind == HoldKind.Bow ? far : g.Behind;
         Vector3 d = new Vector3(h.Prop.Basis.Y.X, h.Prop.Basis.Y.Y * (1f - g.Short), h.Prop.Basis.Y.Z).Normalized(), at = Own(h.Prop.Origin, g, fwd, right);
-        Vector3 push = Out(at, new Vector3(d.Dot(right), d.Y, d.Dot(fwd)), far, behind) - at;
+        Vector3 push = Out(at, new Vector3(d.Dot(right), d.Y, d.Dot(fwd)), far, behind, kind == HoldKind.Bow ? 0f : Slides * Math.Clamp(g.Aim, 0f, 1f)) - at;
+        if (kind == HoldKind.Bow) push *= 1f - BowDrawn(g) * (1f - Mathf.SmoothStep(0f, 1f, _upright));
         at += push;
         _gripAt = _gripAt == Vector3.Zero || _dt <= 0f || _upright <= 0f && !_late ? at : _gripAt.MoveToward(at, GripSpeed * _dt);
         _late = _gripAt != at;

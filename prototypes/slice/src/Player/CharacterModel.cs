@@ -260,7 +260,7 @@ public static class CharacterModel
         if (m.Holds.Up) b.Aim = m.HeldAt;
         float wantUp = m.Holds.Up ? 1f : 0f;
         b.Up = b.Held == null ? 0f : eased ? Mathf.MoveToward(b.Up, wantUp, dt / (m.Holds.Up ? RaiseSeconds : LowerSeconds)) : wantUp;
-        bool rungs = m.Ladder, armed = b.Held != null;
+        bool rungs = m.Ladder, armed = b.Held != null, draws = armed && b.Rig.Draws; // (a bow drawn on a ladder has both hands; after it they go back to the rungs)
         b.Rig.Drive(new Gesture
         {
             Feet = Vector3.Up * lift,
@@ -273,7 +273,7 @@ public static class CharacterModel
             AimAt = b.Up > 0f ? b.Aim : null,
             Out = armed,
             Loosed = m.Holds.Empty,
-            OneAway = rungs ? 1f : 0f,
+            OneAway = rungs && !draws ? 1f : 0f,
             Short = 1f - figure.Scale.Y,
             Room = m.Room,
             Beside = m.Beside,
@@ -301,7 +301,7 @@ public static class CharacterModel
         else if (m.Ladder)
         {
             float c = MathF.Tau * b.Walked / (f.LegLength * 1.36f);
-            Grip(b, new Vector3(-0.2f, 1.62f + 0.16f * MathF.Sin(c), -0.38f), new Vector3(0.2f, 1.62f - 0.16f * MathF.Sin(c), -0.38f), armed ? 1 - b.Rig.CarriedBy : -1);
+            Grip(b, new Vector3(-0.2f, 1.62f + 0.16f * MathF.Sin(c), -0.38f), new Vector3(0.2f, 1.62f - 0.16f * MathF.Sin(c), -0.38f), !armed ? Both : draws ? Neither : 1 - b.Rig.CarriedBy);
         }
         else if (b.Flown > 0.01f && foot0 >= 0 && foot1 >= 0)
         {
@@ -337,11 +337,13 @@ public static class CharacterModel
     }
 
     /// <summary>Re-reaches both arms from their shoulders to two hand holds, in the figure's frame; or one alone (0 left, 1 right), the other holding something else.</summary>
+    const int Both = -1, Neither = 2;
+
     static void Grip(Body b, Vector3 left, Vector3 right, int one)
     {
         Basis torso = b.Rig.Pose[b.Rig.Layout.Pieces.FindIndex(p => p.Name == "body")].Basis;
         for (int i = 0; i < 2; i++)
-            if (one < 0 || i == one) Sitter.Reach(b.Rig, i, i == 0 ? left : right, (torso.Z * 0.4f + Vector3.Down * 0.6f + torso.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized());
+            if (one == Both || i == one) Sitter.Reach(b.Rig, i, i == 0 ? left : right, (torso.Z * 0.4f + Vector3.Down * 0.6f + torso.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized());
     }
 
     /// <summary>Re-reaches both legs from their hips to two footholds, in the figure's frame.</summary>

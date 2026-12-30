@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using GalHack.Arms;
 using GalHack.Physics.Engine;
 using Godot;
 using Slice.Items;
 using Slice.Player;
+using Wildlife;
 using WeatherKind = Weather.Model.WeatherKind;
+using Slice.Surface;
 
 namespace Slice.Tests;
 
@@ -171,6 +174,7 @@ public sealed partial class Staging
                 }
             corner.QueueFree();
         }
+        if (parts.Contains("hands")) b.Suit.Sim.Player.Gear.HelmetOn = true; // (the same whatever parts ran before)
         if (parts.Contains("hands")) // (the crouched hand close up, from the same spots whatever it does)
             foreach (var (item, up, look, from) in new[]
                      {
@@ -187,6 +191,34 @@ public sealed partial class Staging
                 foreach (int x in Holding(item, true, up, false, 4)) yield return x;
                 Save($"hands-{item}-{(up ? "up" : "low")}-{(MathF.Abs(from.Z) > MathF.Abs(from.X) ? "front" : "side")}");
             }
+        if (parts.Contains("door")) // (raised: walked up to an open door 2 m wide, in it, and at the wall beside it; the bow and the drill before one 1 m wide too)
+        {
+            Vector3 clear = Play.FlatSpot(at, 30f, span: 14f);
+            CrouchRig pad = CrouchRig.Build(_game, clear);
+            var (wall, doors, near, _) = HeldSeenTest.Doorways(_game.Zone, pad.Start with { Y = pad.Top });
+            foreach (int x in _drive.Wait(30)) yield return x;
+            foreach (var (item, name, x0, z0, from) in new[]
+                     {
+                         ("line-rifle", "before", doors[1], near + 0.5f, new Vector3(1f, 0.12f, 0.55f)), ("line-rifle", "in", doors[1], near - 0.5f, new Vector3(0.8f, 0.12f, -1f)), ("line-rifle", "beside", doors[1] - 2f, near + 0.5f, new Vector3(1f, 0.12f, 0.55f)),
+                         ("line-rifle", "before1", doors[0], near + 0.5f, new Vector3(1f, 0.12f, 0.55f)), ("mining-drill", "before1", doors[0] + 0.1f, near + 0.5f, new Vector3(1f, 0.12f, 0.55f)),
+                         ("hunting-bow", "before1", doors[0], near + 0.5f, new Vector3(1f, 0.12f, 0.55f)), ("hunting-bow", "before", doors[1], near + 0.5f, new Vector3(1f, 0.12f, 0.55f)),
+                         ("hunting-bow", "behind", doors[1], near + 0.5f, new Vector3(0.25f, 0.12f, 1f)),
+                     })
+            {
+                // (Walked there, and pictured as they come to it.)
+                Stand(new Vector3(x0, pad.Top + 0.05f, z0 + 1.6f), 0f);
+                for (int i = 0; i < 240 && b.Body.WorldFeet.Z > z0; i++)
+                {
+                    foreach (int x in Holding(item, false, true, true, 1)) yield return x;
+                    Vector3 mid = new(x0, pad.Top + 0.95f, z0 - 0.35f);
+                    _game.FixedCamera = new Transform3D(Basis.LookingAt(-from.Normalized(), Vector3.Up), mid + from.Normalized() * 2.5f);
+                }
+                foreach (int x in Holding(item, false, true, false, 25)) yield return x;
+                Save($"door-{item}-{name}");
+                GD.Print($"(held view: {item} {name}: {b.Body.WorldFeet.Z - near:F2} m before the wall's face, room {b.Room:F2}, beside {string.Join(' ', Enumerable.Range(0, Wildlife.Beside.Ways).Select(k => $"{b.Beside[k].Z:F2}"))})");
+            }
+            b.Holds = default;
+        }
         if (parts.Contains("ladder"))
         {
             b.Holds = default;
@@ -201,8 +233,54 @@ public sealed partial class Staging
             float cell = wall.Grid.CellSize;
             var v = Slice.Vessels.Vessel.SpawnBase(_game.Zone, wall, (at + new Vector3(4f, cell * 0.5f, 0f)).ToNumerics(), 0f);
             foreach (int x in _drive.Wait(60)) yield return x;
+            string arrows = _game.Arms.Table.OfItem("hunting-bow").Ammo;
+            _game.Pack.Add(arrows, 60); // (an arrow on the string)
+            GD.Print($"(held view: {_game.Pack[arrows]} {arrows} in the pack)");
             Survivor me = _game.Survivor;
             Vector3 foot = v.Body.InParentPoint(new System.Numerics.Vector3(0f, -0.4f, -0.4f) * cell).ToGodot(), into = v.Body.InParentPoint(new System.Numerics.Vector3(0f, -0.4f, 1f) * cell).ToGodot() - foot;
+            void Told(string what)
+            {
+                Sleeper l = _game.Local;
+                string near = string.Join(' ', Enumerable.Range(0, Wildlife.Beside.Ways).Select(k => $"{Wildlife.Beside.Degrees[k]:F0}:{l.Beside[k].Z:F2}"));
+                Vector3 way = CharacterModel.HeldOf(_game.Figure) is { } h && _game.SeenMuzzle(l) is Vector3 tip ? (tip - me.WorldOn(1.4f)) : default;
+                GD.Print($"(held view: {what}: room ahead {l.Room:F2} m, roof {l.Roof:F2} over the feet, beside {near}; its muzzle {way.Dot(into.Normalized()):F2} on toward the wall, {way.Y:F2} over 1.4 m)");
+            }
+            foreach (string item in parts.Contains("looks") ? new[] { "tack-pistol", "hunting-bow" } : []) // (the ladder whole: the pistol up, and the bow drawn, looking out to the side, back over the shoulder, and at the rungs)
+            {
+                if (_game.Pack[item] == 0) _game.Pack.Add(item, 1);
+                foreach (int x in CoreScanStage.Hold(Play, item, _ => { })) yield return x;
+                for (int i = 0; i < 600 && item == "hunting-bow" && !(_game.Local.Guns.InHand is { Loaded: > 0, Reloading: false }); i++) { Live(); _game.Controls.PrimaryPressed = i == 0; yield return 0; } // (a pull nocks one; it stays on the string while the button is only held)
+                me.PlaceOutside((foot + Vector3.Up * 0.05f).ToNumerics());
+                for (int i = 0; i < 90; i++)
+                {
+                    Live();
+                    _drive.Face(me.WorldEye() + into * 4f);
+                    _game.Controls.Hold(Key.W, me.WorldFeet.Y < foot.Y + 1.2f);
+                    yield return 0;
+                }
+                _game.Controls.ReleaseAll();
+                Vector3 on = into.Normalized(), out_ = on.Cross(Vector3.Up);
+                foreach (var (name, look) in new[] { ("right", out_), ("left", -out_), ("rear", -on), ("half", (out_ - on).Normalized()) })
+                {
+                    foreach (var (view, from) in new[] { ("a", (out_ - on * 0.8f).Normalized()), ("b", (-out_ - on * 0.8f).Normalized()) })
+                    {
+                        for (int i = 0; i < 40; i++)
+                        {
+                            Live();
+                            _drive.Face(me.WorldEye() + look * 4f);
+                            Vector3 mid = me.WorldFeet + Vector3.Up * 0.95f;
+                            _game.FixedCamera = new Transform3D(Basis.LookingAt(-from, Vector3.Up), mid + from * 2.6f + Vector3.Up * 0.1f);
+                            _game.Controls.Primary = true;
+                            yield return 0;
+                        }
+                        Save($"looks-{item}-{name}-{view}");
+                        if (item == "hunting-bow") GD.Print($"(held view: bow {name}-{view}: {_game.Pack[arrows]} {arrows} in the pack, {_game.Local.Guns.InHand?.Loaded} on the string, {(_game.Local.Guns.InHand is { Reloading: true } ? "nocking" : "not nocking")}, {_game.Local.Holds}, {(CharacterModel.RigOf(_game.Figure).Drawn ? "drawn" : "not drawn")})");
+                    }
+                    Told($"on the whole ladder, {item}, looking {name}, {me.Legs.Climb}");
+                }
+                _game.Controls.Primary = false;
+                foreach (int x in _drive.Wait(20)) yield return x;
+            }
             foreach (string item in few.Append("tack-pistol"))
             {
                 if (_game.Pack[item] == 0) _game.Pack.Add(item, 1);
@@ -223,11 +301,94 @@ public sealed partial class Staging
                         for (int i = 0; i < 25; i++) { Live(); Look(_game.Local, false, from); if (up) _game.Controls.Primary = true; yield return 0; }
                         Save($"ladder-{item}-{(up ? "fires" : "climbs")}-{name}");
                     }
+                    if (up) Told($"on the ladder, {item} up, facing the wall");
                     _game.Controls.Primary = false;
                 }
                 GD.Print($"(held view: on the ladder with {item}: climbing {me.Legs.Climb}, {me.WorldFeet.Y - foot.Y:F2} m up)");
                 foreach (int x in _drive.Wait(20)) yield return x;
             }
+        }
+        if (parts.Contains("flame")) // (another sleeper's, at their record; then a raider's, by the game's own fight)
+        {
+            b.Suit.Sim.Player.Gear.HelmetOn = false; // (the same whatever parts ran before)
+            const string Thrower = "pressure-thrower";
+            WeaponDef thrower = _game.Arms.Table.OfItem(Thrower);
+            foreach (bool low in new[] { false, true })
+            {
+                Stand(at, 0f);
+                foreach (int x in Holding(Thrower, low, true, false, 50)) yield return x;
+                Look(b, low, new Vector3(1f, 0.05f, 0f));
+                _game.FixedCamera = _game.FixedCamera.Value.Translated(new Vector3(1.1f, 0.1f, -1.2f));
+                int t = 0;
+                foreach (int x in Holding(Thrower, low, true, false, 40))
+                {
+                    if (t++ % 5 == 0) _game.Arms.Fire(b, thrower, 1);
+                    yield return x;
+                    if (t is 30 or 38) Save($"flame-sleeper-{(low ? "crouch" : "stand")}-{t}");
+                }
+            }
+            b.Holds = default;
+            WildlifePatch patch = _game.Zone.Wildlife;
+            patch.Frozen = false;
+            Species kind = patch.Life.People.Person(Hash.Of(patch.Life.World.Seed, 911), PersonRole.Raider, Occupancy.Raider);
+            kind.Figure.Prop = Thrower;
+            Vector3 foe = Play.FlatSpot(at, 45f, span: 10f), prey = _game.Zone.Grounds.NaturalAt(foe.X, foe.Z + 3.6f); // (on the bare ice: the pad is no ground of theirs)
+            Stand(prey, 0f);
+            _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(foe.X - 9f, foe.Z + 9f) + Vector3.Up * 0.1f).ToNumerics());
+            List<Creature> band = PutBand(patch.Sim, kind, patch.PatchLocal(foe), 1);
+            foreach (Creature more in band.Skip(1)) more.Removed = true;
+            Creature raider = band[0];
+            raider.Herd.Party.Temper.Stance = Stance.Hostile;
+            raider.Herd.Home = raider.Herd.Goal = raider.Position;
+            raider.Herd.GoalTimer = 1e9f;
+            b.Body.WantCrouch = false;
+            int fired = 0;
+            void Fired(object by, Vector3 muzzle) { if (by == raider) fired++; }
+            _game.Arms.OtherFired += Fired;
+            for (int i = 0, saved = 0, since = 99, was = 0; i < 60 * 40 && saved < 12; i++)
+            {
+                Live();
+                raider.Health = MathF.Max(raider.Health, 50f);
+                Vector3 chest = patch.WorldOf(raider) + Vector3.Up * 1.1f, line = (b.Body.WorldFeet + Vector3.Up * 1.1f - chest) with { Y = 0f }, off = line.Normalized().Cross(Vector3.Up).Normalized(), mid = chest + line.Normalized() * 1.3f;
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(-off, Vector3.Up), mid + off * 3.2f + Vector3.Up * 0.1f);
+                yield return 0;
+                since = fired > was ? 0 : since + 1;
+                was = fired;
+                if (since is 3 or 6 or 9 or 12) Save($"flame-raider-{++saved}");
+            }
+            _game.Arms.OtherFired -= Fired;
+            GD.Print($"(held view: the raider fired {fired} times, {raider.State})");
+        }
+        if (parts.Contains("states")) // STAGING: a figure posed by hand floating and swimming, as Game.PoseFigure lays a swimmer; then another sleeper killed, a rifle in hand
+        {
+            Node3D doll = CharacterModel.Build();
+            _game.AddChild(doll);
+            foreach (bool swims in new[] { false, true })
+                foreach (string item in new[] { "line-rifle", "hunting-bow" })
+                    foreach (bool up in new[] { false, true })
+                    {
+                        Transform3D place = new(Basis.Identity, at + new Vector3(-3f, 1.2f, 0f));
+                        if (swims) place *= new Transform3D(Basis.Identity, Vector3.Up * 1.1f) * new Transform3D(new Basis(Vector3.Right, -1.2f), Vector3.Zero) * new Transform3D(Basis.Identity, Vector3.Down * 1.1f);
+                        doll.GlobalTransform = place;
+                        Vector3 aim = at + new Vector3(-3f, 2.8f, -20f), mid = at + new Vector3(-3f, 2.2f, 0f);
+                        for (int i = 0; i < 60; i++)
+                        {
+                            CharacterModel.Drive(doll, new SleeperMotion { Swimming = swims, Floating = !swims, Holds = new HeldSight(item, up, At: aim), HeldAt = place.AffineInverse() * aim, Weapon = _game.Arms.Table.OfItem(item) }, null, 99f, 1f / 60f); // (not on main)
+                            _game.FixedCamera = new Transform3D(Basis.LookingAt(Vector3.Left, Vector3.Up), mid + Vector3.Right * 2.6f);
+                            yield return 0;
+                        }
+                        Save($"state-{(swims ? "swim" : "float")}-{item}-{(up ? "up" : "low")}");
+                    }
+            doll.QueueFree();
+            Stand(at, 0f);
+            foreach (int x in Holding("line-rifle", false, true, false, 40)) yield return x;
+            b.Suit.Vitals.Health = 0;
+            for (int i = 0; i < 180; i++) { _game.Suit.Vitals.Health = max; yield return 0; }
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(new Vector3(-1f, -1.1f, 0f).Normalized(), Vector3.Up), at + new Vector3(2f, 2.3f, 0f));
+            yield return 0;
+            yield return 0;
+            GD.Print($"(held view: dead {b.Suit.Dead})");
+            Save("state-corpse");
         }
         _game.FixedCamera = null;
     }

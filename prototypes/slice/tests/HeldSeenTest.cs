@@ -23,7 +23,8 @@ namespace Slice.Tests;
 ///   and the arms are their own length; nothing held goes under the ground they stand on, and a bow's string runs from tip to tip.
 /// - Stood against a wall, in a corner, at one or in a low passage, standing or crouched, nothing held goes into it, its grip stays in the fist, and the body is no deeper than with empty hands; an arrow and a bullet loosed there leave when, whence and whither they do in the open.
 /// - The flash, the rounds and a tool's beam leave the muzzle drawn. Up on the tick the trigger is pressed, down a while after.
-/// - On a ladder both hands are on the rungs; with the trigger pressed the gun is in the right hand, the left on the rung (a bow in the left, the right on the rung).
+/// - On a ladder both hands are on the rungs; with the trigger pressed the gun is in the right hand, the left on the rung (a bow in the left, the right on the rung, unless there is room to draw it).
+/// - Before an open door and in it what is raised points through it along the shot; under a low roof a drawn bow leans clear of it.
 /// - Another sleeper's figure goes by its own record, whatever the first one holds.
 /// - A figure with nothing changed in its hand draws nothing anew.
 ///
@@ -89,6 +90,8 @@ public partial class HeldSeenTest : Node
         foreach (int x in Follows(b)) yield return x;
         foreach (int x in Fires()) yield return x;
         foreach (int x in Works()) yield return x;
+        foreach (int x in BeforeAnOpening(b)) yield return x;
+        foreach (int x in UnderARoof(b)) yield return x;
         foreach (int x in OnALadder()) yield return x;
         _game.QueueFree();
         yield return 0;
@@ -138,6 +141,62 @@ public partial class HeldSeenTest : Node
         Transform3D into = held.Holder.GetParent<Node3D>().Transform * held.Holder.Transform;
         Vector3 grip = by == 1 && GunHands.Has(drawing) ? GunHands.HeldAt(drawing)[0].At : item == "scanner" ? new Vector3(0f, -0.055f, 0.016f) : into.AffineInverse() * rig.CarriedAt.Origin; // (a bow is had by its middle: the row has its string)
         return (into.AffineInverse() * rig.HoldOf(by)).DistanceTo(grip) * into.Basis.X.Length();
+    }
+
+    /// <summary>
+    /// A bow drawn crouched under a low roof, 1.2 m and 1.5 m high and open all round: it is drawn, leant over as far as that takes, and neither it nor the body is in the roof
+    /// further than anything may be where there is little room.
+    /// </summary>
+    IEnumerable<int> UnderARoof(Sleeper b)
+    {
+        GD.Print("-- a bow drawn under a low roof --");
+        CrouchRig pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 80f, span: 10f));
+        _game.Survivor.PlaceOutside((pad.Start + Vector3.Back * 3f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        float open = 0f, stood = 0f;
+        foreach (float high in new[] { 0f, 1.5f, 1.2f })
+        {
+            Aabb roof = new(new Vector3(pad.Start.X - 1.6f, pad.Top + high, pad.Start.Z - 1.6f), new Vector3(3.2f, 0.4f, 3.2f));
+            StaticBody3D slab = null;
+            if (high > 0f)
+            {
+                slab = new StaticBody3D { CollisionLayer = GalHack.Physics.Layers.World, CollisionMask = 0, Position = roof.GetCenter() };
+                slab.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = roof.Size } });
+                _game.Zone.AddChild(slab);
+            }
+            float held = 0f, body = 0f, least = 9f, lean = 0f;
+            string what = "";
+            int seen = 0;
+            b.Body.PlaceOutside((pad.Start with { Y = pad.Top + 0.05f }).ToNumerics());
+            (b.Body.Yaw, b.Body.Pitch, b.Body.WantCrouch, b.Body.Legs.Move) = (0f, 0f, true, default);
+            for (int i = 0; i < Settles + Sways * SwayTicks; i++)
+            {
+                if (i >= Settles && (i - Settles) % SwayTicks == 0) CharacterModel.SwayTo(_game.FigureOf(b), (i - Settles) / SwayTicks / (float)Sways);
+                b.Holds = new HeldSight("hunting-bow", true, At: b.Body.WorldEye() + b.Body.WorldLook() * 20f);
+                yield return 0;
+                if (i < Settles || (i - Settles) % SwayTicks < SwayTicks - 2) continue;
+                Node3D figure = _game.FigureOf(b);
+                HumanRig rig = CharacterModel.RigOf(figure);
+                least = MathF.Min(least, rig.HoldOf(0).DistanceTo(rig.HoldOf(1)));
+                lean = MathF.Max(lean, Mathf.RadToDeg((figure.GlobalTransform * rig.CarriedAt).Basis.Y.AngleTo(Vector3.Up)));
+                foreach (Node n in figure.FindChildren("*", nameof(MeshInstance3D), owned: false))
+                {
+                    if (n is not MeshInstance3D { Mesh: Mesh mesh } m || !m.IsVisibleInTree()) continue;
+                    float deep = 0f;
+                    for (int k = 0; k < mesh.GetSurfaceCount() && high > 0f; k++)
+                        foreach (Vector3 v in mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array()) deep = MathF.Max(deep, Deep(roof, m.GlobalTransform * v));
+                    if (m.GetParent().Name != "Drawn") { seen++; held = MathF.Max(held, deep); }
+                    else if (deep > body) (body, what) = (deep, PartOf(m.Name));
+                }
+            }
+            slab?.QueueFree();
+            yield return 0;
+            if (high == 0f) { (open, stood) = (least, lean); continue; }
+            Check(b.Body.Crouched && open > 0.5f && least > open - 0.05f, $"hunting-bow, crouched under a roof {high:F1} m high: drawn as in the open (the hands {least * 100f:F0} cm apart, {open * 100f:F0} in the open; it leans {lean:F0} degrees, {stood:F0} in the open)");
+            Check(seen > 0 && held < Close.Held, $"hunting-bow, crouched under a roof {high:F1} m high: none of it in the roof ({held * 1000f:F0} mm at most; {Close.Held * 1000f:F0} allowed)");
+            Check(body < Close.Body, $"hunting-bow, crouched under a roof {high:F1} m high: nor the body ({body * 1000f:F0} mm at most, {what}; {Close.Body * 1000f:F0} allowed)");
+        }
+        (b.Body.WantCrouch, b.Holds) = (false, default);
     }
 
     // ---- In the fist ------------------------------------------------------------------------------------
@@ -633,6 +692,97 @@ public partial class HeldSeenTest : Node
         }
     }
 
+    // ---- Before an opening ------------------------------------------------------------------------------
+
+    /// <summary>How far what is raised may point off the way to where the shot goes, degrees.</summary>
+    const float Points = 8f;
+
+    /// <summary>The mining drill's, raised in a door 1 m wide, degrees (COORDINATOR, 31 Dec): carried the furthest out of all; to be looked at again with the 0.95 m drills.</summary>
+    const float DrillInADoor = 20f;
+
+    /// <summary>How far off the way to where they aim a thing raised is drawn to point, degrees.</summary>
+    static float OffTheShot(Node3D figure, Vector3 aim)
+    {
+        if (CharacterModel.HeldOf(figure) == null) return 180f;
+        Transform3D at = figure.GlobalTransform * CharacterModel.RigOf(figure).CarriedAt;
+        return Mathf.RadToDeg(at.Basis.Y.AngleTo(aim - at.Origin));
+    }
+
+    /// <summary>STAGING: a wall of a base across the way they look with two doors in it, 1 m and 2 m wide, that open for a sleeper by themselves: the middle of each, its near face, and its solid blocks.</summary>
+    internal static (Slice.Vessels.Vessel Wall, float[] Doors, float Near, Aabb[] Solid) Doorways(Slice.Surface.SurfaceZone zone, Vector3 foot)
+    {
+        var cat = zone.Data.Catalogue;
+        var s = new GalHack.Structures.Structure(cat) { Name = "Doorways" };
+        var middle = new List<float>();
+        foreach (var (type, x) in new[] { ("door-plain-1x2x1", -2), ("door-plain-2x2x1", 2) })
+        {
+            var had = Enumerable.Range(-6, 13).Where(k => s.Has(new(k, 0, 0))).ToHashSet();
+            s.Set(new GalHack.Structures.Int3(x, 0, 0), GalHack.Structures.Building.Make(s, cat.Type(type)));
+            middle.Add((float)Enumerable.Range(-6, 13).Where(k => s.Has(new(k, 0, 0)) && !had.Contains(k)).Average());
+        }
+        var filled = new List<GalHack.Structures.Int3>();
+        for (int x = -6; x <= 6; x++)
+            for (int y = 0; y <= 2; y++)
+                if (new GalHack.Structures.Int3(x, y, 0) is var c && !s.Has(c)) { s.Set(c, GalHack.Structures.Building.Make(s, cat.Type("steel"))); filled.Add(c); }
+        s.Set(new GalHack.Structures.Int3(6, 0, -1), GalHack.Structures.Building.Make(s, cat.CoreType));
+        s = TestRows.Ours(s);
+        s.DirtyChunks.Clear();
+        float cell = s.Grid.CellSize;
+        var v = Slice.Vessels.Vessel.SpawnBase(zone, s, (foot + Vector3.Up * cell * 0.5f).ToNumerics(), 0f);
+        Vector3 At(float x, float y, float z) => v.Body.InParentPoint(new System.Numerics.Vector3(x, y, z) * cell).ToGodot();
+        return (v, middle.Select(x => At(x, 0f, 0f).X).ToArray(), At(0f, 0f, 0.5f).Z, filled.Select(c => new Aabb(At(c.X - 0.5f, c.Y - 0.5f, c.Z - 0.5f), Vector3.One * cell)).ToArray());
+    }
+
+    /// <summary>
+    /// Stood right before an open door, in the middle of it and to either side, and in it, 1 m and 2 m wide: the way ahead is free, so what is raised points through it along the
+    /// shot; and nothing held, nor the body, is in the wall to either side of it.
+    /// </summary>
+    IEnumerable<int> BeforeAnOpening(Sleeper b)
+    {
+        GD.Print("-- right before an opening --");
+        CrouchRig pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 70f, span: 10f));
+        var (wall, doors, near, solid) = Doorways(_game.Zone, pad.Start with { Y = pad.Top });
+        Vector3 at = pad.Start with { Z = near + 0.5f };
+        _game.Survivor.PlaceOutside((at + Vector3.Back * 6f).ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        foreach (string item in new[] { "line-rifle", "tack-pistol", "hunting-bow", "sleeper-tool", "mining-drill" })
+        {
+            float held = 0f, body = 0f, off = 0f, most = Points;
+            string where = "", what = "", when = "";
+            int seen = 0;
+            bool open = true;
+            foreach (var (door, aside, on) in new[] { (0, 0f, 0f), (0, 0.1f, 0f), (0, -0.1f, 0f), (0, 0f, 1f), (1, 0f, 0f), (1, 0.4f, 0f), (1, -0.4f, 0f), (1, 0f, 1f) })
+                foreach (bool low in new[] { false, true })
+                    foreach (bool up in new[] { false, true })
+                    {
+                        string here = $"{(on > 0f ? "in" : "before")} the door {door + 1} m wide{(aside == 0f ? "" : $", {MathF.Abs(aside) * 100f:F0} cm to the {(aside > 0f ? "right" : "left")}")}, {(low ? "crouched" : "standing")}, {(up ? "up" : "low")}";
+                        b.Body.PlaceOutside(new Vector3(doors[door] + aside, pad.Top + 0.05f, at.Z - on).ToNumerics());
+                        (b.Body.Yaw, b.Body.Pitch, b.Body.WantCrouch, b.Body.Legs.Move) = (0f, 0f, low, default);
+                        Vector3 aim = default;
+                        for (int i = 0; i < Settles; i++) { b.Holds = new HeldSight(item, up, At: aim = b.Body.WorldEye() + b.Body.WorldLook() * 20f); yield return 0; }
+                        Node3D figure = _game.FigureOf(b);
+                        open &= wall.Structure.Devices().Where(k => wall.Structure.TypeOf(k.Item2).IsDoor).MinBy(k => MathF.Abs(k.Item1.X - (door == 0 ? -2 : 2))).Item2.Open;
+                        float may = item == "mining-drill" && door == 0 ? DrillInADoor : Points;
+                        if (up && item != "hunting-bow" && OffTheShot(figure, aim) is var by && by / may > off / most) (off, when, most) = (by, here, may);
+                        foreach (Node n in figure.FindChildren("*", nameof(MeshInstance3D), owned: false))
+                        {
+                            if (n is not MeshInstance3D { Mesh: Mesh mesh } m || !m.IsVisibleInTree()) continue;
+                            float deep = 0f;
+                            for (int k = 0; k < mesh.GetSurfaceCount(); k++)
+                                foreach (Vector3 v in mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array())
+                                    foreach (Aabb box in solid) deep = MathF.Max(deep, Deep(box, m.GlobalTransform * v));
+                            if (m.GetParent().Name == "Drawn") { if (deep > body) (body, what) = (deep, $"{PartOf(m.Name)}, {here}"); }
+                            else { seen++; if (deep > held) (held, where) = (deep, here); }
+                        }
+                    }
+            if (item != "hunting-bow") Check(off < most, $"{item} right before an opening: raised, it points along the shot through it ({off:F0} degrees off at most, {when}; {most:F0} allowed)");
+            Check(open, $"{item} right before an opening: the doors are open for them");
+            Check(seen > 0 && held < Plain.Held, $"{item} right before an opening: none of it in the wall beside it ({held * 1000f:F0} mm at most, {where})");
+            Check(body < Plain.Body, $"{item} right before an opening: nor any of the body ({body * 1000f:F0} mm at most, {what})");
+        }
+        (b.Body.WantCrouch, b.Holds) = (false, default);
+    }
+
     // ---- On a ladder ------------------------------------------------------------------------------------
 
     IEnumerable<int> OnALadder()
@@ -660,6 +810,55 @@ public partial class HeldSeenTest : Node
         {
             HumanRig rig = CharacterModel.RigOf(_game.Figure);
             return rig.Pose[rig.Layout.Pieces.FindIndex(p => p.Name == $"arm{i}l")] * new Vector3(0f, rig.Species.Figure.ForearmOf(i), 0f);
+        }
+        // Looking out from it, before any of it is shot away: the wall and the rail are beside them, and what is raised points along the shot.
+        _game.Pack.Add(_game.Arms.Table.OfItem("hunting-bow").Ammo, 20);
+        foreach (string item in new[] { "tack-pistol", "line-rifle", "hunting-bow" })
+        {
+            foreach (int x in Take(item)) yield return x;
+            me.PlaceOutside((foot + Vector3.Up * 0.05f).ToNumerics());
+            for (int i = 0; i < 90; i++)
+            {
+                _drive.Face(me.WorldEye() + into * 4f);
+                _game.Controls.Hold(Key.W, me.WorldFeet.Y < foot.Y + 1.2f);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            Vector3 on = into.Normalized(), aside = on.Cross(Vector3.Up);
+            foreach (var (name, look) in new[] { ("to the right", aside), ("to the left", -aside), ("behind them", -on) })
+            {
+                for (int i = 0; i < 45; i++) { _drive.Face(me.WorldEye() + look * 4f); _game.Controls.Primary = true; yield return 0; }
+                if (item == "hunting-bow")
+                {
+                    // (Three pulls of the trigger, the button then held: each arrow leaves, and the string is drawn anew.)
+                    int drawn = 0, had = 0, loosed = 0;
+                    bool nocked = false;
+                    float best = 180f, apart = 0f;
+                    for (int i = 0; i < 300; i++)
+                    {
+                        _drive.Face(me.WorldEye() + look * 4f);
+                        _game.Controls.Primary = true;
+                        _game.Controls.PrimaryPressed = i % 100 == 0;
+                        yield return 0;
+                        if (!_game.Local.Holds.Empty) had++;
+                        else if (nocked) loosed++;
+                        nocked = !_game.Local.Holds.Empty;
+                        HumanRig rig = CharacterModel.RigOf(_game.Figure);
+                        if (!rig.Drawn || rig.GripLeftOn < 0.99f || rig.GripRightOn < 0.99f) continue;
+                        drawn++;
+                        apart = MathF.Max(apart, Wrist(0).DistanceTo(Wrist(1)));
+                        Transform3D stands = _game.Figure.GlobalTransform;
+                        best = MathF.Min(best, Mathf.RadToDeg((stands * rig.HoldOf(0) - stands * rig.HoldOf(1)).AngleTo(_game.Local.Holds.At - stands * rig.HoldOf(1))));
+                    }
+                    Check(me.Legs.Climb != GalHack.Physics.ClimbMode.None && loosed > 1 && drawn > 20 && best < 10f, $"{item}, on a ladder, looking {name}: drawn, both hands on it, along the shot ({drawn} ticks of the {had} with an arrow on it, {loosed} loosed, the hands {apart * 100f:F0} cm apart, {best:F0} degrees off)");
+                    continue;
+                }
+                float off = OffTheShot(_game.Figure, _game.Local.Holds.At);
+                Check(me.Legs.Climb != GalHack.Physics.ClimbMode.None && off < Points, $"{item}, on a ladder, looking {name}: it points along the shot ({off:F0} degrees off)");
+            }
+            _game.Controls.Primary = false;
+            foreach (int x in _drive.Wait(150)) yield return x;
+            if (item == "hunting-bow") Check(CharacterModel.HeldOf(_game.Figure) == null && MathF.Max(OffRung(0), OffRung(1)) < 0.05f, $"{item}, on a ladder: after the shot both hands are back on the rungs");
         }
         float OffRung(int i) => new Vector2(Wrist(i).X - (i == 0 ? -0.2f : 0.2f), Wrist(i).Z + 0.38f).Length() + MathF.Max(0f, MathF.Abs(Wrist(i).Y - 1.62f) - 0.17f);
         foreach (string item in new[] { "line-rifle", "tack-pistol", "hunting-bow" })

@@ -932,6 +932,9 @@ public sealed partial class HumanRig : Rig
     /// <summary>The hand that carries what is held: a bow in the left (0), anything else in the right (1).</summary>
     public int CarriedBy => _kind == HoldKind.Bow ? 0 : 1;
 
+    /// <summary>Whether what is carried is a bow with the room to draw it: that takes both hands, on a ladder too.</summary>
+    public bool Draws => _kind == HoldKind.Bow && _drawRoom > 0.5f;
+
     /// <summary>The way the weapon in hand points now (a barrel, a drawn arrow; zero for anything else), and where its grip is (tests: is it aimed at what it shoots).</summary>
     public Vector3 WeaponLine { get; private set; }
     public Vector3 WeaponGrip { get; private set; }
@@ -1097,6 +1100,7 @@ public sealed partial class HumanRig : Rig
                 Vector3 arrow = (held - fistAt).Normalized();
                 Vector3 heldDir = (Vector3.Up - arrow * Vector3.Up.Dot(arrow)).Normalized() + right * 0.08f;
                 if (g.Short > 0f) heldDir = new Basis(arrow, Tilt(g, held, heldDir.Normalized(), u)) * heldDir; // (canted to the string hand's side, as one kneeling does)
+                if (_bowLean != 0f) heldDir = Leant(heldDir.Normalized(), arrow, 1f - g.Short, _bowLean); // (as the doorway, the walls and the roof leave room)
                 grip = hang.Lerp(held - heldDir.Normalized() * ArrowRest * u, aim);
                 dir = hangDir.Lerp(heldDir.Normalized(), aim).Normalized();
                 Vector3 facing = hangFacing.Lerp(arrow, aim).Normalized();
