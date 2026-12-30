@@ -188,14 +188,16 @@ public sealed class ZoneLedger
         return payload;
     }
 
-    SaveRecord Make(Holder h)
+    SaveRecord Make(Holder h) => Made(h, p => Written(h.Id, p));
+
+    static SaveRecord Made(Holder h, Func<Payload, string> written)
     {
         var p = new Payload { Name = h.Name, Zone = h.Zone, Blocks = h.Blocks, Place = h.Place, Build = h.Build };
         p.List(h.Place?.Blueprint != null && h.Rest != null ? h.Rest : h.Items); // (nothing twice: its blueprint says what its blocks hold)
         return new SaveRecord
         {
             Id = h.Id, Type = h.Type, Version = h.Type == "structure" ? StructureVersion : 1, ZoneId = h.Zone.Record, ShipId = h.Ship, Owner = h.Claim.Key,
-            Items = h.Items.Total, Blocks = h.Blocks, Payload = Written(h.Id, p),
+            Items = h.Items.Total, Blocks = h.Blocks, Payload = written(p),
         };
     }
 
@@ -249,6 +251,34 @@ public sealed class ZoneLedger
         if (!known) return;
         Table.Put(r with { Items = 0, Blocks = 0, Payload = JsonSerializer.Serialize(new Payload { Name = "gone" }, Json) });
         Table.Remove(id);
+    }
+
+    /// <summary>
+    /// The record of one holder that goes out of play alone while its world stays in it (a wreck nobody is near: <see cref="Slice.Places.Hulks"/>), written on any
+    /// thread: a big wreck's is some megabytes. <see cref="Keep"/> puts it in.
+    /// </summary>
+    public static SaveRecord Record(Holder h) => Made(h, p => JsonSerializer.Serialize(p, Json));
+
+    /// <summary>
+    /// Such a holder's record in the ledger, what play had changed on it since its last one declared, as <see cref="Refresh"/> declares every holder's. From here on
+    /// it waits as it is, like that of any holder no world in play has.
+    /// </summary>
+    public void Keep(SaveRecord r)
+    {
+        var (items, blocks) = Table.TryGet(r.Id, out SaveRecord was) ? (was.Items, was.Blocks) : (0, 0);
+        Table.Declare(r.Items - items, r.Blocks - blocks);
+        Table.Put(r);
+        _written.Remove(r.Id);
+    }
+
+    /// <summary>A thing's record as it is now, or null: never changed once made, so any thread may read it (<see cref="Reading"/>).</summary>
+    public SaveRecord Of(string id) => Table.TryGet(id, out SaveRecord r) ? r : null;
+
+    /// <summary>What a record says (<see cref="Knows"/>), read on any thread.</summary>
+    public static (WorldKey Zone, Placing Place, Bill Items, bool Destroyed, Building Build) Reading(SaveRecord r)
+    {
+        Payload p = Read(r);
+        return (p.Zone, p.Place, p.Listed(), p.Destroyed, p.Build);
     }
 
     /// <summary>Every record brought up to date, and a snapshot asked for (a park, a free, a quit). Nothing waits on the disk.</summary>
@@ -440,8 +470,7 @@ public sealed class ZoneLedger
     {
         kept = default;
         if (!Table.TryGet(id, out SaveRecord r)) return false;
-        Payload p = Read(r);
-        kept = (p.Zone, p.Place, p.Listed(), p.Destroyed, p.Build);
+        kept = Reading(r);
         return true;
     }
 
