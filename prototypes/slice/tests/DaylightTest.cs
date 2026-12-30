@@ -661,7 +661,13 @@ public partial class DaylightTest : Node
         // Alone: how often it asks.
         const int Watched = 360;
         int asks = 0, behind = 0;
-        long last = Asked();
+        string open = "";
+        // STAGING: two asked for by us right before, the second while the first is under way. The count begins once neither is: it is of the craft's own.
+        Light.Touch();
+        for (int t = 0; t < 60 && Pending() == 0; t++) yield return 0;
+        Light.Touch();
+        foreach (int x in Rested()) yield return x;
+        long last = Asked(), begun = _game.Zone.Tick;
         for (int t = 0; t < Watched; t++)
         {
             Turn();
@@ -669,7 +675,9 @@ public partial class DaylightTest : Node
             if (Asked() == last) continue;
             last = Asked();
             asks++;
+            if (Pending() < 2) continue;
             behind = Math.Max(behind, Pending() - 1);
+            open += $"; asked at {last - begun}, under way with it {string.Join(" and ", ((System.Collections.IEnumerable)Of(flood, "Asked")).Cast<object>().SkipLast(1).Select(a => (long)Of(a, "SeenOn") - SkyLight.SeenLead - begun))} (ticks from the count's start)";
         }
         // A change so many ticks after an ask of the craft's own, as many as a change after another change waits.
         const int Behind = SkyLight.SeenLead / 2;
@@ -693,7 +701,7 @@ public partial class DaylightTest : Node
             if (wait > latest) (latest, when) = (wait, $"{(k % 2 == 0 ? "a door" : "a block")}, {k} ticks after the craft's ask");
         }
         Check(tried == Behind && latest <= 1 && asks is > 0 and <= Watched / SkyLight.SeenLead && behind == 0,
-            $"a change beside a craft that turns on the spot is asked for on the next tick, not queued behind the craft's own ask ({latest} ticks after at the latest: {when}; {tried} of {Behind} tried), and the craft asks only once its last is seen by ({asks} asks in {Watched} ticks, {behind} still under way at one)");
+            $"a change beside a craft that turns on the spot is asked for on the next tick, not queued behind the craft's own ask ({latest} ticks after at the latest: {when}; {tried} of {Behind} tried), and the craft asks only once its last is seen by ({asks} asks in {Watched} ticks, {behind} still under way at one{open})");
         foreach (int x in Gone(v)) yield return x;
     }
 
@@ -835,6 +843,25 @@ public partial class DaylightTest : Node
         }
         _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(stood.X, stood.Z) + Vector3.Up * 0.2f).ToNumerics());
         Check(wrong.Count == 0 && keeps > 0, $"the light is worked out once for each change and not for none, and what a room keeps is what it would be anew (wrong: {(wrong.Count == 0 ? "none" : string.Join("; ", wrong))} | {string.Join(" | ", said)})");
+        // Its worker late and several ticks to a frame (a loaded machine): whoever waits till it rests sees by the new light, not the one before.
+        int stale = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            foreach (int x in Rested()) yield return x;
+            StructureSky before = Light.Within(v);
+            flood.GetType().GetField("Lit", Any).SetValue(flood, new Dictionary<Vessel, StructureSky>());
+            Light.Held = () => System.Threading.Thread.Sleep(1600);
+            Light.Touch();
+            for (int t = 0; t < 600 && !Light.Rests; t++)
+            {
+                OS.DelayMsec(50);
+                yield return 0;
+            }
+            Light.Held = null;
+            if (Light.Within(v) == before) stale++;
+            foreach (int x in _drive.Wait(10)) yield return x;
+        }
+        Check(stale == 0, $"the light rests only once its picture is shown, its worker late and several ticks to a frame ({stale} of 3 times it said so before)");
         foreach (int x in Gone(v, far)) yield return x;
     }
 
