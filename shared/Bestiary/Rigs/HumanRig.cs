@@ -45,12 +45,15 @@ public struct Gesture
     public bool Loosed;
     /// <summary>What they carry is in the hand lowered too, never holstered (a sleeper's pistol or tool).</summary>
     public bool Out;
-    /// <summary>0..1: the left hand is at something else (a rung), so a weapon of two hands is in the right alone.</summary>
-    public float LeftAway;
+    /// <summary>0..1: the hand that doesn't carry it is at something else (a rung), so a weapon of two hands is in the other alone: a bow in the left, anything else in the right.</summary>
+    public float OneAway;
     /// <summary>How much shorter than it is posed the body is drawn, a share of its height (a crouched sleeper's); 0 for everyone else. What it carries keeps its own size.</summary>
     public float Short;
     /// <summary>How far it is from the body's middle to what stands before it, m (0: nobody looked), and how far what is held goes past its grip, m (<see cref="HumanRig.Fit"/>).</summary>
     public float Room, Long;
+    /// <summary>How far what is held goes back past its grip, m; how high a roof is over their feet, m (0: none near, or nobody looked); and what stands close to either side.</summary>
+    public float Behind, Roof;
+    public Beside Beside;
     /// <summary>
     /// What a raised weapon is aimed at, in the rig's frame (null: along the look): the barrel points
     /// at it, the head comes round behind the sights and the upper body turns to it.
@@ -549,7 +552,7 @@ public sealed partial class HumanRig : Rig
         float half = strideLength * duty * 0.5f;
         float sway = moving * 0.018f * f.Height * MathF.Sin(cycle);
         float staggerSide = f.Stagger * (0.09f * MathF.Sin(phase * MathF.Tau * 0.35f + g.Clock * 0.7f) + 0.03f * MathF.Sin(g.Clock * 2.1f));
-        float idle = (1f - moving) * 0.012f * MathF.Sin(g.Clock * 0.7f + _offset * 6f);
+        float idle = (1f - moving) * 0.012f * MathF.Sin(g.Clock * SwayRate + _offset * 6f);
         if (g.Act == BodyAct.Fidget) idle += act * 0.035f * MathF.Sin(g.Clock * 0.32f * MathF.PI + _offset * 3f); // weight from foot to foot
         Vector3 recoil = g.Act == BodyAct.Startle ? -fwd * 0.16f * keyed + Vector3.Up * 0.03f * keyed : g.Act is BodyAct.HandsUp or BodyAct.Cower ? -fwd * 0.06f * keyed : Vector3.Zero;
         recoil += fwd * blowForward * f.Height / 1.72f + hitFlat * (0.05f * snap + 0.24f * stagger);
@@ -595,8 +598,9 @@ public sealed partial class HumanRig : Rig
         float busy = Math.Clamp(MathF.Max(MathF.Max(act, g.Reach), strikeOn), 0f, 1f);
         float aimW = kind == HoldKind.None ? 0f : Math.Clamp(g.Aim, 0f, 1f) * (1f - busy);
         float room = Room(g);
-        if (kind == HoldKind.Bow && room < float.MaxValue) aimW = MathF.Min(aimW, Math.Clamp((room - 0.35f) / 0.55f, 0f, 1f)); // (no room to draw it)
-        squareOff -= aimW * kind switch { HoldKind.Bow => 1.45f, HoldKind.Spear => 0.3f, _ => 0f };
+        if (kind == HoldKind.Bow) aimW = MathF.Min(aimW, Follow(ref _drawRoom, DrawRoom(g, room))); // (no room to draw it)
+        float open = Follow(ref _open, room < float.MaxValue ? Free(g, room) : 1f); // (right before a wall the gun is upright: nothing to square up or bow the head to)
+        squareOff -= aimW * kind switch { HoldKind.Bow => 1.45f, HoldKind.Spear => 0.3f * open, _ => 0f };
         // Aimed at something: the upper body turns to it (as far as a waist turns; the rest is the body's to turn).
         float aimYaw = 0f;
         if (g.AimAt is Vector3 aimAt && WildSim.Flat(aimAt - g.Feet).LengthSquared() > 0.25f)
@@ -611,7 +615,7 @@ public sealed partial class HumanRig : Rig
             // A long gun in both hands, carried or up; a short reach past a thick chest turns further, the left shoulder to the fore-end.
             float ua = HumanBody.ArmScale(f), armL = f.UpperArmOf(0) + f.ForearmOf(0);
             float lack = f.ChestD * f.Padding * 1.05f + 0.5f * ua - (armL * 0.97f + Reach * ua);
-            squareOff -= (0.3f + Math.Clamp(lack / (f.ShoulderW * 0.94f), 0f, 0.5f)) * (1f - busy);
+            squareOff -= (0.3f + Math.Clamp(lack / (f.ShoulderW * 0.94f), 0f, 0.5f)) * (1f - busy) * open;
         }
         if (husk)
         {
@@ -658,9 +662,9 @@ public sealed partial class HumanRig : Rig
             sip = MathF.Max(Math.Clamp(MathF.Sin(g.Clock * 0.33f + _offset * 9f) * 5f - 3.6f, 0f, 1f) * (1f - moving), Math.Clamp(g.Sip, 0f, 1f)) * (1f - busy);
 
         // The head turns on its own, and stays nearer level than the back it sits on.
-        float headPitch = pitch * 0.35f + g.Retch * 0.5f + (longGun ? aimW * 0.3f : 0f) + act * (g.Act switch { BodyAct.Grieve => 0.5f, BodyAct.Taunt => 0.12f, BodyAct.Thanks => 0.15f, _ => 0f }) - 0.4f * sip - 0.5f * stalk;
+        float headPitch = pitch * 0.35f + g.Retch * 0.5f + (longGun ? aimW * 0.3f * open : 0f) + act * (g.Act switch { BodyAct.Grieve => 0.5f, BodyAct.Taunt => 0.12f, BodyAct.Thanks => 0.15f, _ => 0f }) - 0.4f * sip - 0.5f * stalk;
         if (_blow == StrikeKind.Spew) headPitch += 0.35f * blowWind * MathF.Abs(MathF.Sin(g.Clock * 13f)) - 0.35f * blowHit;
-        float headRoll = longGun ? -0.14f * aimW : 0f; // down to the sights, the cheek toward the stock
+        float headRoll = longGun ? -0.14f * aimW * open : 0f; // down to the sights, the cheek toward the stock
         if (g.Act == BodyAct.Shrug) headRoll += act * 0.18f;
         if (husk)
         {
@@ -677,9 +681,10 @@ public sealed partial class HumanRig : Rig
 
         // Arms: each hand has a place to be, and the elbow follows it.
         Hold hold = Grips(g, kind, aimW, busy, turn, torso, hip, chest, neck, headBasis);
-        Fit(ref hold, g, kind, aimW, room, turn * Vector3.Forward, turn * Vector3.Right, f.ChestD * f.Padding, chest - torso.X * f.ShoulderW * 0.94f, f.UpperArmOf(0) + f.ForearmOf(0), HumanBody.ArmScale(f));
+        Fit(ref hold, g, kind, room, turn * Vector3.Forward, turn * Vector3.Right, chest - torso.X * f.ShoulderW * 0.94f, f.UpperArmOf(0) + f.ForearmOf(0), HumanBody.ArmScale(f));
         (WeaponLine, WeaponGrip) = (hold.Line, hold.Prop.Origin);
         if (kind != HoldKind.None && !g.Far) KeepFistsClear(ref hold, kind, torso);
+        if (kind != HoldKind.None && room < float.MaxValue) OutOfTheWall(ref hold, g, kind, turn * Vector3.Forward, turn * Vector3.Right, chest + torso.X * f.ShoulderW * (kind == HoldKind.Bow ? -0.94f : 0.94f), f.UpperArmOf(0) + f.ForearmOf(0), HumanBody.ArmScale(f));
         GripRight = hold.R;
         GripLeft = hold.L;
         GripRightOn = hold.RW;
@@ -772,6 +777,7 @@ public sealed partial class HumanRig : Rig
                 // Holding something out in front, the elbow hangs down and a little out; drawing a bow, the elbow up and back along the arrow.
                 Vector3 holdPole = kind == HoldKind.Bow && i == 1 ? (hold.R - hold.L).Normalized() * 0.7f + torso.X * 0.6f - Vector3.Up * 0.1f : Vector3.Down + torso.X * side * 0.5f + torso.Z * 0.2f;
                 pole = pole.Lerp(holdPole.Normalized(), on).Normalized();
+                if (_elbowsOff != Vector3.Zero) if (on > 0f) pole = (pole.Lerp(holdPole.Normalized(), MathF.Min(1f, 6f * on) * MathF.Min(1f, _elbowsOff.Length())) + (right * _elbowsOff.X + fwd * _elbowsOff.Z) * MathF.Min(1f, 6f * on)).Normalized(); // (out of the walls close by)
             }
             // The free hand of a raised club: out ahead and to the side, open, braced.
             if (kind == HoldKind.Blade && i == 0 && aimW > 0f)
@@ -802,7 +808,7 @@ public sealed partial class HumanRig : Rig
                 axis = PropAxis(g, torso, fwd, right, sip, sipAxis);
                 gripW = axis.Length() * (1f - rightOff);
             }
-            Vector3 gripFore = Vector3.Zero; // (the forearm's way to the grip itself: which way round the hand goes is never its own say)
+            Vector3 grab = hand, gripFore = Vector3.Zero; // (the forearm's way to the grip itself: which way round the hand goes is never its own say)
             if (gripW > 0f)
             {
                 // The fist closes on the grip, not the wrist: the wrist goes back from it by the length of the hand (twice round, as the forearm moves with it;
@@ -826,14 +832,29 @@ public sealed partial class HumanRig : Rig
             // gesture and the next, or barely off it, never switches how the arm is found.)
             _onFor[i] = on < 0.999f ? 0f : _dt > 0f ? _onFor[i] + _dt : 1f;
             _held[i] = _onFor[i] >= 0.12f || _held[i] && on >= 0.95f;
+            if (on > 0f && _room < float.MaxValue) pole = OffTheWalls(i, g, shoulder, hand, pole, upperArm, forearm, fwd, right, on);
             (Vector3 elbow, Vector3 wrist) = Arm(Pose[_body], ref shoulder, hand, pole, upperArm, forearm, F, i, spec, axis, gripW, gripFore, _held[i], out Vector3 hinge);
+            PoseHand(i, Wrist(i, HandFrame(i, spec, F, axis, gripW, (wrist - elbow).Normalized(), gripFore)), wrist, spec.Shape);
+            for (int pass = 0; pass < 3 && on > 0f && gripW > 0f && busy <= 0f && _upright > 0f; pass++)
+            {
+                // (Swung out of a wall's way the grip goes faster than the elbow and the hand turn after it: the fist goes the rest of the way to it, but for what the body keeps it off.)
+                Vector3 rest = (grab + Pose[_body].Basis * _shift[i * 2 + 1] - HoldOf(i)) * (gripW * MathF.Min(1f, 4f * _upright)), line = (wrist - shoulder).Normalized(), crook = elbow - shoulder;
+                if (rest.LengthSquared() < 1e-6f) break;
+                (elbow, wrist) = ArmIK(shoulder, wrist + rest, upperArm, forearm, crook - line * crook.Dot(line));
+                PoseHand(i, Wrist(i, HandFrame(i, spec, F, axis, gripW, (wrist - elbow).Normalized(), gripFore)), wrist, spec.Shape);
+            }
             // (Rolled with the elbow's hinge, never the torso's side: a bone along that has no roll to take from it.)
             Pose[_armU[i]] = Geo.Segment(shoulder, elbow, hinge);
             Pose[_armL[i]] = Geo.Segment(elbow, wrist, hinge);
-            PoseHand(i, Wrist(i, HandFrame(i, spec, F, axis, gripW, (wrist - elbow).Normalized(), gripFore)), wrist, spec.Shape);
             _wrist[i] = wrist;
             _elbow[i] = elbow;
             _shoulder[i] = shoulder;
+        }
+        if (kind != HoldKind.None && _upright > 0f && busy <= 0f)
+        {
+            // (Brought in close by a wall, the body may keep that arm a little off its place, or it is out of reach: what it holds stays in the fist.)
+            int by = CarriedBy;
+            hold.Prop.Origin += (HoldOf(by) - (by == 0 ? hold.L : hold.R)) * (by == 0 ? hold.LW : hold.RW) * MathF.Min(1f, 4f * _upright);
         }
         if (_prop >= 0 || kind != HoldKind.None)
         {
@@ -889,6 +910,9 @@ public sealed partial class HumanRig : Rig
     readonly bool[] _held = new bool[2];
     /// <summary>Each arm's share of the gesture, eased (the doer's 1, a hand that keeps a weapon or a carried thing or the one not doing a one-handed act 0).</summary>
     readonly float[] _actShare = { 1f, 1f };
+    const float SwayRate = 0.7f;
+    /// <summary>The next clock at which one standing still is this far round their slow sway from foot to foot, 0 to 1 (0.25 furthest right, 0.75 furthest left): for the tests.</summary>
+    public float SwayAt(float clock, float round) => clock + Mathf.PosMod(round - (clock * SwayRate + _offset * 6f) / MathF.Tau, 1f) * MathF.Tau / SwayRate;
     /// <summary>Each arm's shoulder, elbow and wrist as last posed (0 left, 1 right), for the tests.</summary>
     public (Vector3 shoulder, Vector3 elbow, Vector3 wrist) ArmOf(int i) => (_shoulder[i], _elbow[i], _wrist[i]);
 
@@ -904,6 +928,9 @@ public sealed partial class HumanRig : Rig
         /// <summary>The way a gun's barrel or a drawn arrow points (zero for anything else).</summary>
         public Vector3 Line;
     }
+
+    /// <summary>The hand that carries what is held: a bow in the left (0), anything else in the right (1).</summary>
+    public int CarriedBy => _kind == HoldKind.Bow ? 0 : 1;
 
     /// <summary>The way the weapon in hand points now (a barrel, a drawn arrow; zero for anything else), and where its grip is (tests: is it aimed at what it shoots).</summary>
     public Vector3 WeaponLine { get; private set; }
@@ -1102,7 +1129,8 @@ public sealed partial class HumanRig : Rig
                 break;
             }
         }
-        h.LW *= 1f - g.LeftAway;
+        if (kind == HoldKind.Bow) h.RW *= 1f - g.OneAway;
+        else h.LW *= 1f - g.OneAway;
         return h;
     }
 

@@ -13,7 +13,7 @@ namespace Slice.Tests;
 public sealed partial class Staging
 {
     /// <summary>
-    /// --view=held --dir=DIR [--items=a,b] [--parts=items,helmet,walk,wall,gap,ladder,hands,first]: a sleeper with each thing in hand on a level pad (best on bare
+    /// --view=held --dir=DIR [--items=a,b] [--parts=items,helmet,walk,wall,gap,corner,along,spin,ladder,hands,first]: a sleeper with each thing in hand on a level pad (best on bare
     /// ground: --type=dune), one PNG a moment (part-item-stance-side.png). STAGING: another sleeper's record is set by hand; on the ladder it is
     /// the player's own, by the game's keys.
     /// </summary>
@@ -23,7 +23,7 @@ public sealed partial class Staging
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
         string dir = _args.GetValueOrDefault("dir", "held");
         Directory.CreateDirectory(dir);
-        string[] parts = _args.GetValueOrDefault("parts", "items,helmet,walk,wall,gap,ladder,hands,first").Split(',');
+        string[] parts = _args.GetValueOrDefault("parts", "items,helmet,walk,wall,gap,corner,along,ladder,hands,first").Split(',');
         string[] items = _args.GetValueOrDefault("items", "line-rifle,pump-scattergun,tack-pistol,hunting-bow,sleeper-tool,mining-drill,plating-gun,scanner").Split(',');
         Vector3 spot = Play.FlatSpot(_game.Survivor.WorldFeet, 20f, span: 10f);
         foreach (int x in _drive.Wait(20)) yield return x;
@@ -67,7 +67,7 @@ public sealed partial class Staging
             }
         }
         void Save(string name) => _game.GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, name + ".png"));
-        var sides = new (string Name, Vector3 From)[] { ("right", new(1f, 0.05f, 0f)), ("left", new(-1f, 0.05f, 0f)), ("front", new(0.15f, 0.05f, -1f)) };
+        var sides = new (string Name, Vector3 From)[] { ("right", new(1f, 0.05f, 0f)), ("left", new(-1f, 0.05f, 0f)), ("front", new(0.15f, 0.05f, -1f)), ("back", new(0.15f, 0.05f, 1f)) };
         IEnumerable<int> Stances(string part, IEnumerable<string> some, bool walks, Func<bool, bool, (Vector3 Feet, float Yaw)> place)
         {
             var lamp = new OmniLight3D { OmniRange = 9f, LightEnergy = 1.6f, Visible = part is "wall" or "gap" }; // STAGING: it's dark under the passage's roof
@@ -81,7 +81,7 @@ public sealed partial class Staging
                         foreach (int x in Holding(item, low, up, walks || part == "wall", 50)) yield return x;
                         foreach (var (name, from) in sides)
                         {
-                            if (part is "wall" or "gap" && name == "front") continue;
+                            if (part is "wall" or "gap" && name is "front" or "back") continue;
                             Look(b, low, from);
                             foreach (int x in Holding(item, low, up, walks, 3)) { Look(b, low, from); lamp.GlobalPosition = _game.FixedCamera.Value.Origin + Vector3.Up * 0.2f; yield return x; }
                             Save($"{part}-{item}-{(low ? "crouch" : "stand")}-{(up ? "up" : "low")}-{name}");
@@ -119,6 +119,58 @@ public sealed partial class Staging
         if (parts.Contains("walk")) foreach (int x in Stances("walk", few, true, (_, _) => (at + new Vector3(3f, 0f, 2f), 0f))) yield return x;
         if (parts.Contains("wall")) foreach (int x in Stances("wall", few, false, (_, _) => (new Vector3(rig.Start.X + CrouchRig.Width / 2f + 0.15f, at.Y, rig.Near + 0.8f), 0f))) yield return x; // (at the passage's corner)
         if (parts.Contains("gap")) foreach (int x in Stances("gap", few, false, (_, _) => (new Vector3(rig.Start.X, at.Y, rig.Near - 0.6f), 0f))) yield return x;
+        if (parts.Contains("corner") || parts.Contains("along") || parts.Contains("spin"))
+        {
+            // An inner corner on the pad, seen from over and behind them; and a walk into it, turned out of it and on along its other wall, a picture every fourth frame.
+            Vector3 in1 = at + new Vector3(-3f, 0f, 1f);
+            var corner = new StaticBody3D { CollisionLayer = GalHack.Physics.Layers.World, CollisionMask = 0 };
+            foreach (Aabb box in new[] { new Aabb(in1 + new Vector3(-3f, 0f, -0.3f), new Vector3(3.3f, 2.4f, 0.3f)), new Aabb(in1, new Vector3(0.3f, 2.4f, 3f)) })
+            {
+                corner.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = box.Size }, Position = box.GetCenter() });
+                corner.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = box.Size }, Position = box.GetCenter(), MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("8d8a82"), Roughness = 0.9f } });
+            }
+            _game.Zone.AddChild(corner);
+            var from = new Transform3D(Basis.LookingAt(new Vector3(0.75f, -0.45f, -0.8f).Normalized(), Vector3.Up), in1 + new Vector3(-2.2f, 2.2f, 2.3f));
+            if (parts.Contains("corner"))
+                foreach (string item in few)
+                    foreach (bool low in new[] { false, true })
+                        foreach (bool up in new[] { false, true })
+                        {
+                            Stand(in1 + new Vector3(-0.5f, 0f, 0.5f), -MathF.PI / 4f);
+                            _game.FixedCamera = from;
+                            foreach (int x in Holding(item, low, up, true, 60)) yield return x;
+                            Save($"corner-{item}-{(low ? "crouch" : "stand")}-{(up ? "up" : "low")}-over");
+                        }
+            if (parts.Contains("along"))
+                foreach (string item in few.Where(i => i is "line-rifle" or "hunting-bow"))
+                    foreach (bool low in new[] { false, true })
+                    {
+                        Stand(in1 + new Vector3(-0.45f, 0f, 2.2f), 0f);
+                        _game.FixedCamera = from;
+                        foreach (int x in Holding(item, low, false, false, 30)) yield return x;
+                        for (int i = 0; i < 120; i++)
+                        {
+                            b.Body.Yaw = Math.Clamp((i - 70) / 30f, 0f, 1f) * MathF.PI / 2f;
+                            foreach (int x in Holding(item, low, false, i is < 70 or > 100, 1)) yield return x;
+                            if (i >= 24 && i % 4 == 0) Save($"along-{item}-{(low ? "crouch" : "stand")}-{i:000}");
+                        }
+                    }
+            if (parts.Contains("spin")) // once round on the spot in a second and a half, every frame of it, and how far each elbow goes in it over the body
+                foreach (var (item, up) in new[] { ("mining-drill", true), ("hunting-bow", false) })
+                {
+                    Stand(in1 + new Vector3(-0.45f, 0f, 0.45f), -MathF.PI / 4f);
+                    _game.FixedCamera = from;
+                    foreach (int x in Holding(item, false, up, false, 60)) yield return x;
+                    for (int i = 0; i < 90; i++)
+                    {
+                        b.Body.Yaw = -MathF.PI / 4f + i / 90f * MathF.Tau;
+                        foreach (int x in Holding(item, false, up, false, 1)) yield return x;
+                        Save($"spin-{item}-{i:00}");
+                        if (CharacterModel.RigOf(_game.FigureOf(b)) is { } bones) GD.Print($"SPIN|{item}|{i}|{bones.ArmOf(0).elbow}|{bones.ArmOf(1).elbow}"); // (not on main)
+                    }
+                }
+            corner.QueueFree();
+        }
         if (parts.Contains("hands")) // (the crouched hand close up, from the same spots whatever it does)
             foreach (var (item, up, look, from) in new[]
                      {
@@ -151,7 +203,7 @@ public sealed partial class Staging
             foreach (int x in _drive.Wait(60)) yield return x;
             Survivor me = _game.Survivor;
             Vector3 foot = v.Body.InParentPoint(new System.Numerics.Vector3(0f, -0.4f, -0.4f) * cell).ToGodot(), into = v.Body.InParentPoint(new System.Numerics.Vector3(0f, -0.4f, 1f) * cell).ToGodot() - foot;
-            foreach (string item in few)
+            foreach (string item in few.Append("tack-pistol"))
             {
                 if (_game.Pack[item] == 0) _game.Pack.Add(item, 1);
                 foreach (int x in CoreScanStage.Hold(Play, item, _ => { })) yield return x;

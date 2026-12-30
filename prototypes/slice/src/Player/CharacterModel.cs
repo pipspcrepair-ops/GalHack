@@ -25,8 +25,9 @@ public struct SleeperMotion
     public HeldSight Holds;
     public GalHack.Arms.WeaponDef Weapon;
     public Vector3 HeldAt;
-    /// <summary>How far it is from its middle to what stands before it, m (0: nobody looked).</summary>
-    public float Room;
+    /// <summary>How far it is from its middle to what stands before it, m (0: nobody looked), what stands close beside it, and how high a roof is over its feet, m (0: none near).</summary>
+    public float Room, Roof;
+    public Beside Beside;
 }
 
 /// <summary>
@@ -163,6 +164,12 @@ public static class CharacterModel
     /// <summary>The rig a figure is posed on (tests).</summary>
     public static HumanRig RigOf(Node3D figure) => Bodies.TryGetValue(figure, out Body b) ? b.Rig : null;
 
+    /// <summary>A figure's clock put on to where its slow sway is this far round (<see cref="HumanRig.SwayAt"/>), rather than waited for (tests).</summary>
+    public static void SwayTo(Node3D figure, float round)
+    {
+        if (Bodies.TryGetValue(figure, out Body b)) b.Clock = b.Rig.SwayAt(b.Clock, round);
+    }
+
     /// <summary>Where a figure's piece of this name is drawn, in the figure's frame (tests).</summary>
     public static Transform3D? DrawnAt(Node3D figure, string piece) =>
         Bodies.TryGetValue(figure, out Body b) && b.Rig.Layout.Pieces.FindIndex(p => p.Name == piece) is >= 0 and int i && b.View.Drawn != null ? b.View.Drawn[i] : null;
@@ -266,10 +273,13 @@ public static class CharacterModel
             AimAt = b.Up > 0f ? b.Aim : null,
             Out = armed,
             Loosed = m.Holds.Empty,
-            LeftAway = rungs ? 1f : 0f,
+            OneAway = rungs ? 1f : 0f,
             Short = 1f - figure.Scale.Y,
             Room = m.Room,
+            Beside = m.Beside,
+            Roof = m.Roof,
             Long = b.Held?.Long(f) ?? 0f,
+            Behind = b.Held?.Behind(f) ?? 0f,
             Act = act,
             ActAmount = w,
             ActAt = aim,
@@ -291,7 +301,7 @@ public static class CharacterModel
         else if (m.Ladder)
         {
             float c = MathF.Tau * b.Walked / (f.LegLength * 1.36f);
-            Grip(b, new Vector3(-0.2f, 1.62f + 0.16f * MathF.Sin(c), -0.38f), new Vector3(0.2f, 1.62f - 0.16f * MathF.Sin(c), -0.38f), armed ? 1 : 2);
+            Grip(b, new Vector3(-0.2f, 1.62f + 0.16f * MathF.Sin(c), -0.38f), new Vector3(0.2f, 1.62f - 0.16f * MathF.Sin(c), -0.38f), armed ? 1 - b.Rig.CarriedBy : -1);
         }
         else if (b.Flown > 0.01f && foot0 >= 0 && foot1 >= 0)
         {
@@ -326,12 +336,12 @@ public static class CharacterModel
         }
     }
 
-    /// <summary>Re-reaches both arms from their shoulders to two hand holds, in the figure's frame; or the left alone, the right holding something else.</summary>
-    static void Grip(Body b, Vector3 left, Vector3 right, int arms)
+    /// <summary>Re-reaches both arms from their shoulders to two hand holds, in the figure's frame; or one alone (0 left, 1 right), the other holding something else.</summary>
+    static void Grip(Body b, Vector3 left, Vector3 right, int one)
     {
         Basis torso = b.Rig.Pose[b.Rig.Layout.Pieces.FindIndex(p => p.Name == "body")].Basis;
-        for (int i = 0; i < arms; i++)
-            Sitter.Reach(b.Rig, i, i == 0 ? left : right, (torso.Z * 0.4f + Vector3.Down * 0.6f + torso.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized());
+        for (int i = 0; i < 2; i++)
+            if (one < 0 || i == one) Sitter.Reach(b.Rig, i, i == 0 ? left : right, (torso.Z * 0.4f + Vector3.Down * 0.6f + torso.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized());
     }
 
     /// <summary>Re-reaches both legs from their hips to two footholds, in the figure's frame.</summary>

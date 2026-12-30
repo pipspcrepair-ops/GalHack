@@ -32,18 +32,39 @@ public partial class Game
     /// <summary>How far ahead a wall is looked for, m: past the longest gun, held out.</summary>
     const float RoomLooked = 2f;
 
+    /// <summary>How far off to either side, m.</summary>
+    const float BesideLooked = 1.2f;
+
+    /// <summary>How far a roof is looked for over the chest, m: past the longest gun, stood upright; and how far off the middle, m.</summary>
+    const float RoofLooked = 1.6f, RoofAside = 0.35f;
+
     /// <summary>
     /// How far it is from the middle of a body to what stands before it at chest height, across its breadth, m. Nothing they hold goes
-    /// into it (<see cref="Wildlife.HumanRig"/>). None while they sit or ride.
+    /// into it (<see cref="Wildlife.HumanRig"/>), nor into a wall beside them or a roof (how high it is over their feet, m; 0: none near). None while they sit or ride.
     /// </summary>
-    static float RoomBefore(Survivor s)
+    static (float Ahead, Wildlife.Beside Beside, float Roof) RoomRound(Survivor s)
     {
-        if (s.Seated != null || s.OnBike != null || s.HeldIn != null) return 0f;
+        if (s.Seated != null || s.OnBike != null || s.HeldIn != null) return default;
         Vector3 up = s.WorldUp(), ahead = MathX.Forward(MathX.ThenLocal(s.WorldViewFrame, MathX.Yaw(s.Yaw))).ToGodot(), chest = s.WorldOn(1.2f), right = ahead.Cross(up);
         float room = RoomLooked;
         for (int i = -1; i <= 1; i++)
             if (s.Zone.Look(chest + right * (0.25f * i), ahead, room, Mask.Solid, out LookHit hit, s.Aboard)) room = MathF.Max(0.01f, hit.Distance);
-        return room;
+        Wildlife.Beside beside = default;
+        for (int k = 0; k < Wildlife.Beside.Ways; k++)
+        {
+            float a = Mathf.DegToRad(Wildlife.Beside.Degrees[k]);
+            if (!s.Zone.Look(chest, ahead * MathF.Cos(a) + right * MathF.Sin(a), BesideLooked, Mask.Solid, out LookHit hit, s.Aboard)) continue;
+            Vector3 to = -hit.Normal.Slide(up);
+            if (to.LengthSquared() < 0.25f) continue; // (a floor or a roof)
+            to = to.Normalized();
+            beside[k] = new Vector3(to.Dot(right), to.Dot(ahead), MathF.Max(0.01f, (hit.Point - chest).Dot(to)));
+        }
+        // The roof over them, over what they hold to either side, and ahead (where no wall is nearer).
+        float over = RoofLooked;
+        static bool Free(Vector3 wall) => wall.Z <= 0f || wall.Z > RoofAside + 0.05f;
+        foreach (Vector3 off in new[] { Vector3.Zero, Free(beside[2]) ? right : Vector3.Zero, Free(beside[3]) ? -right : Vector3.Zero, room > RoofAside + 0.05f ? ahead : Vector3.Zero })
+            if (s.Zone.Look(chest + off * RoofAside, up, over, Mask.Solid, out LookHit hit, s.Aboard)) over = MathF.Max(0.01f, hit.Distance);
+        return (room, beside, over < RoofLooked ? (chest - s.WorldFeet).Dot(up) + over : 0f);
     }
 
     /// <summary>The colour the lamps of what is in hand show, by what it is set to do (the hands before the eye show the same).</summary>

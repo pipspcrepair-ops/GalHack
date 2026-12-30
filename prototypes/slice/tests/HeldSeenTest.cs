@@ -21,9 +21,9 @@ namespace Slice.Tests;
 ///
 /// - Every weapon, tool and the scanner is in the figure's fist: standing, walking and crouched, held low and up; up, it points where it is aimed,
 ///   and the arms are their own length; nothing held goes under the ground they stand on, and a bow's string runs from tip to tip.
-/// - Stood against a wall, standing or crouched, nothing held goes through it; an arrow and a bullet loosed there leave when, whence and whither they do in the open.
+/// - Stood against a wall, in a corner, at one or in a low passage, standing or crouched, nothing held goes into it, its grip stays in the fist, and the body is no deeper than with empty hands; an arrow and a bullet loosed there leave when, whence and whither they do in the open.
 /// - The flash, the rounds and a tool's beam leave the muzzle drawn. Up on the tick the trigger is pressed, down a while after.
-/// - A ladder, a chair: nothing in the hand; on a ladder with the trigger pressed it is in the right, the left on the rung.
+/// - On a ladder both hands are on the rungs; with the trigger pressed the gun is in the right hand, the left on the rung (a bow in the left, the right on the rung).
 /// - Another sleeper's figure goes by its own record, whatever the first one holds.
 /// - A figure with nothing changed in its hand draws nothing anew.
 ///
@@ -80,12 +80,16 @@ public partial class HeldSeenTest : Node
         foreach (int x in _drive.Wait(60)) yield return x;
         Sleeper b = null;
         foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), _game.Survivor.WorldFeet + new Vector3(2.5f, 0f, -2f), s => b = s)) yield return x;
+        // (They stand here longer than anyone lives without it: the suit's air, and bottles in the pack that plug in by themselves.)
+        b.Suit.Sim.Player.Gear.HelmetOn = true;
+        b.Pack.Add("air-cell", 4);
         foreach (int x in _drive.Wait(30)) yield return x;
         foreach (int x in InTheFist(b)) yield return x;
         foreach (int x in AtAWall(b)) yield return x;
         foreach (int x in Follows(b)) yield return x;
         foreach (int x in Fires()) yield return x;
         foreach (int x in Works()) yield return x;
+        foreach (int x in OnALadder()) yield return x;
         _game.QueueFree();
         yield return 0;
     }
@@ -105,6 +109,35 @@ public partial class HeldSeenTest : Node
                 for (int s = 0; s < mesh.GetSurfaceCount(); s++)
                     foreach (Vector3 v in mesh.SurfaceGetArrays(s)[(int)Mesh.ArrayType.Vertex].AsVector3Array()) all.Add(root * m.GlobalTransform * v);
         return all.ToArray();
+    }
+
+    /// <summary>How far each thing's grip is from the fist that carries it in the plain hold, standing still with it low, m.</summary>
+    readonly Dictionary<string, float> _plain = new();
+
+    /// <summary>
+    /// What is allowed, m: of the thing held in a wall, of the body in it past what it is with empty hands, and of the grip off the fist past the plain hold. In the open, at
+    /// one wall and on a ladder; and where there is little room (<see cref="Tight"/>). COORDINATOR, 30 Dec: there each mend only moved a few centimetres somewhere else, in places
+    /// one stands in for a second. What is held is kept the closest: it is what is seen to come out on the other side.
+    /// </summary>
+    static readonly (float Held, float Body, float Fist) Plain = (0.005f, 0.01f, 0.02f), Close = (0.02f, 0.06f, 0.06f);
+
+    /// <summary>An inner corner, a low roof, a passage or its dead end.</summary>
+    static bool Tight(string place) => place.Contains("inner corner") || place.Contains("passage");
+
+    /// <summary>The furthest anything in the hands goes in a frame, walking or turning at an ordinary speed, m.</summary>
+    const float Jump = 0.15f;
+
+    /// <summary>How far the grip of what is drawn in a figure's hand is from the fist that carries it (a bow's the left, all else the right), m; far off with nothing drawn or that hand let go.</summary>
+    float OffFist(Node3D figure, string item)
+    {
+        if (CharacterModel.HeldOf(figure) is not { } held) return 9f;
+        HumanRig rig = CharacterModel.RigOf(figure);
+        int by = rig.CarriedBy;
+        if ((by == 0 ? rig.GripLeftOn : rig.GripRightOn) < 0.99f) return 9f;
+        string drawing = GunModel.Rows.OfItem(item) is { } def ? (def.Base ?? def).Id : item;
+        Transform3D into = held.Holder.GetParent<Node3D>().Transform * held.Holder.Transform;
+        Vector3 grip = by == 1 && GunHands.Has(drawing) ? GunHands.HeldAt(drawing)[0].At : item == "scanner" ? new Vector3(0f, -0.055f, 0.016f) : into.AffineInverse() * rig.CarriedAt.Origin; // (a bow is had by its middle: the row has its string)
+        return (into.AffineInverse() * rig.HoldOf(by)).DistanceTo(grip) * into.Basis.X.Length();
     }
 
     // ---- In the fist ------------------------------------------------------------------------------------
@@ -141,6 +174,7 @@ public partial class HeldSeenTest : Node
                             HeldModel held = CharacterModel.HeldOf(figure);
                             HumanRig rig = CharacterModel.RigOf(figure);
                             if (held == null) { missing = stance; continue; }
+                            if (!low && !walks && !up) _plain[item] = MathF.Max(_plain.GetValueOrDefault(item), OffFist(figure, item));
                             Transform3D into = held.Holder.GetParent<Node3D>().Transform * held.Holder.Transform;
                             Vector3 In(Vector3 p) => into.AffineInverse() * p;
                             float size = into.Basis.X.Length();
@@ -205,42 +239,187 @@ public partial class HeldSeenTest : Node
 
     // ---- Against a wall ---------------------------------------------------------------------------------
 
-    /// <summary>Stood with the body against a wall and facing it, the weapon low and up: how far the deepest point of it is in the wall.</summary>
+    /// <summary>How deep a point is in a box, m: the way out by its nearest face (under 0: outside).</summary>
+    static float Deep(Aabb box, Vector3 p)
+    {
+        Vector3 a = p - box.Position, b = box.End - p;
+        return MathF.Min(MathF.Min(MathF.Min(a.X, b.X), MathF.Min(a.Y, b.Y)), MathF.Min(a.Z, b.Z));
+    }
+
+    static string PartOf(string node) => node switch
+    {
+        "leg0u" or "leg1u" or "leg0l" or "leg1l" => "legs", "leg0f" or "leg1f" => "feet", "head" => "helmet", "body" => "trunk", _ => "arms and hands",
+    };
+
+    /// <summary>Ticks to come to rest in a place, the quarters of the sway looked at there, and the ticks for each.</summary>
+    const int Settles = 50, Sways = 4, SwayTicks = 10;
+
+    /// <summary>
+    /// Stood with the body pushed against a wall, into an inner corner, at an outer one and through a low passage, standing and crouched, with nothing in hand and with
+    /// each thing low and up. Nothing held is in the wall, and no part of the body goes deeper into it than with empty hands (told: how deep that is).
+    /// </summary>
     IEnumerable<int> AtAWall(Sleeper b)
     {
-        GD.Print("-- against a wall --");
+        GD.Print("-- against a wall, in a corner, at one, in a low passage and at its dead end --");
         CrouchRig rig = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 60f, span: 10f));
-        Vector3 at = new(rig.Start.X + 3.5f, rig.Top + 0.05f, rig.Near + 1f);
+        float mid = rig.Start.X, half = CrouchRig.Width / 2f, high = 3.4f;
+        var side = new Aabb(new Vector3(mid + 3.9f, rig.Top, rig.Near - 0.5f), new Vector3(1f, high, 2.5f)); // (with the bulkhead, an inner corner)
+        var wall = new StaticBody3D { CollisionLayer = GalHack.Physics.Layers.World, CollisionMask = 0, Position = side.GetCenter() };
+        wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = side.Size } });
+        _game.Zone.AddChild(wall);
+        // The passage's dead end, and an inner corner under an ordinary ceiling.
+        Aabb end = new(new Vector3(mid - half, rig.Top, rig.Far), new Vector3(CrouchRig.Width, high, CrouchRig.Length - 3.2f)), other = new(new Vector3(mid - 4.9f, rig.Top, rig.Near - 0.5f), new Vector3(1f, high, 2.5f)),
+            ceiling = new(new Vector3(mid - 4.9f, rig.Top + 2.4f, rig.Near), new Vector3(3f, 0.3f, 2f));
+        foreach (Aabb box in new[] { end, other, ceiling }) wall.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = box.Size }, Position = box.GetCenter() - side.GetCenter() });
+        Aabb[] solid =
+        {
+            new(new Vector3(mid - half - 5f, rig.Top, rig.Far), new Vector3(5f, high, CrouchRig.Length)), new(new Vector3(mid + half, rig.Top, rig.Far), new Vector3(5f, high, CrouchRig.Length)),
+            new(new Vector3(mid - half, rig.Top + CrouchRig.Gap, rig.Far), new Vector3(CrouchRig.Width, high - CrouchRig.Gap, CrouchRig.Length)), side, end, other, ceiling,
+        };
         _game.Survivor.PlaceOutside((rig.Start + Vector3.Back * 2f).ToNumerics());
         foreach (int x in _drive.UntilSettled()) yield return x;
-        foreach (string item in new[] { "line-rifle", "pump-scattergun", "tack-pistol", "hunting-bow", "sleeper-tool", "mining-drill", "scanner" })
+        var places = new (string Name, Vector3 At, float Yaw, bool Stands)[]
         {
-            float deepest = 0f, gap = 0f;
-            string when = "";
-            Vector3[] points = null;
-            foreach (bool low in new[] { false, true })
-                foreach (bool up in new[] { false, true })
+            ("a flat wall", new(mid + 2.5f, 0f, rig.Near + 0.5f), 0f, true), ("a wall at their right", new(mid + 2.5f, 0f, rig.Near + 0.5f), MathF.PI / 2f, true), ("a wall at their left", new(mid + 2.5f, 0f, rig.Near + 0.5f), -MathF.PI / 2f, true),
+            ("an outer corner", new(mid + half + 0.15f, 0f, rig.Near + 0.5f), 0f, true),
+            ("an inner corner", new(mid + 3.9f - 0.5f, 0f, rig.Near + 0.5f), -MathF.PI / 4f, true), ("the side of a low passage", new(mid + half - 0.5f, 0f, rig.Near - 1.5f), -MathF.PI / 2f, false),
+            ("a low passage", new(mid, 0f, rig.Near - 1.5f), 0f, false), ("a low passage's dead end", new(mid + half - 0.5f, 0f, rig.Near - 2.7f), -MathF.PI / 4f, false),
+            ("an inner corner under a ceiling", new(mid - 3.9f + 0.5f, 0f, rig.Near + 0.5f), MathF.PI / 4f, true),
+        };
+        var points = new Dictionary<Mesh, Vector3[]>();
+        var bare = new Dictionary<(string, bool), Dictionary<(string Part, int Sway), float>>();
+        // The longest gun there is goes in with them.
+        var lengths = new List<(float Length, string Of)>();
+        foreach (WeaponDef def in _game.Arms.Table.All.Where(d => d.Item is { Length: > 0 }))
+        {
+            b.Holds = new HeldSight(def.Item);
+            for (int i = 0; i < 4; i++) yield return 0;
+            if (CharacterModel.HeldOf(_game.FigureOf(b)) is { } h && h.Gun?.Id == def.Id) lengths.Add((h.Long(null) + h.Behind(null), def.Item));
+        }
+        lengths.Sort((p, q) => q.Length.CompareTo(p.Length));
+        GD.Print($"  the longest held: {string.Join(", ", lengths.Take(4).Select(l => $"{l.Of} {l.Length:F2} m"))} (of {lengths.Count})");
+        foreach (string item in new[] { null, "line-rifle", "pump-scattergun", "tack-pistol", "hunting-bow", "sleeper-tool", "mining-drill", "scanner", lengths[0].Of }.Distinct())
+        {
+            // (By one wall, and where there is little room.)
+            float[] held = new float[2], more = new float[2], loose = new float[2];
+            string[] where = { "", "" }, what = { "", "" }, which = { "", "" };
+            float far = 0f;
+            int seen = 0;
+            foreach (var (place, spot, yaw, stands) in places)
+                foreach (bool low in stands ? new[] { false, true } : new[] { true })
                 {
-                    b.Body.PlaceOutside(at.ToNumerics());
-                    (b.Body.Yaw, b.Body.Pitch, b.Body.WantCrouch) = (0f, 0f, low);
-                    for (int i = 0; i < 70; i++)
+                    var empty = bare.TryGetValue((place, low), out var was) ? was : bare[(place, low)] = new();
+                    int t = Tight(place) ? 1 : 0;
+                    foreach (bool up in item == null ? new[] { false } : new[] { false, true })
                     {
-                        b.Body.Legs.Move = i < 45 ? new System.Numerics.Vector2(0f, -1f) : default;
-                        b.Holds = new HeldSight(item, up, At: b.Body.WorldEye() + b.Body.WorldLook() * 20f);
-                        yield return 0;
-                        if (i < 55 || CharacterModel.HeldOf(_game.FigureOf(b)) is not HeldModel held) continue;
-                        points ??= PointsOf(held);
-                        Transform3D world = held.Holder.GlobalTransform;
-                        float deep = rig.Near - points.Min(p => (world * p).Z);
-                        gap = MathF.Max(gap, b.Body.WorldFeet.Z - rig.Near);
-                        if (deep > deepest) (deepest, when) = (deep, $"{(low ? "crouched" : "standing")}, {(up ? "up" : "low")}");
+                        b.Body.PlaceOutside(new Vector3(spot.X, rig.Top + 0.05f, spot.Z).ToNumerics());
+                        (b.Body.Yaw, b.Body.Pitch, b.Body.WantCrouch) = (yaw, 0f, low);
+                        // (Seen at the four quarters of the slow sway from foot to foot, each against empty hands at the same: it takes 25 mm.)
+                        for (int i = 0; i < Settles + Sways * SwayTicks; i++)
+                        {
+                            int sway = (i - Settles + SwayTicks) / SwayTicks - 1;
+                            if (sway >= 0 && (i - Settles) % SwayTicks == 0) CharacterModel.SwayTo(_game.FigureOf(b), sway / (float)Sways);
+                            b.Body.Legs.Move = place switch { "a low passage" => default, "a wall at their right" => new(1f, 0f), "a wall at their left" => new(-1f, 0f), _ => new System.Numerics.Vector2(0f, -1f) };
+                            b.Holds = item == null ? default : new HeldSight(item, up, At: b.Body.WorldEye() + b.Body.WorldLook() * 20f);
+                            yield return 0;
+                            if (sway < 0 || (i - Settles) % SwayTicks < SwayTicks - 2) continue;
+                            if (b.Body.Crouched != low) { far = 9f; continue; }
+                            if (place is "a flat wall" or "a wall at their right" or "a wall at their left") far = MathF.Max(far, b.Body.WorldFeet.Z - rig.Near);
+                            if (item != null && OffFist(_game.FigureOf(b), item) is var off && off > loose[t]) (loose[t], which[t]) = (off, $"{place}, {(low ? "crouched" : "standing")}, {(up ? "up" : "low")}, {sway} quarters round the sway");
+                            foreach (Node n in _game.FigureOf(b).FindChildren("*", nameof(MeshInstance3D), owned: false))
+                            {
+                                if (n is not MeshInstance3D { Mesh: Mesh mesh } m || !m.IsVisibleInTree()) continue;
+                                if (!points.TryGetValue(mesh, out Vector3[] ps))
+                                    points[mesh] = ps = Enumerable.Range(0, mesh.GetSurfaceCount()).SelectMany(k => mesh.SurfaceGetArrays(k)[(int)Mesh.ArrayType.Vertex].AsVector3Array()).Distinct().ToArray();
+                                Transform3D at = m.GlobalTransform;
+                                float deep = 0f;
+                                foreach (Vector3 p in ps) { Vector3 q = at * p; foreach (Aabb box in solid) deep = MathF.Max(deep, Deep(box, q)); }
+                                bool body = m.GetParent().Name == "Drawn";
+                                string part = body ? PartOf(m.Name) : "held", here = $"{place}, {(low ? "crouched" : "standing")}, {(up ? "up" : "low")}";
+                                if (!body) { seen++; if (deep > held[t]) (held[t], where[t]) = (deep, here); }
+                                else if (item == null) empty[(part, sway)] = MathF.Max(empty.GetValueOrDefault((part, sway)), deep);
+                                // (An archer's back beside a wall at their left is left as it is, the coordinator, 30 Dec: 3 cm at the far end of the sway, held to the wider limit.)
+                                else if (deep - empty.GetValueOrDefault((part, sway)) is var past && (item == "hunting-bow" && up && !low && part == "trunk" && place == "a wall at their left" ? 1 : t) is var k && past > more[k]) (more[k], what[k]) = (deep - empty.GetValueOrDefault((part, sway)), $"{part}, {here}, {m.Name}, {sway} quarters round the sway");
+                            }
+                        }
                     }
                 }
-            Check(points != null && gap < 0.6f && deepest < 0.03f, $"{item}: none of it in a wall they stand against ({deepest * 100f:F0} cm deep at most, {when}; their middle {gap * 100f:F0} cm from it)");
+            if (item == null)
+            {
+                Check(far < 0.5f && bare.All(k => k.Key.Item2 || k.Value.All(v => v.Value < 0.005f)), $"standing with empty hands, nothing of the body is in a wall it is pushed against (its middle {far * 100f:F0} cm off it; {string.Join(", ", bare.Where(k => !k.Key.Item2).SelectMany(k => k.Value.Where(v => v.Value > 0.001f).Select(v => $"{v.Key} {v.Value * 1000f:F0} mm, {k.Key.Item1}")).DefaultIfEmpty("0 mm"))})");
+                foreach (var k in bare.Where(k => k.Key.Item2)) GD.Print($"  (told, not checked: crouched at {k.Key.Item1} with empty hands, in the wall: {string.Join(", ", k.Value.GroupBy(v => v.Key.Part).Select(v => $"{v.Key} {v.Max(d => d.Value) * 1000f:F0} mm"))})");
+                continue;
+            }
+            Check(seen > 0 && far < 0.5f, $"{item}: with it in hand the body right at the wall ({far * 100f:F0} cm from its middle at most)");
+            for (int t = 0; t < 2; t++)
+            {
+                var most = t == 0 ? Plain : Close;
+                string about = t == 0 ? "at one wall or an outer corner" : "in an inner corner, a low passage or its dead end";
+                Check(held[t] < most.Held, $"{item}: none of it in a wall, a roof or a ceiling {about} ({held[t] * 1000f:F0} mm deep at most, {where[t]}; {most.Held * 1000f:F0} allowed)");
+                Check(more[t] < most.Body, $"{item}: with it in hand no part of the body is deeper in the wall than with empty hands {about} ({more[t] * 1000f:F0} mm deeper at most, {what[t]}; {most.Body * 1000f:F0} allowed)");
+                Check(loose[t] < _plain[item] + most.Fist, $"{item}: its grip in the fist {about} ({loose[t] * 1000f:F0} mm off at most, {which[t]}; {_plain[item] * 1000f:F0} in the plain hold, {most.Fist * 1000f:F0} more allowed)");
+            }
         }
+        foreach (string item in new[] { "line-rifle", "hunting-bow" }) foreach (int x in AlongACorner(b, rig, mid, solid, item)) yield return x;
+        wall.QueueFree();
         (b.Body.WantCrouch, b.Body.Legs.Move, b.Holds) = (false, default, default);
         b.Body.PlaceOutside((rig.Start + new Vector3(-3f, 0f, 3f)).ToNumerics());
-        foreach (int x in LoosedThere(rig, at)) yield return x;
+        foreach (int x in LoosedThere(rig, new Vector3(mid + 2.5f, rig.Top + 0.05f, rig.Near + 1f))) yield return x;
+    }
+
+    /// <summary>
+    /// Walked into an inner corner, turned out of it and along its other wall, then shuffled and turned about in it: what is held swings upright and back, never in the
+    /// wall on the way, never quicker than a hand swings it, and not to and fro.
+    /// </summary>
+    IEnumerable<int> AlongACorner(Sleeper b, CrouchRig rig, float mid, Aabb[] solid, string item)
+    {
+        foreach (bool low in new[] { false, true })
+            foreach (bool up in new[] { false, true })
+            {
+                float quickest = 0f, slid = 0f, deep = 0f, loose = 0f;
+                int back = 0, frames = 0;
+                string when = "";
+                Vector3 way = default, grip = default, swung = default;
+                b.Body.PlaceOutside(new Vector3(mid + 3.9f - 0.45f, rig.Top + 0.05f, rig.Near + 2.2f).ToNumerics());
+                b.Body.WantCrouch = low;
+                for (int i = 0; i < 420; i++)
+                {
+                    // (To the corner; turned left out of it in half a second and along the bulkhead; back; then about on the spot, and round.)
+                    float turn = i < 110 ? 0f : i < 140 ? (i - 110) / 30f * MathF.PI / 2f : i < 200 ? MathF.PI / 2f : i < 220 ? MathF.PI / 2f - (i - 200) / 20f * MathF.PI * 0.75f : i < 320 ? -MathF.PI / 4f + 0.3f * MathF.Sin(i * 0.12f) : -MathF.PI / 4f + (i - 320) / 100f * MathF.Tau;
+                    b.Body.Yaw = turn;
+                    b.Body.Legs.Move = i < 110 ? new(0f, -1f) : i is >= 140 and < 180 ? new(0f, -0.5f) : i is >= 220 and < 270 ? new(0f, -1f) : i < 320 && i >= 270 ? new(MathF.Sin(i * 0.3f), -0.3f) : default;
+                    b.Holds = new HeldSight(item, up, At: b.Body.WorldEye() + b.Body.WorldLook() * 20f);
+                    yield return 0;
+                    if (i < 40 || CharacterModel.HeldOf(_game.FigureOf(b)) is not { } h) { way = default; continue; }
+                    loose = MathF.Max(loose, OffFist(_game.FigureOf(b), item));
+                    Transform3D at = h.Holder.GlobalTransform;
+                    foreach (Node n in h.Holder.FindChildren("*", nameof(MeshInstance3D), owned: false))
+                        if (n is MeshInstance3D { Mesh: Mesh mesh } m && m.IsVisibleInTree())
+                        {
+                            Aabb box = mesh.GetAabb();
+                            Vector3 a = m.GlobalTransform * (box.GetCenter() - box.Size * 0.5f * Vector3.Up), c = m.GlobalTransform * (box.GetCenter() + box.Size * 0.5f * Vector3.Up);
+                            foreach (Aabb wall in solid) deep = MathF.Max(deep, MathF.Max(Deep(wall, a), Deep(wall, c)));
+                        }
+                    var frame = new Basis(Vector3.Up, b.Body.Yaw).Inverse();
+                    Vector3 now = (frame * at.Basis.Y).Normalized(), held = frame * (at.Origin - _game.FigureOf(b).GlobalPosition);
+                    if (way != default)
+                    {
+                        frames++;
+                        float by = Mathf.RadToDeg(now.AngleTo(way));
+                        Vector3 about = way.Cross(now);
+                        if (by > quickest) (quickest, when) = (by, $"frame {i}");
+                        slid = MathF.Max(slid, held.DistanceTo(grip));
+                        if (by > 1.5f && swung.Dot(about) < 0f && swung.Length() > 0.026f) back++;
+                        swung = about;
+                    }
+                    (way, grip) = (now, held);
+                }
+                string how = $"{(low ? "crouched" : "standing")}, {(up ? "up" : "low")}";
+                Check(frames > 300 && quickest < 18f && slid < Jump && back <= 3,
+                    $"{item} along a corner, {how}: it swings upright and back and never jumps ({quickest:F1} degrees a frame at most, {when}; {slid * 1000f:F0} mm; to and fro {back} times)");
+                Check(deep < Close.Held, $"{item} along a corner, {how}: nor goes through the wall on the way ({deep * 1000f:F0} mm)");
+                Check(loose < _plain[item] + Close.Fist, $"{item} along a corner, {how}: its grip in the fist all the way ({loose * 1000f:F0} mm off at most; {_plain[item] * 1000f:F0} in the plain hold)");
+            }
     }
 
     /// <summary>What is held is only drawn out of the wall's way: the shot there is the one in the open.</summary>
@@ -302,6 +481,7 @@ public partial class HeldSeenTest : Node
     IEnumerable<int> Follows(Sleeper b)
     {
         foreach (int x in Take("line-rifle")) yield return x;
+        Check(!b.Suit.Dead, $"the other sleeper is alive ({b.Suit.Vitals.Health:F0} health; lost since they came: {string.Join(", ", b.Suit.Lost.Select(l => $"{l.Key} {l.Value:F0}").DefaultIfEmpty("nothing"))}; {_game.Suit.Sim.Data.Vitals.Health.Max:F0} is death)");
         b.Holds = new HeldSight("tack-pistol");
         foreach (int x in _drive.Wait(5)) yield return x;
         HeldModel theirs = CharacterModel.HeldOf(_game.FigureOf(b)), ours = CharacterModel.HeldOf(_game.Figure);
@@ -371,6 +551,61 @@ public partial class HeldSeenTest : Node
             Check(lowBefore && upAt && MathF.Abs(stays - HeldSight.StaysUp) < 0.1f, $"{item}: up on the tick the trigger is pressed ({upAt}), low before it ({lowBefore}), down {stays:F2} s after it is let go");
         }
     }
+
+    // ---- On a ladder ------------------------------------------------------------------------------------
+
+    IEnumerable<int> OnALadder()
+    {
+        GD.Print("-- on a ladder, through the game's own keys --");
+        _game.ThirdPerson = true;
+        var cat = _game.Zone.Data.Catalogue;
+        var built = new GalHack.Structures.Structure(cat) { Name = "Ladder" };
+        for (int x = -1; x <= 1; x++)
+            for (int y = 0; y <= 3; y++) built.Set(new GalHack.Structures.Int3(x, y, 1), GalHack.Structures.Building.Make(built, cat.Type("steel")));
+        for (int y = 0; y <= 3; y++) built.Set(new GalHack.Structures.Int3(0, y, 0), GalHack.Structures.Building.Make(built, cat.Type("ladder"), null, GalHack.Structures.Orientations.Identity));
+        built.Set(new GalHack.Structures.Int3(2, 0, 1), GalHack.Structures.Building.Make(built, cat.CoreType));
+        built = TestRows.Ours(built);
+        built.DirtyChunks.Clear();
+        float cell = built.Grid.CellSize;
+        Survivor me = _game.Survivor;
+        CrouchRig pad = CrouchRig.Build(_game, _play.FlatSpot(_game.Start, 80f, span: 10f));
+        me.PlaceOutside(pad.Start.ToNumerics());
+        foreach (int x in _drive.UntilSettled()) yield return x;
+        var v = Slice.Vessels.Vessel.SpawnBase(_game.Zone, built, (pad.Start + new Vector3(4f, cell * 0.5f, 0f)).ToNumerics(), 0f);
+        foreach (int x in _drive.Wait(60)) yield return x;
+        Vector3 foot = v.Body.InParentPoint(new System.Numerics.Vector3(0f, -0.4f, -0.4f) * cell).ToGodot(), into = v.Body.InParentPoint(new System.Numerics.Vector3(0f, -0.4f, 1f) * cell).ToGodot() - foot;
+        // A wrist, in the figure's frame; and how far it is from where a hand holds a rung (its height goes with the climb).
+        Vector3 Wrist(int i)
+        {
+            HumanRig rig = CharacterModel.RigOf(_game.Figure);
+            return rig.Pose[rig.Layout.Pieces.FindIndex(p => p.Name == $"arm{i}l")] * new Vector3(0f, rig.Species.Figure.ForearmOf(i), 0f);
+        }
+        float OffRung(int i) => new Vector2(Wrist(i).X - (i == 0 ? -0.2f : 0.2f), Wrist(i).Z + 0.38f).Length() + MathF.Max(0f, MathF.Abs(Wrist(i).Y - 1.62f) - 0.17f);
+        foreach (string item in new[] { "line-rifle", "tack-pistol", "hunting-bow" })
+        {
+            foreach (int x in Take(item)) yield return x;
+            me.PlaceOutside((foot + Vector3.Up * 0.05f).ToNumerics());
+            for (int i = 0; i < 90; i++)
+            {
+                _drive.Face(me.WorldEye() + into * 4f);
+                _game.Controls.Hold(Key.W, me.WorldFeet.Y < foot.Y + 1.2f);
+                yield return 0;
+            }
+            _game.Controls.ReleaseAll();
+            foreach (int x in _drive.Wait(2)) yield return x;
+            float both = MathF.Max(OffRung(0), OffRung(1));
+            Check(me.Legs.Climb != GalHack.Physics.ClimbMode.None && CharacterModel.HeldOf(_game.Figure) == null && both < 0.05f, $"{item}, on a ladder: nothing in hand, both hands on the rungs ({both * 1000f:F0} mm off at most, {(me.Legs.Climb != GalHack.Physics.ClimbMode.None ? "climbing" : "NOT CLIMBING")})");
+            for (int i = 0; i < 40; i++) { _game.Controls.Primary = true; yield return 0; }
+            int by = item == "hunting-bow" ? 0 : 1;
+            float carried = OffFist(_game.Figure, item), rung = OffRung(1 - by);
+            _game.Controls.Primary = false;
+            Check(me.Legs.Climb != GalHack.Physics.ClimbMode.None && carried < _plain[item] + Plain.Fist && rung < 0.05f, $"{item}, on a ladder with the trigger pressed: in the {(by == 0 ? "left" : "right")} hand (its grip {carried * 1000f:F0} mm off the fist; {_plain[item] * 1000f:F0} in the plain hold), the other on the rung ({rung * 1000f:F0} mm off)");
+            foreach (int x in _drive.Wait(150)) yield return x;
+        }
+        _game.ThirdPerson = false;
+    }
+
+    // ---- A tool at work ---------------------------------------------------------------------------------
 
     /// <summary>The tools' beams start at the head drawn; back in first person the hands before the eye have them, as ever.</summary>
     IEnumerable<int> Works()

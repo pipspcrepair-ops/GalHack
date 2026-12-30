@@ -55,6 +55,12 @@ public sealed class Sleeper : IDamageSink
     /// <summary>How far it is from their middle to a wall before them, m, while they hold something (0: not looked for): what they hold is kept out of it.</summary>
     public float Room;
 
+    /// <summary>And what stands close to either side of them, looked for with it.</summary>
+    public Wildlife.Beside Beside;
+
+    /// <summary>And how high a roof is over their feet, m (0: none near).</summary>
+    public float Roof;
+
     /// <summary>Their head torch is on: creatures see the light they carry.</summary>
     public bool Lamp;
 

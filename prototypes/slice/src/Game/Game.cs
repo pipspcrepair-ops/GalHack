@@ -864,7 +864,7 @@ public partial class Game : Node3D
         if (!hands || !(building || plating || painting || hand == HandKind.Tool && Tool.OnStructure)) Builder.Hide();
         if (!hands || hand != HandKind.Weapon) Local.Guns.Idle(dt);
         See(Local, hand, primary, dt);
-        foreach (Slice.Player.Sleeper who in Sleepers) who.Room = who.Holds.Item != null ? RoomBefore(who.Body) : 0f;
+        foreach (Slice.Player.Sleeper who in Sleepers) (who.Room, who.Beside, who.Roof) = who.Holds.Item != null ? RoomRound(who.Body) : default;
         FireBar(dt);
         TickMachines(dt);
         CheckDeaths();

@@ -56,24 +56,33 @@ public sealed class HeldModel
     public void At(in Transform3D carried, Wildlife.Figure f) => Holder.Transform = carried * Slice.Arms.Clip.InProp(_def, Prop, f);
 
     /// <summary>How far it goes past its grip, along it, on a figure this size, m.</summary>
-    public float Long(Wildlife.Figure f)
+    public float Long(Wildlife.Figure f) { Measure(f); return _long; }
+
+    /// <summary>And how far back past it, m.</summary>
+    public float Behind(Wildlife.Figure f) { Measure(f); return _behind; }
+
+    void Measure(Wildlife.Figure f)
     {
-        if (_long > 0f) return _long;
+        if (_long > 0f) return;
         Transform3D set = Slice.Arms.Clip.InProp(_def, Prop, f);
         void Reach(Node3D n, Transform3D at)
         {
             if (n is MeshInstance3D { Mesh: Mesh mesh })
             {
                 Aabb box = mesh.GetAabb();
-                for (int i = 0; i < 8; i++) _long = MathF.Max(_long, (at * box.GetEndpoint(i)).Y);
+                for (int i = 0; i < 8; i++)
+                {
+                    float y = (at * box.GetEndpoint(i)).Y;
+                    (_long, _behind) = (MathF.Max(_long, y), MathF.Max(_behind, -y));
+                }
             }
             foreach (Node c in n.GetChildren()) if (c is Node3D { Visible: true } on) Reach(on, at * on.Transform);
         }
         Reach(Holder, set);
-        return _long = MathF.Max(_long, 0.05f);
+        _long = MathF.Max(_long, 0.05f);
     }
 
-    float _long;
+    float _long, _behind;
 
     /// <summary>The barrel's tip in the world, while it is drawn.</summary>
     public Vector3? Muzzle => GodotObject.IsInstanceValid(Tip) && Tip.IsVisibleInTree() ? Tip.GlobalPosition : null;

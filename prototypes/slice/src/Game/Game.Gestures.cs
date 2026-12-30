@@ -140,6 +140,8 @@ public partial class Game
             Pitch = s.Pitch,
             Holds = who.Holds,
             Room = who.Room,
+            Beside = who.Beside,
+            Roof = who.Roof,
             Weapon = who.Holds.Item is { Length: > 0 } held ? s.Zone.Arms.Table.OfItem(held) : null,
         };
         Transform3D place;
