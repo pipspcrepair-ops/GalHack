@@ -685,6 +685,19 @@ public sealed partial class BuildTool
         }
     }
 
+    /// <summary>The kinds of block the bag has been asked for in this search, and whether it is short of one.</summary>
+    readonly Dictionary<BlockType, bool> _lacking = new();
+
+    /// <summary>The bag hasn't what this block takes.</summary>
+    bool Lacking(Structure s, in Block block)
+    {
+        if (Creative) return false;
+        BlockType t = s.TypeOf(block);
+        if (!_lacking.TryGetValue(t, out bool lacks))
+            _lacking[t] = lacks = BuildingBridge.ItemOf(Items, s, block) is not ItemDef item || _pack.Storage.Count(item.Id) < t.Units;
+        return lacks;
+    }
+
     /// <summary>
     /// Places the next block of the plan that can go on now: attached to what is built, clear of
     /// the survivor, and paid for. False if none can (and says why).
@@ -696,8 +709,13 @@ public sealed partial class BuildTool
         if (Underway == null) return false;
         Structure s = Underway.Structure;
         string blocked = null;
+        _lacking.Clear();
         foreach (var (cell, plans) in Remaining)
         {
+            // With the bag short of what is next, this goes through all that is left, eight times a second: so once it is known what to say, a block the
+            // bag hasn't got is passed over before its place is looked at (a force field has a bill of its own), and a place nothing stands beside before its rules are.
+            if (blocked != null && Lacking(s, plans) && Plan.FieldAt(cell) == null) continue;
+            if (!Building.Holds(s, cell, plans)) continue;
             Block block = _build.On(s, plans);
             if (Building.Check(s, cell, block) != PlaceError.None) continue;
             ForceField field = Plan.FieldAt(cell);
