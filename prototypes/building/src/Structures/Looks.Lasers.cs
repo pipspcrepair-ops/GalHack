@@ -21,7 +21,24 @@ public static partial class Looks
     {
         /// <summary>The middle of a fixed laser's lens (box units), where its beam leaves it: named by the piece that draws it (<see cref="Emitter"/>).</summary>
         public Vector3? Lens;
+
+        /// <summary>Draws a lit piece once for each of its block's modes, in the colour its beam has in it; only the one of the mode it is in shows, as its mode lights do.</summary>
+        public void AsItsBeam(Action<uint> draw)
+        {
+            foreach (bool repair in new[] { false, true })
+            {
+                Mode = repair;
+                draw(BeamColour(repair));
+            }
+            Mode = null;
+        }
     }
+
+    /// <summary>
+    /// The colour of a laser's beam, and so of its lens and of the lit bar between its prongs: violet while it mines, green while it repairs (its block's
+    /// other mode). The game draws its beam in it too (StructureWork), so the three never part.
+    /// </summary>
+    public static uint BeamColour(bool repair) => repair ? 0x59ff80u : 0xc9a3ffu;
 
     // ---- the pieces: each lies about the bore line (x, y), a prong above it (side 1) or below it (side -1)
 
@@ -61,7 +78,7 @@ public static partial class Looks
             float t = z0 + len * (0.27f + 0.5f * i / ribs);
             s.Frustum(2, x, y, r * 1.14f, r * 1.14f, t, t + 0.225f * len / ribs, i % 2 == 0 ? COPPER : DK, Round);
         }
-        s.Frustum(2, x, y, r * 1.1f, r * 0.95f, collar, z1, DP, Round, glowCap: VIO);
+        s.Frustum(2, x, y, r * 1.1f, r * 0.95f, collar, z1, DP, Round, lens: true);
         s.Lens = s.Point(x, y, z1);
         Beam(s, x, y, z1, front - 0.02f);
     }
@@ -172,7 +189,7 @@ public static partial class Looks
         var moving = s.Moving;
         s.Moving = moving ?? PartMotion.Pulse(3f);
         s.Fine = true;
-        s.Box(x - 0.03f, y - 0.03f, z0, x + 0.03f, y + 0.03f, z1, VIO, glow: true);
+        s.AsItsBeam(colour => s.Box(x - 0.03f, y - 0.03f, z0, x + 0.03f, y + 0.03f, z1, colour, glow: true));
         s.Fine = false;
         s.Moving = moving;
     }
