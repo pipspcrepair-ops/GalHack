@@ -1005,3 +1005,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (30 Dec), on the film of the crawl with its seat as work trousers, asked "Is this the crawl you want?": "Yes"
 - To Planning (30 Dec), on the crawl: "Ah, I suppose one problem with a crawl is how do you use a gun"
 - To Planning (30 Dec), asked 1. "Should combat plating stop looking like bricks? I'd say yes, with a few options drawn for you." and 2. "Should you have to stop before you can shoot while crawling? I'd say yes.": "1. Agree." / "2. Hmm, ideally not. How tall is our guy by default?"
+- To the Director (30 Dec), on the drawings of crawling with a gun up: "Yeah those crawls with guns look pretty bad. Okay, when crawling when we should we can't move."
