@@ -300,7 +300,7 @@ public sealed partial class BuildTool
                         if (stands.On(deck, turn, on.X, on.Z) is not (var over, 0f)) continue;
                         // (Its hull is clear of the rails where it stands: what is asked is what else is there.)
                         var there = new Transform3D(turn, on with { Y = over });
-                        if (stands.Clears(deck, turn, there.Origin) && !Blocked(there, lo, hi, deck.Foot(middle.X, middle.Z) + PlanetSurface.Infra.InfraLayer.RailTop + 0.15f - over))
+                        if (stands.Clears(deck, turn, there.Origin) && !Blocked(there, lo, hi, deck.Foot(middle.X, middle.Z) + PlanetSurface.Infra.InfraLayer.RailTop + 0.15f - over, below: false))
                         {
                             result(there, null);
                             yield break;
@@ -345,7 +345,7 @@ public sealed partial class BuildTool
                 }
                 var candidate = new Transform3D(basis, origin);
                 // (Under a bridge, all of it under the deck.)
-                if (!isBase && !stands.Clears(Underfoot.Here(Zone, origin with { Y = low }, origin.X, origin.Z, wide, stands.Pad), basis, origin) || Blocked(candidate, lo, hi, MathF.Min(top, low + uneven) + 0.15f - origin.Y))
+                if (!isBase && !stands.Clears(Underfoot.Here(Zone, origin with { Y = low }, origin.X, origin.Z, wide, stands.Pad), basis, origin) || Blocked(candidate, lo, hi, isBase ? MathF.Min(top, low + uneven) + 0.15f - origin.Y : Footing(candidate, lo, hi, step, uneven)))
                 {
                     blocked++;
                     continue;
@@ -422,7 +422,10 @@ public sealed partial class BuildTool
         return true;
     }
 
-    /// <summary>How high over its origin, in its own frame, what lies on the ground under a craft isn't in its way: as high as the ground there, or so far over the lowest of it.</summary>
+    /// <summary>
+    /// How high over its origin, in its own frame, what lies on the ground under a craft isn't in its way: as high as the ground there, or so far over the lowest of it. The ground it stands on,
+    /// as it is now: over a place's rooms dug into the ground, the ground as it was lies over the craft's top, and nothing of the place was asked about.
+    /// </summary>
     float Footing(Transform3D frame, Vector3 lo, Vector3 hi, float step, float uneven)
     {
         float top = float.MinValue, low = float.MaxValue;
@@ -432,7 +435,7 @@ public sealed partial class BuildTool
             for (int j = 0; j <= nz; j++)
             {
                 Vector3 p = frame * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
-                float h = (own * Zone.Grounds.NaturalAt(p.X, p.Z)).Y;
+                float h = (own * p with { Y = Zone.Grounds.Face(p.X, p.Z) }).Y;
                 (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
             }
         return MathF.Min(top, low + uneven) + 0.15f;
@@ -440,20 +443,26 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// Is anything solid (a place, a structure, a device) inside the box the structure will fill, above its footing? Never the ground: a craft
-    /// stands clear of it, and a base's blocks clear it.
+    /// stands clear of it, and a base's blocks clear it. Below the footing (a base's lowest blocks, which go into the ground, a craft's belly between its legs) a loose thing isn't in its way
+    /// and anything built is, a room under the ground too: but where it stands on a bridge, whose deck and rails are there (<paramref name="below"/>).
     /// </summary>
-    bool Blocked(Transform3D frame, Vector3 lo, Vector3 hi, float floor)
+    bool Blocked(Transform3D frame, Vector3 lo, Vector3 hi, float floor, bool below = true)
     {
-        float bottom = MathF.Max(lo.Y, floor);
-        if (hi.Y - bottom < 0.1f) return false;
-        var size = new Vector3(hi.X - lo.X, hi.Y - bottom, hi.Z - lo.Z);
-        var mid = new Vector3((lo.X + hi.X) * 0.5f, (bottom + hi.Y) * 0.5f, (lo.Z + hi.Z) * 0.5f);
-        // Plants don't count (their colliders are the physics server's own, with no node): they are felled once it stands.
-        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(new BoxShape3D { Size = size }, new Transform3D(frame.Basis, frame * mid), Mask.Site, 256))
-            if (hit["collider"].AsGodotObject() is Node there && there.GetParent() != Zone.Streamer) return true;
+        Vector3 size = hi - lo, mid = (lo + hi) * 0.5f;
+        float bottom = Math.Clamp(floor, lo.Y, hi.Y);
+        // Plants don't count (they are on layers of their own): they are felled once it stands. The ground is left out of the asking, not of what is told: under a big craft its faces were
+        // the first 256 met on uneven land, and the building it stood in was never heard of.
+        List<Rid> ground = Zone.Streamer?.GroundBodies(frame * mid, size.Length() * 0.5f);
+        if (hi.Y - bottom >= 0.1f && Meets(bottom, hi.Y, Mask.Site)) return true;
+        // (Clear of what its floor only lies on, or its walls only stand against.)
+        if (below && bottom - lo.Y > 0.2f && Meets(lo.Y, bottom, Mask.Built, 0.1f)) return true;
         // You are not built into it.
         Vector3 you = frame.AffineInverse() * _survivor.WorldFeet;
         return you.X > lo.X - 1f && you.X < hi.X + 1f && you.Z > lo.Z - 1f && you.Z < hi.Z + 1f && you.Y < hi.Y + 1f;
+
+        // Whether anything is in its box from one height to another, that much smaller.
+        bool Meets(float from, float to, Mask what, float less = 0f) => Zone.Query.Overlaps(new BoxShape3D { Size = size with { Y = to - from } - Vector3.One * less },
+            frame * new Transform3D(Basis.Identity, mid with { Y = (from + to) * 0.5f }), what, 1, without: ground).Count > 0;
     }
 
     /// <summary>A plan's blocks, force fields, paint and lights on a new structure of its own, its core set down by the sleeper: the Sleepers'. New blocks: their settings come with them (<see cref="BlockRecord.Settings"/>), none of the plan's identity (IDs, owners, contents).</summary>
