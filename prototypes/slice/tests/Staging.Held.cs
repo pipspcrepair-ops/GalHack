@@ -13,7 +13,7 @@ namespace Slice.Tests;
 public sealed partial class Staging
 {
     /// <summary>
-    /// --view=held --out=DIR [--items=a,b] [--parts=items,helmet,walk,wall,gap,ladder,hands,first]: a sleeper with each thing in hand on a level pad (best on bare
+    /// --view=held --dir=DIR [--items=a,b] [--parts=items,helmet,walk,wall,gap,ladder,hands,first]: a sleeper with each thing in hand on a level pad (best on bare
     /// ground: --type=dune), one PNG a moment (part-item-stance-side.png). STAGING: another sleeper's record is set by hand; on the ladder it is
     /// the player's own, by the game's keys.
     /// </summary>
@@ -21,7 +21,7 @@ public sealed partial class Staging
     {
         Harness.TimeOfDay(_game.Zone, Num("time", 0.38));
         _game.Zone.Weather.Sim.Snap(WeatherKind.Clear);
-        string dir = _args.GetValueOrDefault("out", "held");
+        string dir = _args.GetValueOrDefault("dir", "held");
         Directory.CreateDirectory(dir);
         string[] parts = _args.GetValueOrDefault("parts", "items,helmet,walk,wall,gap,ladder,hands,first").Split(',');
         string[] items = _args.GetValueOrDefault("items", "line-rifle,pump-scattergun,tack-pistol,hunting-bow,sleeper-tool,mining-drill,plating-gun,scanner").Split(',');
@@ -34,6 +34,11 @@ public sealed partial class Staging
         Sleeper b = null;
         foreach (int x in _drive.Harness.AddSleeper(_drive.Harness.Here(), at, s => b = s)) yield return x;
         _game.Visor.Visible = false;
+        foreach (long id in _game.Zone.Streamer.FloraNear(at, 45f).Select(p => p.Id).ToList()) // STAGING: bare ground round them
+        {
+            _game.Zone.Planet.Felled.Add(id);
+            _game.Zone.Streamer.Fell(id);
+        }
 
         double max = _game.Suit.Sim.Data.Vitals.Health.Max;
         void Live() => _game.Suit.Vitals.Health = b.Suit.Vitals.Health = max;
@@ -45,9 +50,10 @@ public sealed partial class Staging
         void Look(Sleeper who, bool low, Vector3 from)
         {
             Basis turn = new(Vector3.Up, who.Body.Yaw);
-            float side = MathF.Abs(from.X) > MathF.Abs(from.Z) ? 0.3f : 0f;
+            bool beside = MathF.Abs(from.X) > MathF.Abs(from.Z); // (from the front what is held comes at the lens: further off)
+            float side = beside ? 0.35f : 0f;
             Vector3 mid = who.Body.WorldFeet + turn * new Vector3(0f, low ? 0.55f : 0.95f, -side);
-            _game.FixedCamera = new Transform3D(Basis.LookingAt(-(turn * from).Normalized(), Vector3.Up), mid + turn * from.Normalized() * (low ? 1.45f : 1.85f));
+            _game.FixedCamera = new Transform3D(Basis.LookingAt(-(turn * from).Normalized(), Vector3.Up), mid + turn * from.Normalized() * (beside ? low ? 1.9f : 2f : low ? 2.6f : 2.8f));
         }
         IEnumerable<int> Holding(string item, bool low, bool up, bool walks, int ticks)
         {
@@ -64,6 +70,8 @@ public sealed partial class Staging
         var sides = new (string Name, Vector3 From)[] { ("right", new(1f, 0.05f, 0f)), ("left", new(-1f, 0.05f, 0f)), ("front", new(0.15f, 0.05f, -1f)) };
         IEnumerable<int> Stances(string part, IEnumerable<string> some, bool walks, Func<bool, bool, (Vector3 Feet, float Yaw)> place)
         {
+            var lamp = new OmniLight3D { OmniRange = 9f, LightEnergy = 1.6f, Visible = part is "wall" or "gap" }; // STAGING: it's dark under the passage's roof
+            _game.AddChild(lamp);
             foreach (string item in some)
                 foreach (bool low in part == "gap" ? new[] { true } : new[] { false, true })
                     foreach (bool up in new[] { false, true })
@@ -75,7 +83,7 @@ public sealed partial class Staging
                         {
                             if (part is "wall" or "gap" && name == "front") continue;
                             Look(b, low, from);
-                            foreach (int x in Holding(item, low, up, walks, 3)) { Look(b, low, from); yield return x; }
+                            foreach (int x in Holding(item, low, up, walks, 3)) { Look(b, low, from); lamp.GlobalPosition = _game.FixedCamera.Value.Origin + Vector3.Up * 0.2f; yield return x; }
                             Save($"{part}-{item}-{(low ? "crouch" : "stand")}-{(up ? "up" : "low")}-{name}");
                         }
                     }
