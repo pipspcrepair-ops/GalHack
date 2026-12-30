@@ -241,30 +241,181 @@ public partial class DarkTest : Node
         }
     }
 
-    /// <summary>A sealed box of iron, a core inside: 10 m across inside, and nothing in it that lights.</summary>
-    static string SealedRoom()
+    /// <summary>
+    /// What is held or stands close under a roof or to a wall, facing it, is as lit as it is a metre and a half off: whatever is behind that wall, rock's own black
+    /// or the day outside. And it gets there with no step: moved to it a centimetre at a time, its light never changes by a tenth at once.
+    /// </summary>
+    IEnumerable<int> CloseTo(Vector3 outside)
     {
-        // The room it was on the 2 m grid, each of its cells two 1 m blocks a side: 10 m inside, 6 m floor to ceiling.
-        var b = new StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid 1m\nmode base\ngravity off\n");
-        for (int y = 0; y <= 4; y++)
-        for (int z = -3; z <= 3; z++)
-        for (int x = -3; x <= 3; x++)
-            if (y == 0 || y == 4 || Math.Abs(x) == 3 || Math.Abs(z) == 3)
-                b.Append($"block {2 * x}..{2 * x + 1} {2 * y}..{2 * y + 1} {2 * z}..{2 * z + 1} iron-plated\n");
-        b.Append("block 4 2 4 core\n");
-        return b.ToString();
+        SurfaceZone zone = _game.Zone;
+        // 11 m across, 12 m deep and 4 m high, its front open; its roof and one side two blocks thick, its back and its other side one.
+        Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Close to\"\ngrid 1m\nmode base\ngravity off\nblock -7..6 0 -6..6 iron-plated\n"
+            + "block -7..6 5..6 -6..6 iron-plated\nblock -7..-6 1..4 -6..6 iron-plated\nblock 6 1..4 -6..6 iron-plated\nblock -5..5 1..4 6 iron-plated\nblock 5 1 5 core\n", zone.Data.Catalogue, out List<string> errors);
+        if (s == null) throw new InvalidOperationException($"SET-UP MISS: the room's blueprint doesn't load: {string.Join("; ", errors)}");
+        foreach (int x in Set(s, outside, 0f, 0f)) yield return x;
+        Vessel hall = _set;
+        Vector3 At(float x, float y, float z) => hall.ToWorld(new System.Numerics.Vector3(x, y, z));
+        foreach (var (what, wall, to) in new[]
+        {
+            ("under a roof two blocks thick", new Vector3(1.3f, 4.5f, -1.2f), Vector3.Up), ("by a wall two blocks thick", new Vector3(-5.5f, 2.3f, -1.2f), Vector3.Left),
+            ("by a wall one block thick, the day behind it", new Vector3(5.5f, 2.3f, -1.2f), Vector3.Right), ("by the back wall, the day behind it", new Vector3(1.3f, 2.3f, 5.5f), Vector3.Back),
+        })
+        {
+            float off = 0f, least = float.MaxValue, most = 0f, step = 0f, last = -1f;
+            for (int cm = 150; cm >= 1; cm--)
+            {
+                Vector3 p = wall - to * (cm * 0.01f);
+                float lit = Light.Field.Facing(At(p.X, p.Y, p.Z), (At(p.X + to.X, p.Y + to.Y, p.Z + to.Z) - At(p.X, p.Y, p.Z)).Normalized());
+                if (cm == 150) off = lit;
+                (least, most) = (MathF.Min(least, lit), MathF.Max(most, lit));
+                if (last >= 0f) step = MathF.Max(step, MathF.Abs(lit - last));
+                last = lit;
+            }
+            Check(off > 0.005f && least > off * 0.4f && most < off * 2.5f, $"a thing close {what} is as lit as a metre and a half off it ({off:F3} there, {least:F3} to {most:F3} on the way to it)");
+            Check(step < off * 0.1f, $"and nothing jumps as it is moved there {what} ({step:F4} the most in a centimetre, {off:F3} off it)");
+        }
+        zone.Remove(hall);
+        foreach (int x in Refreshed()) yield return x;
+    }
+
+    /// <summary>How lit a surface is, and how lit it would be by the air a metre out alone, wherever that is (the rule before T7.34a).</summary>
+    (float Lit, float Metre) Both(Vector3 p, Vector3 n)
+    {
+        var (light, air) = Light.Field.Says(p + n, n);
+        float metre = air > 0.02f ? Math.Clamp(light / air, 0f, 1f) : 0f;
+        return (Light.Field.Facing(p, n), metre * metre);
+    }
+
+    /// <summary>What one closed room, or all of them at one angle, shows: by the rule, and by the air a metre out alone.</summary>
+    struct Told
+    {
+        public int Walls, Door, Shown, MetreShown, ByDoor, MetreByDoor, Corner, MetreCorner, Along, MetreAlong;
+        public float Step;
+        public void Add(in Told t)
+        {
+            (Walls, Door, Shown, MetreShown) = (Walls + t.Walls, Door + t.Door, Shown + t.Shown, MetreShown + t.MetreShown);
+            (ByDoor, MetreByDoor, Corner, MetreCorner) = (ByDoor + t.ByDoor, MetreByDoor + t.MetreByDoor, Corner + t.Corner, MetreCorner + t.MetreCorner);
+            (Along, MetreAlong, Step) = (Along + t.Along, MetreAlong + t.MetreAlong, MathF.Max(Step, t.Step));
+        }
     }
 
     /// <summary>
-    /// By a wall that stands a little into the ground, over it or level with it, on a slope, no metre of air open to the sky is black in the world's light: where
-    /// a structure has none of its own air about a spot it has nothing to say of it (StructureSky.Knows; canyon 5356451215407175189 had one by such a wall).
+    /// A closed room of walls one block thick with a shut door in one, the day outside, stood 16 ways on the light's metres at each angle: how much of a thing
+    /// close to a wall or the door shows daylight to a head in the room, and how its light changes a centimetre at a time along that wall. A surface shows it
+    /// over 0.02 of full light, which draws a grey thing at 14 of 255 by a bright day. All 16 together, against the air a metre out alone on the same spots,
+    /// since one way of standing decides nothing. Not "none": the light is kept by the metre, so by a wall one block thick or a door that stands across its
+    /// cells it can't always tell the one side from the other, nor go without a step where a surface's own spot has next to no air (T7.34a, the doors and corners' own row).
+    /// </summary>
+    IEnumerable<int> ThinRoom(Vector3 outside)
+    {
+        SurfaceZone zone = _game.Zone;
+        Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Thin room\"\ngrid 1m\nmode base\ngravity off\nblock -3..3 0 -4..4 iron-plated\nblock -3..3 5 -4..4 iron-plated\n"
+            + "block -3 1..4 -4..4 iron-plated\nblock 3 1..4 -4..-1 iron-plated\nblock 3 1..4 1..4 iron-plated\nblock 3 3..4 0 iron-plated\nblock 3 1 0 door-plain-1x2x1 rot=+y+x\n"
+            + "block -2..2 1..4 -4 iron-plated\nblock -2..2 1..4 4 iron-plated\nblock 3 6 4 core\n", zone.Data.Catalogue, out List<string> errors);
+        if (s == null || errors.Count > 0) throw new InvalidOperationException($"SET-UP MISS: the thin room's blueprint doesn't load: {string.Join("; ", errors)}");
+        Told square = default;
+        foreach (float turned in new[] { 0f, 10f, 45f })
+        {
+            var all = new Told();
+            var rooms = new List<(float X, float Z, Told Told)>();
+            for (int way = 0; way < 16; way++)
+            {
+                float dx = way / 4 * 0.25f, dz = way % 4 * 0.25f;
+                foreach (int x in Set(s, outside, turned, 0f, dx, dz)) yield return x;
+                Told told = Tell(_set);
+                all.Add(told);
+                rooms.Add((dx, dz, told));
+                zone.Remove(_set);
+            }
+            foreach (int x in Refreshed()) yield return x;
+            foreach (var (dx, dz, t) in rooms)
+                GD.Print($"  turned {turned:F0}, {dx:F2} {dz:F2} off the metres, by the rule (a metre out alone): by the walls {100f * t.Shown / t.Walls:F2} % ({100f * t.MetreShown / t.Walls:F2}), by the door {100f * t.ByDoor / t.Door:F1} % ({100f * t.MetreByDoor / t.Door:F1}), steps by the corners {t.Corner} ({t.MetreCorner}), along {t.Along} ({t.MetreAlong}), {t.Step:F2} the most");
+            if (turned == 0f) square = rooms[0].Told;
+            string Worst(Func<Told, float> of) => $"{rooms.Max(q => of(q.Told)):F1}";
+            // (Turned, a tenth of today's rule. Square but off the metres it reads a tenth itself, on volcanic and on canyon, so a quarter there: a limit that sits on the figure is no check.)
+            Check(all.Shown * (turned == 0f ? 4 : 10) <= all.MetreShown && all.MetreShown > 0, $"in closed rooms of single blocks turned {turned:F0} degrees next to no daylight shows by the walls ({100f * all.Shown / all.Walls:F2} % of the {all.Walls} ways a thing can be seen, by the air a metre out alone {100f * all.MetreShown / all.Walls:F2} %; the worst room {Worst(t => 100f * t.Shown / t.Walls)} and {Worst(t => 100f * t.MetreShown / t.Walls)} %)");
+            Check(all.ByDoor < all.MetreByDoor, $"less of it shows by their shut doors than by the air a metre out alone, turned {turned:F0} degrees ({100f * all.ByDoor / all.Door:F1} % against {100f * all.MetreByDoor / all.Door:F1}; the worst room {Worst(t => 100f * t.ByDoor / t.Door)} and {Worst(t => 100f * t.MetreByDoor / t.Door)} %)");
+            Check(all.Corner < all.MetreCorner, $"in their corners fewer steps over 0.1 in a centimetre, turned {turned:F0} degrees ({all.Corner} against {all.MetreCorner}; the worst room {Worst(t => t.Corner)} and {Worst(t => t.MetreCorner)}; {all.Step:F2} the most)");
+            Check(all.Along < all.MetreAlong, $"and along their walls fewer over 0.05, turned {turned:F0} degrees ({all.Along} against {all.MetreAlong}; the worst room {Worst(t => t.Along)} and {Worst(t => t.MetreAlong)})");
+        }
+        Check(square.Shown + square.ByDoor + square.Corner + square.Along == 0 && square.MetreShown > 0 && square.MetreByDoor > 0,
+            $"a closed room square on the light's metres shows no daylight by its walls or its shut door, and no step ({square.Shown}, {square.ByDoor}, {square.Corner + square.Along}; by the air a metre out alone {square.MetreShown}, {square.MetreByDoor}, {square.MetreCorner + square.MetreAlong})");
+    }
+
+    /// <summary>The 26 ways a thing's side is turned here.</summary>
+    static readonly Vector3[] Ways = Enumerable.Range(0, 27).Where(k => k != 13).Select(k => new Vector3(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1).Normalized()).ToArray();
+
+    Told Tell(Vessel room)
+    {
+        const float Shows = 0.02f, Corner = 0.8f;
+        var told = new Told();
+        Vector3 At(float x, float y, float z) => room.ToWorld(new System.Numerics.Vector3(x, y, z));
+        // Where a head can be: half a metre off the walls. It sees a surface turned to it, if not nearly edge on.
+        var heads = new List<Vector3>();
+        foreach (float x in new[] { -2f, -1f, 0f, 1f, 2f }) foreach (float y in new[] { 1.2f, 2.2f, 3.7f }) for (float z = -3f; z <= 3f; z++) heads.Add(At(x, y, z));
+        bool Seen(Vector3 p, Vector3 n) => heads.Exists(h => (h - p).Normalized().Dot(n) > 0.2f);
+        foreach (float off in new[] { 0.05f, 0.15f, 0.3f, 0.45f, 0.6f, 0.8f })
+            for (int y = 0; y < 9; y++)
+                for (int along = -10; along <= 10; along++)
+                    foreach (Vector3 n in Ways)
+                    {
+                        Vector3 p = At(2.5f - off, 0.7f + y * 0.45f, along * 0.32f);
+                        if (!Seen(p, n)) continue;
+                        var (light, metre) = Both(p, n);
+                        told.Walls++;
+                        if (light > Shows) told.Shown++;
+                        if (metre > Shows) told.MetreShown++;
+                    }
+        foreach (float off in new[] { 0.03f, 0.1f, 0.25f, 0.5f }) // (off the door's leaf, 0.4 m thick in the middle of the wall)
+            for (int y = 0; y < 5; y++)
+                for (int along = -4; along <= 4; along++)
+                    foreach (Vector3 n in Ways)
+                    {
+                        Vector3 p = At(2.8f - off, 0.7f + y * 0.4f, along * 0.1f);
+                        if (!Seen(p, n)) continue;
+                        var (light, metre) = Both(p, n);
+                        told.Door++;
+                        if (light > Shows) told.ByDoor++;
+                        if (metre > Shows) told.MetreByDoor++;
+                    }
+        // Along the wall from corner to corner, a centimetre at a time.
+        foreach (float off in new[] { 0.05f, 0.15f, 0.3f, 0.45f, 0.6f })
+            foreach (Vector3 n in Ways)
+            {
+                (float Lit, float Metre) last = Both(At(2.5f - off, 2.2f, -3.45f), n);
+                for (int cm = -344; cm <= 345; cm++)
+                {
+                    var now = Both(At(2.5f - off, 2.2f, cm * 0.01f), n);
+                    float step = MathF.Abs(now.Lit - last.Lit), metreStep = MathF.Abs(now.Metre - last.Metre);
+                    last = now;
+                    told.Step = MathF.Max(told.Step, step);
+                    if (MathF.Abs(cm * 0.01f) <= 3.5f - Corner)
+                    {
+                        if (step > 0.05f) told.Along++;
+                        if (metreStep > 0.05f) told.MetreAlong++;
+                    }
+                    else
+                    {
+                        if (step > 0.1f) told.Corner++;
+                        if (metreStep > 0.1f) told.MetreCorner++;
+                    }
+                }
+            }
+        return told;
+    }
+
+    /// <summary>
+    /// The ground round the foot of a wall that stands a little into it, over it or level with it, on a slope, has no black spot that isn't black by the air a
+    /// metre out alone, next to none at all, and fewer sharp steps from light to dark than by that rule: no band along the foot. (Not none: where no spot up to a metre out has any air a hair-thin line is left,
+    /// thinner than that rule's; it has its own row, T7.34.)
     /// </summary>
     IEnumerable<int> GroundAtFoot(Vector3 outside)
     {
         SurfaceZone zone = _game.Zone;
         Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Foot\"\ngrid 1m\nmode base\ngravity off\nblock -7..7 0..3 0 iron-plated\nblock 7 4 0 core\n", zone.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"SET-UP MISS: the wall's blueprint doesn't load: {string.Join("; ", errors)}");
-        int metres = 0, black = 0;
+        int seen = 0, dark = 0, metreDark = 0, newDark = 0, steps = 0, metreSteps = 0, metres = 0, black = 0;
+        float most = 0f, open = 1f;
         // The steepest ground near that a wall can stand on: along it the foot meets the light's metres at every height.
         Vector3 slope = outside;
         float steepest = 0f;
@@ -296,11 +447,51 @@ public partial class DarkTest : Node
                 metres++;
                 if (drawn.Open[i] < 128) black++;
             }
+            (float Lit, float Metre) On(float x, float z)
+            {
+                Vector3 at = wall.ToWorld(new System.Numerics.Vector3(x, 0f, z)), g = zone.Grounds.NaturalAt(at.X, at.Z);
+                var n = new Vector3(zone.Grounds.NaturalAt(at.X - 0.25f, at.Z).Y - zone.Grounds.NaturalAt(at.X + 0.25f, at.Z).Y, 0.5f, zone.Grounds.NaturalAt(at.X, at.Z - 0.25f).Y - zone.Grounds.NaturalAt(at.X, at.Z + 0.25f).Y);
+                return Both(g, n.Normalized());
+            }
+            for (float x = -7f; x <= 7f; x += 0.5f) foreach (float z in new[] { -4f, 4f }) open = MathF.Min(open, On(x, z).Lit);
+            // Every centimetre outward and along (the dark by a wall's foot is a hand wide and less), and from each spot to the next.
+            void Walk(Func<int, (float X, float Z)> spot, int spots)
+            {
+                (float Lit, float Metre) last = default;
+                for (int i = 0; i < spots; i++)
+                {
+                    var (x, z) = spot(i);
+                    var on = On(x, z);
+                    seen++;
+                    if (on.Lit < 0.1f) dark++;
+                    if (on.Metre < 0.1f) metreDark++;
+                    else if (on.Lit < 0.1f) newDark++;
+                    most = MathF.Max(most, on.Metre - on.Lit);
+                    if (i > 0 && MathF.Abs(on.Lit - last.Lit) > 0.1f) steps++;
+                    if (i > 0 && MathF.Abs(on.Metre - last.Metre) > 0.1f) metreSteps++;
+                    last = on;
+                }
+            }
+            foreach (float side in new[] { -1f, 1f })
+            {
+                for (float x = -7.4f; x <= 7.4f; x += 0.08f) Walk(i => (x, (0.52f + i * 0.01f) * side), 109);
+                for (float z = 0.52f; z <= 1.6f; z += 0.04f) Walk(i => (-7.4f + i * 0.01f, z * side), 1481);
+            }
             zone.Remove(wall);
             foreach (int x in Refreshed()) yield return x;
         }
         Check(black == 0 && metres > 1000, $"no metre of air open to the sky by a wall is black in the light ({black} of {metres}): where a structure has none of its own air it leaves the world's light as it is");
+        if (open < 0.3f) throw new InvalidOperationException($"SET-UP MISS: the ground four metres off the wall isn't lit ({open:F2} the least)");
+        // (Ten: how many there are to go by, whatever the rule says of them, so a tenth of them is one. A world with fewer proves nothing.)
+        if (metreDark < 10) throw new InvalidOperationException($"SET-UP MISS: no wall stood where its foot is dark a metre out ({metreDark} of {seen} spots, {steepest:F1} m of slope in ten)");
+        Check(newDark == 0, $"no spot of the ground along a wall's foot is black that isn't by the air a metre out alone ({newDark} of {seen})");
+        Check(dark * 10 <= metreDark, $"and next to none of it there is black ({dark} spots, {metreDark} by the air a metre out alone)");
+        Check(steps < metreSteps, $"and it has fewer sharp steps from light to dark, a tenth and more in a centimetre ({steps}, {metreSteps} by the air a metre out alone)");
+        // (PLANNING, 30 December: by the pictures of the darkest spots, soft shade by the wall. Out in the daylight a twentieth is nothing to see.)
+        Check(most <= 0.3f, $"and no spot of the ground there is darker than by the air a metre out alone by more than 0.3 ({most:F2} at the most)");
     }
+
+    Vessel _set;
 
     /// <summary>Stands a structure west of the survivor, clear of the ground (<paramref name="up"/> 0) or so far over its middle's height, turned so many degrees and so far off the light's metres, and waits till the field has it.</summary>
     IEnumerable<int> Set(Structure s, Vector3 outside, float turned, float up, float dx = 0f, float dz = 0f)
@@ -314,7 +505,19 @@ public partial class DarkTest : Node
         foreach (int x in Refreshed()) yield return x;
     }
 
-    Vessel _set;
+    /// <summary>A sealed box of iron, a core inside: 10 m across inside, and nothing in it that lights.</summary>
+    static string SealedRoom()
+    {
+        // The room it was on the 2 m grid, each of its cells two 1 m blocks a side: 10 m inside, 6 m floor to ceiling.
+        var b = new StringBuilder("schema galhack.blueprint\nversion 1\nname \"Sealed\"\ngrid 1m\nmode base\ngravity off\n");
+        for (int y = 0; y <= 4; y++)
+        for (int z = -3; z <= 3; z++)
+        for (int x = -3; x <= 3; x++)
+            if (y == 0 || y == 4 || Math.Abs(x) == 3 || Math.Abs(z) == 3)
+                b.Append($"block {2 * x}..{2 * x + 1} {2 * y}..{2 * y + 1} {2 * z}..{2 * z + 1} iron-plated\n");
+        b.Append("block 4 2 4 core\n");
+        return b.ToString();
+    }
 
     IEnumerable<int> Scenario()
     {
@@ -397,6 +600,8 @@ public partial class DarkTest : Node
         foreach (int x in DoorHeld()) yield return x;
         foreach (int x in WallFoot(outside)) yield return x;
         foreach (int x in LitRoom(outside)) yield return x;
+        foreach (int x in CloseTo(outside)) yield return x;
+        foreach (int x in ThinRoom(outside)) yield return x;
         foreach (int x in GroundAtFoot(outside)) yield return x;
         foreach (int x in HeldUp(wall, centre)) yield return x;
         foreach (int x in Thrown(wall, centre)) yield return x;
@@ -417,7 +622,9 @@ public partial class DarkTest : Node
         Check(Light.Openness(bottom) > 0.3f, $"and daylight falls down it ({Light.Openness(bottom):F2})");
 
         // A cave: rising toward its mouth, black in its depths at both hours.
-        if (Staging.NearestCave(_game) is { } cave)
+        // (Nine points at the least: a third of the way in is past the three its mouth is read at.)
+        const int CavePoints = 9;
+        if (Staging.NearestCave(_game, CavePoints) is { } cave)
         {
             Vector3[] line = cave.Line;
             Vector3 deep = line[^1] + Vector3.Up * 0.5f;
@@ -436,6 +643,7 @@ public partial class DarkTest : Node
             _game.Torch.Visible = _game.Local.Lamp = false;
             Check(torch > 0.2f, $"the head torch lights what's ahead ({torch:F2})");
         }
+        else if (Staging.NearestCave(_game) is { } small) throw new InvalidOperationException($"SET-UP MISS: no cave near is long enough to ask how the light falls off in it (the nearest has {small.Line.Length} points of {CavePoints})");
         else GD.Print("  (no cave mouth on this world: the cave checks are skipped)");
 
         GD.Print($"  flood worst {Light.WorstFloodMs:F1} ms on its worker; upload worst {Light.WorstUploadMs:F2} ms on the main thread; {Light.Floods} floods");

@@ -10,8 +10,8 @@ namespace Slice.Surface;
 /// Makes everything drawn in the world answer to <see cref="SkyField"/>. The sky's ambient is one
 /// global value, so it reaches every surface whatever walls stand in the way; the one thing a
 /// material can do about it is occlude it, and AO scales ambient and sky reflections and leaves
-/// real lights alone. So every lit shader ends by setting AO from the field at that point, one
-/// metre out from the surface. This is done to the shaders where they are used, not in each
+/// real lights alone. So every lit shader ends by setting AO from the field at that point, a
+/// metre out from the surface, or nearer it where that is in a wall (sky_beside). This is done to the shaders where they are used, not in each
 /// prototype's copy: mounted files as they are packed (ResourceMount), the rest as their meshes
 /// enter the tree. Plain StandardMaterial3Ds can't take a line of shader, so each becomes the
 /// small equivalent below.
@@ -45,14 +45,37 @@ float sky_inside(vec3 q) {
 	return clamp(min(e.x, min(e.y, e.z)) / 4.0, 0.0, 1.0);
 }
 
-// By the cells of air round the spot alone (air: how much of what is blended there is air), solid ones left out: they hold no light, and
-// blended in they drew a black band along the foot of every wall and in every corner under the open sky.
-float sky_facing(vec4 cell, float air, vec3 n) { return air > 0.02 ? clamp((cell.r + dot(cell.gba - 128.0 / 255.0, n)) / air, 0.0, 1.0) : 0.0; }
+// What one of the two fields (a: which; low: its corner) says at a spot of how lit a surface facing n is, by the cells of air round the spot alone, and
+// how much of what is blended there is air: solid cells hold no light, and blended in they drew a black band along the foot of every wall and in every
+// corner under the open sky. Of several spots, sum both.
+vec2 sky_says(bool a, vec3 low, vec3 q, vec3 n) {
+	vec3 u = ((q - low) / sky_field_size).xzy;
+	vec4 cell = a ? textureLod(sky_a, u, 0.0) : textureLod(sky_b, u, 0.0);
+	return vec2(cell.r + dot(cell.gba - 128.0 / 255.0, n), a ? textureLod(sky_air_a, u, 0.0).r : textureLod(sky_air_b, u, 0.0).r);
+}
+float sky_by(vec2 says) { return says.y > 0.02 ? clamp(says.x / says.y, 0.0, 1.0) : 0.0; }
+
+// How lit a surface is by the air on its own side (SkyField.Beside is the same sum). A metre out may be in the rock it faces, which is black, or past a
+// wall, in the day outside: that far out counts only as far as more than half of what is blended there is air, and then the surface's own spot does. Only
+// where that has next to no air (the ground close under a wall's foot, what stands in a wall) is half a metre out asked: from there a wall that stands half
+// a metre off the light's cells is seen through already. A spot with no air in it knows nothing: where neither has any, what little there is at all three is
+// gone by. Each fades into the next: nothing goes from lit to dark at one step on its way to a wall.
+float sky_beside(bool a, vec3 low, vec3 p, vec3 n) {
+	vec2 metre = sky_says(a, low, p + n, n);
+	if (metre.y > 0.98) return sky_by(metre);
+	vec2 here = sky_says(a, low, p, n);
+	float near = sky_by(here);
+	if (here.y < 0.06) {
+		vec2 half_way = sky_says(a, low, p + n * 0.5, n);
+		float past = mix(sky_by(metre + half_way + here), sky_by(half_way), smoothstep(0.02, 0.06, half_way.y));
+		near = mix(past, near, smoothstep(0.02, 0.06, here.y));
+	}
+	return mix(near, sky_by(metre), smoothstep(0.5, 0.98, metre.y));
+}
 
 // (turn: how far from the field before to the one now; 0 and 1 are the one or the other alone.)
 float sky_open_in(vec3 p, vec3 n, float turn) {
 	vec3 q = p + n;
-	vec3 u = (q - sky_field_min()) / sky_field_size;
 	float inside = sky_inside(q);
 	float far_away = 1.0;
 	if (inside < 1.0) {
@@ -63,14 +86,12 @@ float sky_open_in(vec3 p, vec3 n, float turn) {
 		}
 	}
 	if (inside <= 0.0) return far_away;
-	vec4 field = sky_new < 0.5 ? textureLod(sky_a, u.xzy, 0.0) : textureLod(sky_b, u.xzy, 0.0);
-	float near = sky_facing(field, sky_new < 0.5 ? textureLod(sky_air_a, u.xzy, 0.0).r : textureLod(sky_air_b, u.xzy, 0.0).r, n);
+	float near = sky_beside(sky_new < 0.5, sky_field_min(), p, n);
 	near *= near;
 	if (turn < 1.0) {
 		vec3 w = (q - sky_was_min()) / sky_field_size;
 		if (all(greaterThan(w, vec3(0.0))) && all(lessThan(w, vec3(1.0)))) {
-			vec4 was = sky_new < 0.5 ? textureLod(sky_b, w.xzy, 0.0) : textureLod(sky_a, w.xzy, 0.0);
-			float before = sky_facing(was, sky_new < 0.5 ? textureLod(sky_air_b, w.xzy, 0.0).r : textureLod(sky_air_a, w.xzy, 0.0).r, n);
+			float before = sky_beside(sky_new >= 0.5, sky_was_min(), p, n);
 			near = mix(before * before, near, turn);
 		}
 	}

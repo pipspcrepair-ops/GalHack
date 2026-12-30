@@ -59,29 +59,53 @@ public sealed class SkyField
         Insides.Clear();
     }
 
-    /// <summary>What <see cref="Shown"/> holds where light comes no way more than another, a wall's cell too: 128 of 255. Taken for a half, a wall beside next to no air would shine.</summary>
-    const float NoWay = 128f / 255f;
-
     /// <summary>
     /// How lit the sky leaves a surface at <paramref name="p"/> facing <paramref name="n"/>, 0 to 1: the shaders' own sum for a spot well
     /// inside the field (<see cref="SkyLit"/>, sky_open), worked here for whoever has no picture to read it from.
     /// </summary>
     public float Facing(Godot.Vector3 p, Godot.Vector3 n)
     {
-        Godot.Vector3 q = p + n - new Godot.Vector3(MinX + 0.5f, MinY + 0.5f, MinZ + 0.5f);
+        float open = Beside(p, n);
+        return open * open;
+    }
+
+    /// <summary>By the air on its own side: a metre out, or nearer it as far as that is in a wall (<see cref="SkyLit"/>, sky_beside).</summary>
+    float Beside(Godot.Vector3 p, Godot.Vector3 n)
+    {
+        var (light, air) = Says(p + n, n);
+        if (air > 0.98f) return By(light, air);
+        var (here, hereAir) = Says(p, n);
+        float near = By(here, hereAir);
+        if (hereAir < 0.06f)
+        {
+            var (half, halfAir) = Says(p + n * 0.5f, n);
+            float past = Mathf.Lerp(By(light + half + here, air + halfAir + hereAir), By(half, halfAir), Mathf.SmoothStep(0.02f, 0.06f, halfAir));
+            near = Mathf.Lerp(past, near, Mathf.SmoothStep(0.02f, 0.06f, hereAir));
+        }
+        return Mathf.Lerp(near, By(light, air), Mathf.SmoothStep(0.5f, 0.98f, air));
+    }
+
+    static float By(float light, float air) => air > 0.02f ? Math.Clamp(light / air, 0f, 1f) : 0f;
+
+    /// <summary>What <see cref="Shown"/> holds where light comes no way more than another, a wall's cell too: 128 of 255. Taken for a half, a wall beside next to no air would shine.</summary>
+    const float NoWay = 128f / 255f;
+
+    /// <summary>What its cells of air say at a spot of a surface facing <paramref name="n"/>, and how much of what is blended there is air (sky_says).</summary>
+    public (float Light, float Air) Says(Godot.Vector3 at, Godot.Vector3 n)
+    {
+        Godot.Vector3 q = at - new Godot.Vector3(MinX + 0.5f, MinY + 0.5f, MinZ + 0.5f);
         int x0 = (int)MathF.Floor(q.X), y0 = (int)MathF.Floor(q.Y), z0 = (int)MathF.Floor(q.Z);
         float light = 0f, air = 0f;
         for (int k = 0; k < 8; k++)
         {
             int x = x0 + (k & 1), y = y0 + (k >> 1 & 1), z = z0 + (k >> 2);
-            if (x < 0 || y < 0 || z < 0 || x >= SizeX || y >= SizeY || z >= SizeZ) return 1f;
+            if (x < 0 || y < 0 || z < 0 || x >= SizeX || y >= SizeY || z >= SizeZ) return (1f, 1f);
             float part = (1f - MathF.Abs(q.X - x)) * (1f - MathF.Abs(q.Y - y)) * (1f - MathF.Abs(q.Z - z));
             int c = (y * SizeZ + z) * SizeX + x, b = c * 4;
             if (Solid[c] == 0) air += part;
             light += part * (Shown[b] / 255f + (Shown[b + 1] / 255f - NoWay) * n.X + (Shown[b + 2] / 255f - NoWay) * n.Y + (Shown[b + 3] / 255f - NoWay) * n.Z);
         }
-        float open = air > 0.02f ? Math.Clamp(light / air, 0f, 1f) : 0f;
-        return open * open;
+        return (light, air);
     }
 
     /// <summary>Fills <see cref="Open"/> and <see cref="Shown"/> from <see cref="Solid"/> and <see cref="Roofed"/>, with <paramref name="day"/>'s buffers.</summary>

@@ -388,7 +388,7 @@ public sealed class DayFlood
     /// <summary>
     /// Every cell's <see cref="Most"/> into <paramref name="most"/> and its <see cref="Shown"/> into <paramref name="shown"/> (four
     /// bytes a cell): the open sky and the cells no light reached written straight out, the rest from their light. A wall's own cell
-    /// holds none, so nothing shows through a wall; whoever blends cells leaves the solid ones out (<see cref="SkyLit"/>, sky_facing), or a room's last
+    /// holds none, so nothing shows through a wall; whoever blends cells leaves the solid ones out (<see cref="SkyLit"/>, sky_says), or a room's last
     /// cell and its wall would make a black edge between them.
     /// </summary>
     public void All(byte[] most, byte[] shown)

@@ -88,12 +88,12 @@ public sealed partial class Staging
     }
 
     /// <summary>A cave mouth near the start, by its passage's length, or null on a world with none near.</summary>
-    public static (Vector3 Mouth, Vector3[] Line)? NearestCave(Game.Game game)
+    public static (Vector3 Mouth, Vector3[] Line)? NearestCave(Game.Game game, int points = 4)
     {
         var planet = game.Zone.Planet;
         Vector3 from = game.Survivor.WorldFeet;
         var best = planet.Terrain.Source.CaveMouths(0, 0, planet.Width, planet.Height)
-            .Where(m => m.Path != null && m.Path.Length >= 4)
+            .Where(m => m.Path != null && m.Path.Length >= points)
             .OrderBy(m => planet.NearestCopy(new Vector3((float)m.X, 0f, (float)m.Z), from).DistanceTo(new Vector3(from.X, 0f, from.Z)))
             .FirstOrDefault();
         if (best == null) return null;
