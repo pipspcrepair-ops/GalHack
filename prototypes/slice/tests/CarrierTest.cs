@@ -22,7 +22,10 @@ namespace Slice.Tests;
 /// - three scouts stand in it, one full of ore, one with a sleeper at its controls: theirs throughout, landed, lifting off, flying and turning hard, the field up and down;
 /// - a fourth flies in, hangs ten seconds in the mouth, meets a wall and a parked one, is taken along as the carrier moves off, sets down, and flies out: in once, out once;
 /// - a loose piece drifts in, a beam tips off a craft that stands in there, and one of the three is cut in half where it stands;
-/// - and one goes right through another craft's bay at speed, its own velocity untouched.
+/// - one goes right through another craft's bay at speed, its own velocity untouched;
+/// - and two carriers fly alongside, a craft standing out of each.
+///
+/// <c>--part=bay,through,alongside</c>: only those.
 ///
 /// Run: tools\test.ps1 -Scene res://tests/CarrierTest.tscn (-Extra '--start=moon' or '--start=orbit'; -Window saves a picture from outside its mouth.)
 /// </summary>
@@ -81,8 +84,10 @@ public partial class CarrierTest : BayTest
         GetTree().NodeRemoved += Left;
         Zone.Physics.Crossed += Went;
         Zone.Physics.Impact += Met;
-        foreach (int x in Bay(space)) yield return x;
-        foreach (int x in Through()) yield return x;
+        string[] parts = (Arg("part") ?? "bay,through,alongside").Split(',');
+        if (parts.Contains("bay")) foreach (int x in Bay(space)) yield return x;
+        if (parts.Contains("through")) foreach (int x in Through()) yield return x;
+        if (parts.Contains("alongside")) foreach (int x in Alongside()) yield return x;
         Zone.Physics.Crossed -= Went;
         Zone.Physics.Impact -= Met;
         GetTree().NodeRemoved -= Left;

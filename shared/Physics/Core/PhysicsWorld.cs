@@ -659,6 +659,7 @@ public sealed class PhysicsWorld
     /// before the move, so the impact speed is the real closing speed. Returns the velocity
     /// after: slid, glanced, rammed.
     /// </summary>
+    /// <param name="velocity">what the move left of it: its way into each thing it met taken off, past how that goes itself</param>
     public Vector3 ResolveContacts(Body body, IReadOnlyList<Contact> contacts, Vector3 before, Vector3 velocity)
     {
         // Fixed things (terrain is many collision blocks) count as one impact per move: the
@@ -874,8 +875,8 @@ public sealed class PhysicsWorld
         float mu = Impacts.ReducedMass(m, mo);
         float impulse = (1f + Rules.Contacts.Restitution) * mu * closing;
 
-        // The slide already took out this body's normal speed; put back the exchange instead. (Aboard, how it goes is told past the other, which goes too.)
-        velocity += c.Normal * (Vector3.Dot(before, c.Normal) + impulse / m + (aboard ? impulse / mo : 0f));
+        // The slide already took out how fast this body closed on the other; put back the exchange instead. (Aboard, how it goes is told past the other, which goes too.)
+        velocity += c.Normal * (impulse / m - closing + (aboard ? impulse / mo : 0f));
         if (leans) return velocity;
         Shove(body, other, -c.Normal * impulse);
 

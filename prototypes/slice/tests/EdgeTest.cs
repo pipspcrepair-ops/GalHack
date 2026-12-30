@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// at rock, at a place's wall and at another structure stops at their faces; trees it was set down among break; one it flies into falls the way it went, and the blocks that struck it take the
 /// harm; the ground past the edge is kept solid under the whole of it; and lying half on the deck and half on the ground it comes to rest and stays there.
 ///
-/// <c>--part=turn,trees,wood,strike,ground,lie,buried</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
+/// <c>--part=turn,trees,wood,strike,ground,lie,buried,decks</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/EdgeTest.tscn [-Extra '--seed=N','--type=K','--part=turn'] [-Window]
 /// </summary>
@@ -50,11 +50,13 @@ public partial class EdgeTest : FocusScene
     {
         World = World with { Places = new[] { new PlaceWant(Walls) } };
         foreach (int x in Up()) yield return x;
-        string[] parts = (Arg("part") ?? "turn,trees,strike,ground,lie,buried").Split(',');
+        string[] parts = (Arg("part") ?? "turn,trees,strike,ground,lie,buried,decks").Split(',');
         if (parts.Contains("turn")) foreach (int x in Turns()) yield return x;
         if (parts.Contains("ground")) foreach (int x in Ground()) yield return x;
         if (parts.Contains("lie")) foreach (int x in Lies()) yield return x;
         if (parts.Contains("buried")) foreach (int x in OverBuried()) yield return x;
+        if (parts.Contains("decks")) foreach (int x in Decks()) yield return x;
+        if (parts.Contains("decks") || parts.Contains("pads")) foreach (int x in Pads()) yield return x;
         if (parts.Intersect(new[] { "trees", "wood", "strike" }).Any()) foreach (int x in Wooded()) yield return x;
         if (parts.Contains("trees")) foreach (int x in AmongTrees()) yield return x;
         if (parts.Contains("trees") || parts.Contains("wood")) foreach (int x in OffInAWood()) yield return x;

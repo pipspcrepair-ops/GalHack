@@ -514,7 +514,7 @@ public sealed class HullCopy
     internal bool Meets;
 
     /// <summary>What it collides with where it waits: in a cabin beside it, what that holds; out from what holds it, what nothing moves there, a cabin's own walls among it.</summary>
-    internal uint Asks => As switch { Waits.Inside => Layers.Hull, Waits.Outside => Layers.OutsideMask | (In != null ? Layers.Interior : 0u), _ => 0u };
+    internal uint Asks => As switch { Waits.Inside or Waits.Across => Layers.Hull, Waits.Outside => Layers.OutsideMask | (In != null ? Layers.Interior : 0u), _ => 0u };
 
     /// <summary>What it is to its structure now (see <see cref="HullCopies"/>), and where it was as the last tick ended, in its own space.</summary>
     internal Waits As;
@@ -554,6 +554,9 @@ enum Waits
 
     /// <summary>The space its holder is in: it meets what is fixed there, its holder never.</summary>
     Outside,
+
+    /// <summary>The cabin of a structure beside its holder: it meets what that one holds, and they it.</summary>
+    Across,
 }
 
 /// <summary>
