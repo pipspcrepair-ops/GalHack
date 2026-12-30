@@ -421,7 +421,7 @@ public partial class Game : Node3D
         WireProgress();
 
         SetUpHusks();
-        Zone.Weather.Bridge.Shelter = body => Zone.Held.Contains(body) || Sheltered(body.WorldPosition.ToGodot());
+        Zone.Weather.Bridge.Shelter = body => Zone.OffWeather(body) || Sheltered(body.WorldPosition.ToGodot());
         Zone.Weather.Shelter = Sheltered;
         Zone.Weather.Enclosed = () => Local.Body.Body.Roofed && Local.Body.Aboard is { } ship && !Slice.Surface.SkyLight.Stands(ship);
 

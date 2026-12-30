@@ -130,7 +130,7 @@ public sealed partial class BuildTool
         float heading = MathX.Heading(at.Basis.GetRotationQuaternion().ToNumerics());
         Vessel v = s.Mode == CoreMode.Base
             ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true)
-            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true);
+            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics());
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
         foreach (CargoLot lot in job.Cargo ?? Array.Empty<CargoLot>()) v.PutIn(lot.At, lot.Items);
@@ -219,10 +219,20 @@ public sealed partial class BuildTool
         return found != null;
     }
 
-    /// <summary>The first few spots of a search looked at and the plants in a plan's way asked for, whatever comes of it (<see cref="Vessel.WarmUp"/>): the first placement would wait for that code to be compiled.</summary>
+    /// <summary>
+    /// The first few spots of a search looked at, the plan turned to a slope it can stand on and to one a little too steep for it, both made up, and the plants in its way asked for,
+    /// whatever comes of it (<see cref="Vessel.WarmUp"/>): the first placement would wait for that code to be compiled.
+    /// </summary>
     internal void WarmUp(Structure plan)
     {
         foreach (bool _ in Site(plan, (_, _) => { }, budgetMs: 0).Take(4)) { }
+        Standing stands = StandingOf(plan);
+        foreach (float steep in new[] { stands.MostTurn * 0.5f, stands.MostTurn * 1.3f })
+        {
+            float rise = MathF.Tan(steep);
+            Func<float, float, float> slope = (x, _) => x * rise;
+            stands.Turned(new Underfoot(slope, slope, slope, (p, _) => p.Y < p.X * rise, false), Basis.Identity, 0f, 0f, stands.MostTurn);
+        }
         Zone.InTheWay(plan, new Transform3D(Basis.Identity, Zone.Start), HeadRoom);
     }
 
@@ -265,6 +275,8 @@ public sealed partial class BuildTool
         // The best so far where nothing fits, and how far it is from fitting: the most left under a foot, or under a base past what counts as level.
         Transform3D? best = null;
         float? least = null;
+        // The dry spots no legs of a craft's take up with it level, and how much each leaves under a foot: with none that do, it is turned to the slope on one of these (T4.5).
+        List<(Vector3 At, float Least)> slopes = stands is { Legs.Count: > 0 } ? new() : null;
         var clock = Stopwatch.StartNew();
         for (float d = radius + 3f; d <= radius + SiteReach; d += MathF.Max(2f, cell))
             foreach (float s in new[] { 0f, -0.7f, 0.7f, -1.4f, 1.4f })
@@ -315,6 +327,15 @@ public sealed partial class BuildTool
                     if (off >= least) continue;
                     origin.Y = (BaseFoot?.Invoke(low, top) ?? FootAt(plan, ways, basis, origin, low, top)) + feet;
                 }
+                else if (slopes != null && !under)
+                {
+                    if (stands.On(ground, basis, origin.X, origin.Z, Standing.Any) is not var (level, _))
+                    {
+                        slopes.Add((origin, stands.LeastOn(ground, basis, origin.X, origin.Z)));
+                        continue;
+                    }
+                    (origin.Y, off) = (level, 0f);
+                }
                 // (Ground that falls no more than it may leave under a foot is level enough for it, whatever a foot finds between two looks at it.)
                 else if (stands.On(ground, basis, origin.X, origin.Z, (under ? null : least) ?? (top - low > stands.Most ? stands.Past : null)) is var (y, gap)) (origin.Y, off) = (y, gap);
                 else
@@ -339,6 +360,37 @@ public sealed partial class BuildTool
                 result(best, null);
                 yield break;
             }
+        // None stands level: turned to the slope on the spot that takes the least turn to have every foot down, or that leaves the least under one.
+        Standing.Stance? turned = null;
+        // (Those that leave the least first: the others are soon passed over then.)
+        foreach (var (spot, _) in slopes?.OrderBy(s => s.Least).ToList() ?? new())
+        {
+            Standing.Stance? found = null;
+            foreach (bool _ in stands.Turning(ground, basis, spot.X, spot.Z, stands.MostTurn, turned, s => found = s))
+                if (clock.Elapsed.TotalMilliseconds > budgetMs)
+                {
+                    yield return false;
+                    clock.Restart();
+                }
+            if (found is not { } stance)
+            {
+                steep++;
+                continue;
+            }
+            if (clock.Elapsed.TotalMilliseconds > budgetMs) // (what lies under and about the whole of it is as much again)
+            {
+                yield return false;
+                clock.Restart();
+            }
+            var candidate = new Transform3D(stance.Turned, spot with { Y = stance.Y });
+            float wide = Math.Max(stands.Reach, radius);
+            if (!stands.Clears(Underfoot.Here(Zone, candidate.Origin, spot.X, spot.Z, wide, stands.Pad), stance.Turned, candidate.Origin) || Blocked(candidate, lo, hi, Footing(candidate, lo, hi, step, uneven)))
+            {
+                blocked++;
+                continue;
+            }
+            (best, turned) = (candidate, stance);
+        }
         best ??= beneath;
         result(best, best != null ? null : blocked + water + steep == 0 ? "NO GROUND AHEAD" : blocked >= Math.Max(water, steep) ? "SOMETHING IN THE WAY" : water > steep ? "WATER AHEAD" : "NO LEVEL GROUND AHEAD");
     }
@@ -368,6 +420,22 @@ public sealed partial class BuildTool
                 (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
             }
         return true;
+    }
+
+    /// <summary>How high over its origin, in its own frame, what lies on the ground under a craft isn't in its way: as high as the ground there, or so far over the lowest of it.</summary>
+    float Footing(Transform3D frame, Vector3 lo, Vector3 hi, float step, float uneven)
+    {
+        float top = float.MinValue, low = float.MaxValue;
+        Transform3D own = frame.AffineInverse();
+        int nx = Math.Max(1, (int)MathF.Ceiling((hi.X - lo.X) / step)), nz = Math.Max(1, (int)MathF.Ceiling((hi.Z - lo.Z) / step));
+        for (int i = 0; i <= nx; i++)
+            for (int j = 0; j <= nz; j++)
+            {
+                Vector3 p = frame * new Vector3(Mathf.Lerp(lo.X, hi.X, i / (float)nx), 0f, Mathf.Lerp(lo.Z, hi.Z, j / (float)nz));
+                float h = (own * Zone.Grounds.NaturalAt(p.X, p.Z)).Y;
+                (top, low) = (MathF.Max(top, h), MathF.Min(low, h));
+            }
+        return MathF.Min(top, low + uneven) + 0.15f;
     }
 
     /// <summary>

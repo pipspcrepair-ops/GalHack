@@ -30,7 +30,7 @@ namespace Slice.Tests;
 ///
 /// With --worlds=N, --type=K is the kind the first of them is of, the rest following in their order, so short runs cover them all between them.
 ///
-/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoughGroundSweep.tscn [-Extra '--seed=N','--type=K','--worlds=N','--part=land|roads|pieces|yards|maps|place|doors|cost']
+/// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/RoughGroundSweep.tscn [-Extra '--seed=N','--type=K','--worlds=N','--part=land|roads|pieces|yards|maps|place|doors|cost|place,press','--sets=K:N:worlds,...','--stands=file']
 /// </summary>
 public partial class RoughGroundSweep : FocusScene
 {
@@ -69,7 +69,10 @@ public partial class RoughGroundSweep : FocusScene
         string kind = Arg("type") ?? World.Kind;
         int first = worlds == null ? 0 : WorldChoice.Kinds.ToList().IndexOf(kind), loaded = 0;
         if (first < 0) { Fail($"--type={kind}: no world of that kind to start from (one of {string.Join(", ", WorldChoice.Kinds)})"); yield break; }
-        foreach (WorldChoice world in World.EveryKind().Skip(first).Take(worlds ?? 22))
+        // (--sets=kind:seed:worlds,...: the worlds of several short runs in one.)
+        IEnumerable<WorldChoice> visited = Arg("sets") is not { } sets ? World.EveryKind().Skip(first).Take(worlds ?? 22) : sets.Split(',').Select(s => s.Split(':'))
+            .SelectMany(s => (World with { Seed = ulong.Parse(s[1]) }).EveryKind().Skip(WorldChoice.Kinds.ToList().IndexOf(s[0])).Take(int.Parse(s[2])));
+        foreach (WorldChoice world in visited)
         {
             if (worlds == null && _furthest > 0f && _yardBuilt > 0 && _tries > 0) break; // (a ship has landed, a place it could land in been built and PLACE pressed: every check has something to look at)
             var game = new Game.Game { Interactive = false, SkipIntro = true, World = world };
@@ -114,6 +117,7 @@ public partial class RoughGroundSweep : FocusScene
         GD.Print($"sweep | landings in a place {_inPlace} ({_inPlaceNew} where main's rule had none; {_inOther.Count} of them not the one it was bound for, {_inOther.DefaultIfEmpty().Max():F0} m off that one's edge at most), on a road {_onRoad}, on a bridge {_onDeck}; places with a spot only because roads are ground now: {_byRoads.Count}{All(_byRoads)}");
         Told();
         ToldDoors();
+        ToldPresses();
         if (Arg("part") is { } part)
         {
             foreach (var (what, list) in new[] { ("solid things a landing's map has nothing of", _unmarked), ("spots main's rule had, lost", _lost), ("trees felled where main's rule had a clear spot", _axed), ("landings further off than the search looks", _strayed), ("PLACE's refusals of what main took", _refused), ("pieces out of their boxes", _out), ("yards' spots with something standing on them", _yards), ("no spot at all", _none) })
@@ -357,14 +361,16 @@ public partial class RoughGroundSweep : FocusScene
         var stock = game.Menu.Root.Blueprints.Library.Starters.Where(e => e.Plan != null).Select(e => e.Plan).ToList();
         var plans = new List<Structure> { game.StarterPlan, stock.First(p => p.Name == "Hover Rover"), stock.Where(p => p.Mode == CoreMode.Flight).MaxBy(p => p.Count), stock.Where(p => p.Mode == CoreMode.Base).MinBy(p => p.Count), stock.Where(p => p.Mode == CoreMode.Base).MaxBy(p => p.Count) };
         var line = new List<string>();
-        for (int dry = 0, rolled = 0; dry < StandsEach && rolled < 10 * StandsEach; rolled++) // (one in the water is no stand)
+        List<(Vector3 At, float Yaw)> kept = Kept(world);
+        for (int dry = 0, rolled = 0; kept != null ? dry < kept.Count : dry < StandsEach && rolled < 10 * StandsEach; rolled++) // (one in the water is no stand)
         {
             float a = Rolled.NextSingle() * MathF.Tau, d = 60f + Rolled.NextSingle() * 500f;
-            Vector3 stand = z.Grounds.NaturalAt(game.Start.X + MathF.Cos(a) * d, game.Start.Z + MathF.Sin(a) * d);
-            if (z.Water != null && z.Water.LiquidAt(stand.X, stand.Z, out _)) continue;
+            Vector3 stand = kept != null ? kept[dry].At : z.Grounds.NaturalAt(game.Start.X + MathF.Cos(a) * d, game.Start.Z + MathF.Sin(a) * d);
+            if (kept == null && z.Water != null && z.Water.LiquidAt(stand.X, stand.Z, out _)) continue;
             dry++;
             game.Survivor.PlaceOutside((stand + Vector3.Up * 0.2f).ToNumerics());
-            game.Survivor.Yaw = Rolled.NextSingle() * MathF.Tau;
+            game.Survivor.Yaw = kept != null ? kept[dry - 1].Yaw : Rolled.NextSingle() * MathF.Tau;
+            GD.Print(FormattableString.Invariant($"stand | {world.Seed} {stand.X:R} {stand.Y:R} {stand.Z:R} {game.Survivor.Yaw:R}"));
             foreach (int x in drive.UntilSettled(20)) yield return x;
             foreach (Structure plan in plans.Where(p => p != null).Distinct())
             {
@@ -394,6 +400,12 @@ public partial class RoughGroundSweep : FocusScene
                 }
                 yield return 0;
             }
+            if (Arg("part")?.Contains("press") == true)
+                foreach (Structure plan in plans.Concat(stock.Where(p => p.Mode == CoreMode.Flight)).DistinctBy(p => p.Name))
+                {
+                    Pressed(game, world, plan);
+                    yield return 0;
+                }
         }
         GD.Print($"sweep |   PLACE: {string.Join(", ", line)}");
     }

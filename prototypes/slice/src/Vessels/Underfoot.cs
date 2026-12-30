@@ -28,9 +28,18 @@ public readonly record struct Underfoot(Func<float, float, float> Foot, Func<flo
     /// </summary>
     /// <param name="reach">How far round the column it is asked, m.</param>
     /// <param name="pad">Half a foot's width, m: all of it stands on a deck, or none.</param>
-    public static Underfoot Here(SurfaceZone zone, Vector3 from, float x, float z, float reach, float pad)
+    public static Underfoot Here(SurfaceZone zone, Vector3 from, float x, float z, float reach, float pad) => Here(zone, Ground(zone), from, x, z, reach, pad);
+
+    /// <summary>The same for a craft that is there already: the ground too at or under its height, not the top of the rock it lies under.</summary>
+    public static Underfoot Under(SurfaceZone zone, Vector3 from, float x, float z, float reach, float pad)
     {
-        Underfoot ground = Ground(zone);
+        Grounds grounds = zone.Grounds;
+        Func<float, float, float> face = (x, z) => grounds.Face(x, z, from.Y);
+        return Here(zone, new(face, face, face, null, false), from, x, z, reach, pad);
+    }
+
+    static Underfoot Here(SurfaceZone zone, Underfoot ground, Vector3 from, float x, float z, float reach, float pad)
+    {
         List<InfraLayer.Deck> decks = DecksHere(zone, from, x, z, reach, out List<InfraLayer.Deck> over);
         Func<float, float, float> roof = null;
         if (over is { Count: > 0 })

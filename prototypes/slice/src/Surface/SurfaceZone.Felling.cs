@@ -121,6 +121,9 @@ public partial class SurfaceZone : IFloraField
         Streamer.Fell(); // (its own copy of that list)
     }
 
+    /// <summary>A plant's far chunk's trees are read now, as its felling would (<see cref="TakeBroken"/>): whether they weren't yet, which takes several ms in a dense wood.</summary>
+    internal bool ReadTrees(Vector3 root) => Read(ChunkAt(Planet.Canonical(root)));
+
     readonly List<long> _goneIds = new();
     readonly List<Vector3> _goneAt = new();
 
@@ -130,7 +133,7 @@ public partial class SurfaceZone : IFloraField
         if (_goneIds.Count == 0) return;
         foreach (Vector3 at in _goneAt) Read(ChunkAt(Planet.Canonical(at))); // known through the rebuild the felling starts
         Streamer.Fell(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_goneIds));
-        foreach (Vector3 at in _goneAt) Physics.NotifyChanged(Region.Around(at.ToNumerics(), TreeReach), footingGone: true);
+        foreach (Vector3 at in _goneAt) Physics.NotifyChanged(Region.Around(at.ToNumerics(), TreeReach));
         _goneIds.Clear();
         _goneAt.Clear();
     }
@@ -277,7 +280,7 @@ public partial class SurfaceZone : IFloraField
             _shredding[s.Id] = eating = new Eaten(s, look);
             Read(ChunkAt(Planet.Canonical(s.Root)));
             Streamer.Cut(s.Id);
-            Physics.NotifyChanged(Region.Around(s.Root.ToNumerics(), TreeReach), footingGone: true); // (what rested on its crown)
+            Physics.NotifyChanged(Region.Around(s.Root.ToNumerics(), TreeReach)); // (what rested on its crown)
         }
         if (blades) eating.Bitten = Tick;
         bool spent = Worn(eating.Plant, damage, out float share);
