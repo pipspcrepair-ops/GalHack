@@ -21,7 +21,7 @@ public partial class PlaceOnLegsTest
     const int FaceLooks = 150, FacePresses = 2;
 
     /// <summary>
-    /// What a craft stands on is the ground as it is drawn and as it collides, up to 15 cm off where its cells have it on steep broken ground. Of many spots PLACE finds it is set down on those that
+    /// What a craft stands on is the ground as it is drawn and as it collides, up to 20 cm off where its cells have it on steep broken ground. Of many spots PLACE finds it is set down on those that
     /// leave it furthest off the faces, and looked at before anything wakes it (--part=faces runs only this).
     /// </summary>
     IEnumerable<int> OnTheFaces(params Structure[] plans)
