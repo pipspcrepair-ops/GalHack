@@ -387,6 +387,9 @@ public partial class ShotFx : Node3D
         return (at * (Vector3.Up * 0.5f), at * (Vector3.Down * 0.5f), _boltMesh.TopRadius * at.Basis.X.Length());
     }
 
+    /// <summary>The colour a working beam is drawn in now; null while it is out (tests).</summary>
+    public Color? DrawnBeamColour(object key) => _beams.TryGetValue(key, out WorkBeam w) && w.Mesh.Visible && w.Mesh.MaterialOverride is StandardMaterial3D m ? m.Emission : null;
+
     /// <summary>Lays a beam from its start now to its end. False when they coincide.</summary>
     static bool PlaceBeam(WorkBeam w)
     {

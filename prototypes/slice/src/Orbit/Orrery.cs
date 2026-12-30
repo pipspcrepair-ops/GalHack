@@ -11,7 +11,7 @@ namespace Slice.Orbit;
 /// The star system you are in, on a holo-table: read from the one celestial source the sky and the warp read (the system and its
 /// day), never a second orbit model. Each body sits at its true bearing round the star; its distance is drawn on a square-root
 /// scale so the inner worlds don't crowd the star. Moons ring their world close in, at their true bearing round it. Over each
-/// world its distance from you, in AU: values, never names. Picking a body sets the jump target, the map's one target.
+/// world its distance from you, in AU: values, never names. A moon wears none: it reads as its world does. Picking a body sets the jump target, the map's one target.
 /// </summary>
 public sealed class SystemOrrery : IOrrery
 {
@@ -21,9 +21,11 @@ public sealed class SystemOrrery : IOrrery
     readonly Dictionary<Orbiter, OrreryBody> _of = new();
     double _outer = 1;
 
-    public SystemOrrery(Slice.Game.Game game) => _game = game;
+    /// <param name="only">The one system it charts, or null for the one you are in.</param>
+    public SystemOrrery(Slice.Game.Game game, StarSystem only = null) => (_game, _only) = (game, only);
 
-    StarSystem Model => _game.Worlds.SystemOf(_game.Drawn)?.System;
+    readonly StarSystem _only;
+    StarSystem Model => _only ?? _game.Worlds.SystemOf(_game.Drawn)?.System;
     double Days => _game.DaysIn(_model);
 
     public IReadOnlyList<OrreryBody> Bodies
@@ -111,7 +113,7 @@ public sealed class SystemOrrery : IOrrery
 
     public string Label(OrreryBody body)
     {
-        if (body == null || body.Kind is OrreryKind.Star or OrreryKind.Belt || _model == null) return null;
+        if (body == null || body.Parent != null || body.Kind is OrreryKind.Star or OrreryKind.Belt || _model == null) return null;
         double au = (_model.Position((Orbiter)body.Key, Days) - _game.Spaceflight.HereInSystem()).Length / StarSystem.AuMetres;
         return $"{au:0.0} AU";
     }

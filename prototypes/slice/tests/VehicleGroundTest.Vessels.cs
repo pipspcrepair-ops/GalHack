@@ -53,7 +53,7 @@ public partial class VehicleGroundTest
             {
                 var o = met["collider"].AsGodotObject();
                 names.Add((o as Node)?.GetParent() == _game.Zone.Streamer ? "the ground"
-                    : _game.Zone.Vessels.FirstOrDefault(x => x.Binding?.Collider == o) is { } craft ? $"{craft.Name} ({craft.Structure.Count} blocks){(Broke(craft, v) ? $", a loose piece of its own (a known fault: \"{OwnPiece}\")" : "")}"
+                    : _game.Zone.Vessels.FirstOrDefault(x => x.Binding?.Collider == o) is { } craft ? $"{craft.Name} ({craft.Structure.Count} blocks){(Broke(craft, v) ? ", a loose piece of its own" : "")}"
                     : _game.Zone.Places.PlaceOf(o)?.Site.Name ?? (o as Node)?.GetPath().ToString() ?? "something with no node");
             }
         }
@@ -137,8 +137,8 @@ public partial class VehicleGroundTest
     /// <summary>Moved this much more in one tick than in the tick before, m, a craft was put there and didn't fly (360 m/s² at sixty ticks a second: no thrust nor weight gives that).</summary>
     const float Jerk = 0.1f;
 
-    /// <summary>The game's known faults that a case names rather than blame on the ground or a place (root-fix-tasks.md).</summary>
-    const string JumpsOut = "A craft set partly in something jumps out of it", OwnPiece = "A craft goes through a loose piece that broke off it";
+    /// <summary>The game's known fault that a case names rather than blame on the ground or a place (root-fix-tasks.md).</summary>
+    const string JumpsOut = "A craft set partly in something jumps out of it";
 
     sealed class Hull
     {
