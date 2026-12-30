@@ -9,6 +9,7 @@ using GalHack.Structures;
 using Godot;
 using PhysicsSandbox.Bridges;
 using Slice.Game;
+using Slice.Surface;
 using Slice.Vessels;
 using N = System.Numerics;
 using Structure = GalHack.Structures.Structure;
@@ -49,8 +50,8 @@ public sealed class WholePlacement
 /// goes on its deck where it fits there. The plants it stands on are felled. A base meets the ground: its blocks clear what they overlap, as a base's always do, and nothing is added under it.
 ///
 /// It keeps to the frame's budget: the search runs a few milliseconds a tick, the plants are felled in
-/// the next, the body is built in one, its look is drawn over the next frames, and a base's ground is
-/// cleared a column a tick after.
+/// the next, the body is built in one out of what a worker has made ready meanwhile, its look is drawn over the next frames, and a base's
+/// ground is cleared a column a tick after.
 /// </summary>
 public sealed partial class BuildTool
 {
@@ -59,6 +60,9 @@ public sealed partial class BuildTool
 
     /// <summary>What the search may spend in one tick, ms.</summary>
     public const double SiteBudgetMs = 4.0;
+
+    /// <summary>The ticks a blueprint's own blocks are taken after it is pressed, at the soonest; a big ship's come when the worker has them.</summary>
+    const int ReadyLead = 6;
 
     /// <summary>The whole placement under way, or the last one.</summary>
     public WholePlacement Placing { get; private set; }
@@ -98,6 +102,12 @@ public sealed partial class BuildTool
         Structure plan = job.Plan;
         Transform3D? frame = null;
         string why = null;
+        // Its own blocks, and what standing it up asks of each of them, on a worker while the spot is looked for: a third of a second on a tick for a ship of 20,000.
+        TickJob<(Structure S, Readied Ready)> made = Zone.Later(_ =>
+        {
+            Structure own = Building.Legal(Copy(plan));
+            return (own, Readied.Of(own));
+        }, ReadyLead, "a blueprint placed whole");
         var clock = Stopwatch.StartNew();
         void Spent()
         {
@@ -119,18 +129,21 @@ public sealed partial class BuildTool
         }
         // The plants it will stand on go first, as a cut plant goes (felled for good, collider and all): set down into a
         // tree, a hull is pushed up onto it, and comes down when woken.
+        var way = Zone.HasGround ? Zone.InTheWayLater(plan, at, HeadRoom) : null;
+        while (way is { IsCompleted: false }) yield return true;
         clock.Restart();
-        job.Felled = FellUnder(plan, at);
+        job.Felled = FellUnder(plan, at, way);
         job.GroundMs = clock.Elapsed.TotalMilliseconds;
         yield return true;
-        // The body and its colliders now; its look over the next frames.
+        while (!made.There(Zone.Tick)) yield return true;
+        // The body now; its colliders and its look over the next ticks and frames.
         clock.Restart();
-        Structure s = Copy(plan);
+        (Structure s, Readied ready) = made.Task.GetAwaiter().GetResult(); // (one that threw throws here)
         N.Vector3 origin = at.Origin.ToNumerics();
         float heading = MathX.Heading(at.Basis.GetRotationQuaternion().ToNumerics());
         Vessel v = s.Mode == CoreMode.Base
-            ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true)
-            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics());
+            ? Vessel.SpawnBase(Zone, s, origin, heading, drawLater: true, ready: ready)
+            : Vessel.Spawn(Zone, s, origin, heading, landed: true, drawLater: true, turned: at.Basis.GetRotationQuaternion().ToNumerics(), ready: ready);
         job.SpawnMs = clock.Elapsed.TotalMilliseconds;
         job.Vessel = v;
         foreach (CargoLot lot in job.Cargo ?? Array.Empty<CargoLot>()) v.PutIn(lot.At, lot.Items);
@@ -181,9 +194,11 @@ public sealed partial class BuildTool
 
     /// <summary>
     /// Fells every plant rooted under a structure's footprint where it will stand (a metre round it too), and every tree
-    /// whose trunk or crown reaches into that box or the head room over it (vessels collide with flora). Returns how many.
+    /// whose trunk or crown reaches into that box or the head room over it (vessels collide with flora), all in one go: each
+    /// felling by itself walks every column that has streamed in. Returns how many.
     /// </summary>
-    internal int FellUnder(Structure plan, Transform3D frame)
+    /// <param name="way">What is in its way there, asked of a worker before (<see cref="Slice.Surface.SurfaceZone.InTheWayLater"/>); asked here if null.</param>
+    internal int FellUnder(Structure plan, Transform3D frame, System.Threading.Tasks.Task<List<(long Plant, N.Vector3 Root, float Top)>> way = null)
     {
         if (!Zone.HasGround) return 0; // nothing grows without ground
         var (min, max) = plan.Bounds();
@@ -193,16 +208,17 @@ public sealed partial class BuildTool
         Vector3 mid = frame * ((lo + hi) * 0.5f);
         float reach = new Vector2(hi.X - lo.X, hi.Z - lo.Z).Length() * 0.5f;
         Transform3D toLocal = frame.AffineInverse();
-        int n = 0;
+        var gone = new Dictionary<long, N.Vector3>();
         foreach (var plant in new List<PlanetSurface.Terrain.TerrainStreamer.PlantSighting>(Zone.Streamer.FloraNear(mid, reach)))
         {
             Vector3 at = toLocal * plant.Root;
-            if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z && Zone.Fell(plant.Id, plant.Root)) n++;
+            if (at.X >= lo.X && at.X <= hi.X && at.Z >= lo.Z && at.Z <= hi.Z) gone[plant.Id] = plant.Root.ToNumerics();
         }
         // By the scatter, not the colliders: a tree is solid only near a body, and a long plan's far end is past that.
-        var over = Zone.InTheWay(plan, frame, HeadRoom);
-        Zone.Uproot(over.Select(t => (t.Plant, t.Root)));
-        return n + over.Count;
+        foreach (var (plant, root, _) in way == null ? Zone.InTheWay(plan, frame, HeadRoom) : Zone.Scatter.Standing(way)) gone[plant] = root;
+        int was = Zone.Planet.Felled.Count;
+        Zone.Uproot(gone.Select(p => (p.Key, p.Value)));
+        return Zone.Planet.Felled.Count - was;
     }
 
     /// <summary>

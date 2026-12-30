@@ -62,13 +62,16 @@ public partial class BuildTest
         Check(fighter != null && shuttle != null && shuttle.Plan.Blocks().Count(b => shuttle.Plan.TypeOf(b.block).Function == "container") >= 4,
             $"the fighter carries guns ({fighter?.Name}), the shuttle two seats and cargo ({shuttle?.Name})");
 
-        // The frigate's hangar: an empty box open to the outside at one end, the Skiff standing on its legs inside with room round it.
+        // Each frigate's hangar: an empty box open to the outside at one end, the Skiff standing on its legs inside with room round it.
         LibraryEntry skiff = library.Starters.First(e => e.File == data.Rules.Build.StarterBlueprint);
-        LibraryEntry carrier = library.Starters.OrderByDescending(e => e.Plan.Count).FirstOrDefault(e => e.Plan.Mode != CoreMode.Base && e.Plan.Blocks().Count(b => e.Plan.TypeOf(b.block).IsCommandChair) >= 2);
         float legs = new StructureVessel(skiff.Plan, data.Handling).LandingGear.Select(l => l.Length).DefaultIfEmpty(0f).Max();
         var need = new Vector3(skiff.Size.X, skiff.Size.Y + legs, skiff.Size.Z) + Vector3.One;
-        string shut = null;
-        Check(carrier != null && Hangar(carrier.Plan, need, out shut), $"the {carrier?.Name}'s hangar takes the Skiff with a metre to spare ({need.X:F1} x {need.Y:F1} x {need.Z:F1} m), open at one end{(shut != null ? $" ({shut})" : "")}");
+        foreach (string file in new[] { "frigate.gbp", "frigate-wide.gbp" })
+        {
+            string shut = "not on the list";
+            LibraryEntry carrier = library.Starters.FirstOrDefault(e => e.File == file);
+            Check(carrier != null && Hangar(carrier.Plan, need, out shut), $"a ready-made carrier's hangar takes the Skiff with a metre to spare, open at one end ({carrier?.Name ?? file}, {need.X:F1} x {need.Y:F1} x {need.Z:F1} m{(shut != null ? $": {shut}" : "")})");
+        }
 
         ReadOnce(data, library, skiff, g);
         RoundTrip(data, skiff.Plan);
@@ -191,14 +194,15 @@ public partial class BuildTest
             $"{plan.Name} saved and read back exactly: {s.Count} blocks, their paint and lights, its mode; every block whole; saved again, the same text {string.Join("; ", errors.Take(3))}");
     }
 
-    /// <summary>Is there an empty box of at least this size (m) in the structure, floored, roofed, and open to the outside at one end along its length?</summary>
+    /// <summary>Is there an empty box of this size (m) in the structure, floored, with a roof somewhere over all of it, and open to the outside at one end along its length?</summary>
     static bool Hangar(Structure s, Vector3 need, out string shut)
     {
-        shut = "no empty box that size with a floor and a roof";
+        string why = "no empty box that size with a floor and a roof";
         int best = -1;
         float cell = s.Grid.CellSize;
         int w = (int)MathF.Ceiling(need.X / cell), h = (int)MathF.Ceiling(need.Y / cell), l = (int)MathF.Ceiling(need.Z / cell);
         var (min, max) = s.Bounds();
+        bool Roofed(Int3 c) { for (; c.Y <= max.Y; c += new Int3(0, 1, 0)) if (s.Has(c)) return true; return false; }
         for (int x = min.X; x + w - 1 <= max.X; x++)
             for (int y = min.Y + 1; y + h - 1 <= max.Y; y++)
                 for (int z = min.Z; z + l - 1 <= max.Z; z++)
@@ -209,19 +213,23 @@ public partial class BuildTest
                         for (int k = 0; k < l && fits; k++, good++)
                         {
                             Int3 c = new(x + i, y - 1, z + k);
-                            fits = s.Has(c) && s.Has(c + new Int3(0, h + 1, 0));
+                            fits = s.Has(c) && Roofed(c + new Int3(0, h + 1, 0));
                             for (int j = 0; j < h && fits; j++) fits = !s.TryGetBlock(c = new Int3(x + i, y + j, z + k), out _, out _);
-                            if (!fits && good > best) { best = good; shut = $"the nearest box ({x}, {y}, {z}) breaks at {c}: {(s.TryGetBlock(c, out Int3 at, out Block b) ? $"{s.TypeOf(b).Id} at {at}" : "nothing")}"; }
+                            if (!fits && good > best) { best = good; why = $"the nearest box ({x}, {y}, {z}) breaks at {c}: {(s.TryGetBlock(c, out Int3 at, out Block b) ? $"{s.TypeOf(b).Id} at {at}" : "nothing")}"; }
                         }
                     if (!fits) continue;
-                    // Open behind it: nothing between its back end and the outside.
-                    bool open = true;
-                    for (int i = 0; i < w && open; i++)
-                        for (int j = 0; j < h && open; j++)
-                            for (int k = z + l; k <= max.Z && open; k++)
-                                if (s.TryGetBlock(new Int3(x + i, y + j, k), out Int3 at, out Block b)) { open = false; shut = $"shut behind by {s.TypeOf(b).Id} at {at}"; }
-                    if (open) { shut = null; return true; }
+                    // Open behind it or ahead of it: nothing between that end and the outside.
+                    bool Open(int from, int step)
+                    {
+                        for (int i = 0; i < w; i++)
+                            for (int j = 0; j < h; j++)
+                                for (int k = from; k >= min.Z && k <= max.Z; k += step)
+                                    if (s.TryGetBlock(new Int3(x + i, y + j, k), out Int3 at, out Block b)) { why = $"shut {(step > 0 ? "behind" : "ahead")} by {s.TypeOf(b).Id} at {at}"; return false; }
+                        return true;
+                    }
+                    if (Open(z + l, 1) || Open(z - 1, -1)) { shut = null; return true; }
                 }
+        shut = why;
         return false;
     }
 
@@ -334,11 +342,17 @@ public partial class BuildTest
             int buried = Buried(v), plants = PlantsUnder(v);
             Check(buried == 0 && plants == 0, $"{e.Name}: nothing of it in the ground ({buried} blocks in, {(v.IsBase ? "a base: the ground under it cleared flush" : "standing on its lowest point")}), and no plant left under it ({job.Felled} felled)");
             foreach (int x in _drive.Wait(20)) yield return x;
+            // (A chunk of collision a tick and one of its look a frame, its hull and cabins after them: a big ship's take as long as it has chunks.)
+            for (int t = 0, most = 3 * v.Structure.Chunks.Count; t < most && (v.PendingShapes > 0 || v.View.Waiting > 0); t++) yield return 0;
             Check(v.Powered && v.StructureStats.Powered, $"{e.Name}: powers on ({v.StructureStats.PowerOut:F2} MW)");
             // (A world builds one chunk of collision a tick, the structure nearest a sleeper first: whose stand before it in the list and still wait.)
             var others = _game.Zone.Vessels.TakeWhile(o => o != v).Where(o => o.PendingShapes > 0).Select(o => $"{o.Name}'s {o.PendingShapes}").ToList();
             Check(v.PendingShapes == 0 && v.View.Waiting == 0,
                 $"{e.Name}: its collision and look all built ({v.PendingShapes} and {v.View.Waiting} chunks to come{(others.Count > 0 ? $", behind {string.Join(", ", others)}" : "")})");
+            // What a worker made ready of it before it stood is of the blocks it stands with.
+            RoomReport now = GalHack.Structures.Rooms.Detect(v.Structure);
+            Check(v.Rooms.Rooms.Count == now.Rooms.Count && v.Rooms.Sealed.Sum(r => r.Cells.Count) == now.Sealed.Sum(r => r.Cells.Count),
+                $"{e.Name}: the rooms it was given as it stood up are those its blocks make ({v.Rooms.Rooms.Count} of {now.Rooms.Count}, {v.Rooms.Sealed.Sum(r => r.Cells.Count)} of {now.Sealed.Sum(r => r.Cells.Count)} cells sealed)");
             foreach (int x in Moves(e, v)) yield return x;
         }
 
