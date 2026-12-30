@@ -47,7 +47,7 @@ public partial class ItemPictures : Node
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var studio = new PictureStudio();
         List<Picture> wanted = studio.Wanted();
-        List<PictureFault> faults = studio.Faults(wanted, out Dictionary<string, PicturePrint> now);
+        List<PictureFault> faults = studio.Faults(wanted, out Dictionary<string, PicturePrint> now, drawing: true);
         foreach (PictureFault left in faults.Where(f => f.Draw == null)) File.Delete(PathOf(left.Name));
         var waiting = new Queue<Picture>(OS.GetCmdlineUserArgs().Contains("--all") ? wanted : faults.Where(f => f.Draw != null).Select(f => f.Draw));
         int drew = waiting.Count;
