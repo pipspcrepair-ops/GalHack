@@ -289,8 +289,32 @@ public sealed class StructureSky
     /// <summary>How dark a spot in the structure's own metres is, 0 open to 1 cut off; past its box, open.</summary>
     public float DarkAt(Vector3 p) => _open.Length == 0 ? 0f : Mean(p / _cell, out _, out _) is var open ? 1f - open * open : 0f;
 
-    /// <summary>How open a spot in the structure's own metres is, 0 to 1, or null past what it answers for: its box less the outermost cells.</summary>
-    public float? OpenAt(Vector3 p) => Holds(p.X / _cell, p.Y / _cell, p.Z / _cell, out _, out _, out _) ? Mean(p / _cell, out _, out _) : null;
+    /// <summary>
+    /// How open a spot in the structure's own metres is, 0 to 1, or null where it has no say: past what it answers for (its box less the outermost cells),
+    /// and where it has no air. By a wall's foot the ground can lie lower than the middles of its cells there: the air in those is as open as right over them (<see cref="Shows"/>).
+    /// </summary>
+    public float? OpenAt(Vector3 p)
+    {
+        Vector3 f = p / _cell;
+        if (!Holds(f.X, f.Y, f.Z, out _, out _, out _)) return null;
+        return Knows(f.X, f.Y, f.Z) ? Mean(f, out _, out _) : AtFoot(f);
+    }
+
+    /// <summary>How open the ground's foot is about a spot (in its cells) with none of its air: by the open cells right over those of rock, or null for none.</summary>
+    float? AtFoot(Vector3 f)
+    {
+        Vector3 low = f.Floor();
+        float total = 0f, weight = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            float cx = low.X + (i & 1), cy = low.Y + ((i >> 1) & 1), cz = low.Z + ((i >> 2) & 1), w = (1f - Math.Abs(f.X - cx)) * (1f - Math.Abs(f.Y - cy)) * (1f - Math.Abs(f.Z - cz));
+            int at = Shows(Index((int)cx - _min.X, (int)cy - _min.Y, (int)cz - _min.Z));
+            if (at < 0) continue;
+            total += w * _open[at] / 255f;
+            weight += w;
+        }
+        return weight > 1e-4f ? total / weight : null;
+    }
 
     /// <summary>
     /// How lit its daylight leaves one of its own faces at a spot in its metres, facing <paramref name="n"/>, 0 to 1: the shaders' own sum (BlockMaterials,
