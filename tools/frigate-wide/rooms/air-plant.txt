@@ -44,8 +44,8 @@ block -5 4 -3..0 base-block
 block -2 4 -3..0 base-block
 block -4 4 0 light light=e6edf4:steady:0.5:0:-1
 block -3 4 0 light light=e6edf4:steady:0.5:0:-1
-block -18..-9 5 -7 base-block cove rot=-y+z
-block -4..-2 5 -7 base-block cove rot=-y+z
+block -18..-10 5 -7 base-block cove rot=-y+z
+block -5..-2 5 -7 base-block cove rot=-y+z
 block -17 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
 block -13 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0:-1
 block -10 5 -6 light rot=+z-y light=e6edf4:steady:0.5:0
