@@ -164,8 +164,9 @@ public sealed partial class Vessel
     {
         N.Vector3 at = Body.WorldPosition;
         if (_hull.Count == 0 || Zone.Grounds.Of(at.ToGodot()) is not { } ground) return float.MinValue;
-        N.Vector3 x = N.Vector3.Transform(N.Vector3.UnitX, Body.WorldRotation), y = N.Vector3.Transform(N.Vector3.UnitY, Body.WorldRotation), z = N.Vector3.Transform(N.Vector3.UnitZ, Body.WorldRotation);
-        N.Vector3 World(N.Vector3 p) => at + x * p.X + y * p.Y + z * p.Z;
+        N.Quaternion way = Body.WorldRotation;
+        N.Vector3 x = N.Vector3.Transform(N.Vector3.UnitX, way), y = N.Vector3.Transform(N.Vector3.UnitY, way), z = N.Vector3.Transform(N.Vector3.UnitZ, way);
+        N.Vector3 World(N.Vector3 p) => at + N.Vector3.Transform(p, way); // (Body.WorldPoint's own sum: another one is a millimetre off 10 km out)
         // The box round each part of it first: one that is clear over all the land under it has no corner that need be looked at, and of a big hull that is nearly all of it.
         N.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
         _parts.Clear();

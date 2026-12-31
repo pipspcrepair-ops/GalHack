@@ -105,7 +105,7 @@ public partial class WreckFallTest
         v.Binding.Teleport();
         var came = new List<int>();
         float wrong = 0f;
-        for (; tick < 30; tick++)
+        for (; tick < 30 || frames < 25 && tick < 300; tick++) // (a full machine draws fewer frames than there are ticks)
         {
             List<Vessel> now = Zone.Vessels.Where(o => !before.Contains(o)).ToList();
             before.UnionWith(now);
