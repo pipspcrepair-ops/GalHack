@@ -620,8 +620,9 @@ void polymer_detail(vec2 uv, vec2 f, float seed, float fine, vec2 wide, inout fl
 // Iron: small plates, a quarter block each, in straight rows, a rivet at each plate's corners.
 void iron_detail(vec2 uv, float seed, float fine, vec2 wide, inout float shade, inout vec2 slope) {
     vec2 p = uv * 4.0, q = fract(p);
-    shade *= 1.0 - 0.5 * joints(q, 0.02, wide * 4.0);
-    bevel(q, vec2(1.0), 0.16, 0.5 * room(0.04, wide), slope);
+    // So many small plates read as tiles from further off, so their lines go even there, to the tone they have on the whole.
+    shade *= 1.0 - 0.5 * mix(0.078, joints(q, 0.02, wide * 4.0), fine);
+    bevel(q, vec2(1.0), 0.16, 0.5 * fine * room(0.04, wide), slope);
     shade *= 1.0 + (hash3(vec3(floor(p), seed * 9.0)) - 0.5) * 0.12 * fine;
     rivet(q, vec2(q.x < 0.5 ? 0.17 : 0.83, q.y < 0.5 ? 0.17 : 0.83), 0.075, fine, shade, slope);
 }
