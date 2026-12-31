@@ -20,7 +20,7 @@ namespace PhysicsSandbox;
 /// <summary>
 /// A craft let down on something loose that itself lies on the ground, far lighter than it. It lies on that as on the ground, on its hull or its feet: it reads the speed it goes at, is unhurt let down gently,
 /// comes to rest without a jump and is landed; and it comes down again, and lands, when that is taken away, shoved out from under it or broken. Dropped on it hard it is hurt as by the ground, once.
-/// (-- --loose runs only this.)
+/// So it is on a stack of two; and on a wreck that still topples it lands once that lies still. A sleeper or a creature under it bears nothing. (-- --loose runs only this.)
 /// </summary>
 public partial class PhysicsTest
 {
@@ -47,7 +47,7 @@ public partial class PhysicsTest
         float legs = gear.Max(g => g.Length - g.Position.Y), belly = 0.5f - min.Y;
         var middle = new N.Vector3((min.X + max.X) * 0.5f, 0f, (min.Z + max.Z) * 0.5f);
         int tall = (int)MathF.Ceiling(legs - belly) + 1, broad = (int)MathF.Ceiling(gear.Max(g => MathF.Max(MathF.Abs(g.Position.X - middle.X), MathF.Abs(g.Position.Z - middle.Z)))) + 1;
-        Ship Block(int high, int wide)
+        Structure Plates(int high, int wide)
         {
             var s = new Structure(w.Catalogue) { Name = "Loose block" };
             for (int x = -wide; x <= wide; x++)
@@ -55,7 +55,11 @@ public partial class PhysicsTest
                     for (int z = -wide; z <= wide; z++)
                         s.Set(new SInt3(x, y, z), Building.Make(s, x == 0 && y == 0 && z == 0 ? w.Catalogue.CoreType : w.Catalogue.Type("iron-plated")));
             s.DirtyChunks.Clear();
-            Ship block = w.SpawnVessel(s, spot + N.Vector3.UnitY * 0.55f, 0f, landed: false);
+            return s;
+        }
+        Ship Block(int high, int wide, float up = 0f)
+        {
+            Ship block = w.SpawnVessel(Plates(high, wide), spot + N.Vector3.UnitY * (0.55f + up), 0f, landed: false);
             w.Physics.MakeWreck(block.Body);
             return block;
         }
@@ -164,6 +168,88 @@ public partial class PhysicsTest
         Check(MathF.Abs(soft.Craft - hard.Craft) < 0.1f * hard.Craft && soft.Hits == hard.Hits && soft.Block > 0f && soft.Rose < hard.Rose + 0.02f,
             $"a craft dropped 8 m on a loose block that lies on the ground is hurt as by a fixed one, once, and the block takes its share (hurt {soft.Craft:F2} at {soft.Closing:F1} m/s in {soft.Hits} blows, by the fixed one {hard.Craft:F2} at "
             + $"{hard.Closing:F1} m/s in {hard.Hits}; the block {soft.Block:F2}; thrown up {soft.Rose * 100f:F1} cm in a tick at most, by the fixed one {hard.Rose * 100f:F1})");
+
+        // On two, one on the other; then the lower one goes.
+        {
+            Ship lower = Block(2, 1), upper = Block(2, 1, 2.05f);
+            for (int i = 0; i < 120; i++) yield return 0;
+            float top = upper.Body.WorldPosition.Y + 1.5f;
+            landed = 0;
+            ship = Over(top + belly, 0.6f, powered: false);
+            int took = 0;
+            while (took < 600 && landed == 0) { took++; yield return 0; }
+            for (int i = 0; i < 60; i++) yield return 0;
+            float over = ship.Body.WorldPosition.Y - belly - top, was = ship.Body.WorldPosition.Y, read = ship.Body.WorldVelocity.Length();
+            bool lay = ship.Vessel.Frozen;
+            landed = 0;
+            N.Vector3 stood = lower.Body.WorldPosition;
+            w.Remove(lower);
+            w.Physics.NotifyChanged(Region.Around(stood, 1.75f)); // (as the game tells of a structure's last blocks: the piece on it sleeps)
+            for (int i = 0; i < 600 && landed == 0; i++) yield return 0;
+            Check(lay && MathF.Abs(over) < 0.1f && landed == 1 && was - ship.Body.WorldPosition.Y > 1f,
+                $"a craft without power let fall on a stack of two loose blocks lies on it and is landed, and comes down when the lower one is taken away (landed {lay} after {took} ticks, {over * 100f:F1} cm over the stack's top, reading {read:F2} m/s; "
+                + $"then {was - ship.Body.WorldPosition.Y:F2} m lower, landed {landed} times)");
+            w.Remove(ship);
+            w.Remove(upper);
+            for (int i = 0; i < 5; i++) yield return 0;
+        }
+
+        // On a post that still topples.
+        {
+            Ship post = w.SpawnVessel(Plates(6, 0), spot + N.Vector3.UnitY * 0.8f, 0f, landed: false);
+            post.Body.InParentRotation = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.35f);
+            post.Binding.Teleport();
+            w.Physics.MakeWreck(post.Body);
+            landed = 0;
+            ship = Over(spot.Y + 6.5f + belly, 1f, powered: false);
+            float fastest = 0f, rose = 0f, last = ship.Body.WorldPosition.Y;
+            int early = 0, took = 0;
+            for (int i = 0; i < 900; i++)
+            {
+                yield return 0;
+                float goes = post.Body.WorldVelocity.Length() + post.Body.InParentAngularVelocity.Length() * 3f;
+                if (landed == 0) (fastest, took) = (MathF.Max(fastest, goes), i);
+                if (ship.Vessel.Frozen && goes > 0.5f) early++;
+                rose = MathF.Max(rose, ship.Body.WorldPosition.Y - last);
+                last = ship.Body.WorldPosition.Y;
+            }
+            float lean = N.Vector3.Transform(N.Vector3.UnitY, post.Body.WorldRotation).Y;
+            if (lean > 0.3f) Fail($"SET-UP MISS: the post didn't topple under the craft ({fastest:F1} m/s, {lean:F2} upright)");
+            Check(ship.Vessel.Frozen && early == 0 && rose < 0.05f,
+                $"a craft let fall on a post that topples comes down with it and is landed once that lies still, not before ({took} ticks, the post up to {fastest:F1} m/s till then, landed {landed} times, {early} ticks landed on it while it went; up "
+                + $"{rose * 100f:F1} cm in a tick at most, hurt {ship.Body.Damage:F2}; its belly {ship.Body.WorldPosition.Y - belly - spot.Y:F2} m over the ground)");
+            w.Remove(ship);
+            w.Remove(post);
+            for (int i = 0; i < 5; i++) yield return 0;
+        }
+
+        // A legless hull on somebody: as if nobody were there.
+        float bare = 0f;
+        int alone = 0;
+        foreach (string who in new[] { "nobody", "a sleeper", "a creature" })
+        {
+            Body under = who == "a sleeper" ? w.Player.Body : who == "a creature" ? Creature.Spawn(w, spot + N.Vector3.UnitY * 0.05f).Body : null;
+            if (who == "a sleeper") w.Player.PlaceOutside(spot + N.Vector3.UnitY * 0.05f);
+            for (int i = 0; i < 30; i++) yield return 0;
+            w.Player.Health.Set(w.Player.Health.Max); // (hurt by what was dropped before)
+            float health = w.Player.Health.Current;
+            landed = 0;
+            ship = w.SpawnVessel(Plates(2, 3), spot + N.Vector3.UnitY * 4f, 0f, landed: false);
+            int took = 0;
+            while (took < 900 && landed == 0) { took++; yield return 0; }
+            for (int i = 0; i < 120; i++) yield return 0;
+            float lies = ship.Body.WorldPosition.Y - 0.5f - spot.Y;
+            if (under == null) (bare, alone) = (lies, took);
+            else
+            {
+                N.Vector3 moved = under.WorldPosition - spot;
+                Check(landed == 1 && MathF.Abs(lies - bare) < 0.02f && Math.Abs(took - alone) <= 2,
+                    $"a hull that comes down on {who} comes down as on bare ground ({lies * 100f:F1} cm over it after {took} ticks, with nobody there {bare * 100f:F1} cm after {alone}); {who} is then {MathF.Sqrt(moved.X * moved.X + moved.Z * moved.Z):F2} m "
+                    + $"away and {moved.Y:F2} m up, {(who == "a sleeper" ? $"health {health:F3} to {w.Player.Health.Current:F3} of {w.Player.Health.Max:F3}" : $"hurt {under.Damage:F2}")}");
+            }
+            w.Remove(ship);
+            for (int i = 0; i < 5; i++) yield return 0;
+        }
 
         w.Physics.Landed -= Lands;
         view.QueueFree();
