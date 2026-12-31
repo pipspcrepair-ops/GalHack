@@ -40,7 +40,7 @@ public partial class GearSheet : Node
     {
         if (_run.MoveNext()) return;
         SetProcess(false);
-        GetTree().Quit();
+        GalHack.Testing.Backstop.Quit(this);
     }
 
     /// <summary>One picture: which gear, its leg's share out, how steep and which way the ground faces (degrees), where it is seen from (a way, and how near: 1, all of it), and how the block is.</summary>
