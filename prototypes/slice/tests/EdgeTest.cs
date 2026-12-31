@@ -466,6 +466,15 @@ public partial class EdgeTest : FocusScene
                 string said = $"{(held ? "let go of 0.7 m up" : "dropped from 2 m")} where the ground is {MathF.Abs(over):F1} m {(over > 0f ? "over" : "under")} the deck, held at first {began} and {hold} of {ticks} ticks on the way: lies on {v.Controller.RestsOn?.Label ?? "the ground"}, "
                     + $"held {v.Body.Frame == deck.Body}, by the deck {byDeck}, by the ground {byGround}, {inGround * 100f:F1} cm in the ground and {inDeck * 100f:F1} cm in the deck, its foot {v.Body.WorldPosition.Y - Feet(v) - top:F2} m over the deck, {new N.Vector2(off.X, off.Z).Length():F2} m from where it was let go, "
                     + $"tilted {Mathf.RadToDeg(MathF.Acos(Math.Clamp(v.Body.WorldUp.Y, -1f, 1f))):F1} degrees, moved {jump * 100f:F1} cm more in a tick than it was going, at rest {v.Controller.Frozen} after {ticks / 60f:F1} s, moved {moved * 100f:F1} cm in six more, woken {woke}";
+                var wrong = new List<string>();
+                if (!v.Controller.Frozen || woke || moved >= 0.02f) wrong.Add("it does not lie still");
+                if (inGround >= 0.05f) wrong.Add("it is in the ground");
+                if (inDeck >= 0.05f) wrong.Add("it is in the deck");
+                if (jump >= 0.05f) wrong.Add("it was moved faster than it went");
+                if (!(onDeck ? byDeck : byGround)) wrong.Add("nothing bears it up");
+                if (v.Body.Frame != (onDeck ? deck.Body : null)) wrong.Add("it is not held by what bears it up");
+                if (!Before && began != held) wrong.Add("SET-UP MISS: not held as it was to be");
+                if (wrong.Count > 0) said = $"WRONG, {string.Join(", ", wrong)}: {said}";
                 GD.Print($"  ({said})");
                 if (FailShots != null) // (in a window: a picture of it as it lies, along the deck's edge)
                 {
@@ -477,7 +486,7 @@ public partial class EdgeTest : FocusScene
                     Shot($"lies-{(held ? "let-go" : "dropped")}-ground-{(over > 0f ? "over" : "under")}");
                     _game.FixedCamera = null;
                 }
-                lay.Add((v.Controller.Frozen && !woke && moved < 0.02f && inGround < 0.05f && inDeck < 0.05f && jump < 0.05f && (onDeck ? byDeck : byGround) && v.Body.Frame == (onDeck ? deck.Body : null) && (Before || began == held), said));
+                lay.Add((wrong.Count == 0, said));
                 Zone.Remove(v);
                 foreach (int x in Play.Drive.Wait(20)) yield return x;
             }
