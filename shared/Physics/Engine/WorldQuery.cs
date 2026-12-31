@@ -316,7 +316,7 @@ public partial class WorldQuery : RefCounted
     }
 
     /// <summary>The first thing between two points in this one's own space, whatever the structures in it hold.</summary>
-    internal bool RayHere(Vector3 from, Vector3 to, Mask mask, out QueryHit hit, Rid skip = default) => Ray(from, to, mask, out hit, skip, default, true);
+    internal bool RayHere(Vector3 from, Vector3 to, Mask mask, out QueryHit hit, Rid skip = default, Rid also = default) => Ray(from, to, mask, out hit, skip, also, true);
 
     /// <summary>Nothing on a mask between two points.</summary>
     public bool Clear(Vector3 from, Vector3 to, Mask mask, Rid skip = default) => !Ray(from, to, mask, out _, skip);
@@ -417,8 +417,26 @@ public partial class WorldQuery : RefCounted
     }
 
     /// <summary>
-    /// Up to <paramref name="max"/> bodies a shape placed so overlaps in each space (each: "rid", "collider", "shape"). A body whose shape is made of faces counts once for each face met, so
-    /// what the asker would pass over (the ground under a wide box) can be all it hears of: that goes in <paramref name="without"/>.
+    /// As the most a question with a shape may answer: everything there is. The engine stops at the number asked for, with no word that there was more and in no order, so who needs the deepest or
+    /// every thing met asks for all, and only who needs to know whether there is any gives a number.
+    /// </summary>
+    public const int All = int.MaxValue;
+
+    /// <summary>The first room asked for of <see cref="All"/> (a full answer is asked for again with four times it), and the most: past that it is cut short, and says so in the log.</summary>
+    const int FirstRoom = 32, MostRoom = FirstRoom << 10;
+
+    /// <summary>Whether an answer is to be left as it is, though it filled the room it was given.</summary>
+    static bool Enough(int max, int room)
+    {
+        if (max != All) return true;
+        if (room < MostRoom) return false;
+        GD.PushWarning($"a shape asked about meets {room} things or more: what is past them was not heard of");
+        return true;
+    }
+
+    /// <summary>
+    /// Up to <paramref name="max"/> bodies a shape placed so overlaps in each space (each: "rid", "collider", "shape"), or <see cref="All"/> of them. A body whose shape is made of faces counts
+    /// once for each face met, so what the asker would pass over (the ground under a wide box) can be all it hears of: that goes in <paramref name="without"/>.
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Overlaps(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, IReadOnlyCollection<Rid> without = null)
     {
@@ -436,13 +454,17 @@ public partial class WorldQuery : RefCounted
         if (space == null) return new Godot.Collections.Array<Godot.Collections.Dictionary>();
         Shape(shape, at, mask, skip, also);
         LeaveOut(without);
-        return space.IntersectShape(_shape, max);
+        for (int room = max == All ? FirstRoom : max; ; room *= 4)
+        {
+            var found = space.IntersectShape(_shape, room);
+            if (found.Count < room || Enough(max, room)) return found;
+        }
     }
 
     /// <summary>A shape placed so overlaps anything on a mask.</summary>
     public bool Touches(Shape3D shape, Transform3D at, Mask mask, Rid skip = default) => Overlaps(shape, at, mask, 1, skip).Count > 0;
 
-    /// <summary>Up to <paramref name="max"/> contact pairs (a point on the shape, a point on what it is in) of a shape placed so.</summary>
+    /// <summary>Up to <paramref name="max"/> contact pairs (a point on the shape, a point on what it is in) of a shape placed so, or <see cref="All"/> of them.</summary>
     public Godot.Collections.Array<Vector3> Collide(Shape3D shape, Transform3D at, Mask mask, int max, Rid skip = default, IReadOnlyCollection<Rid> without = null)
     {
         PhysicsDirectSpaceState3D space = Space;
@@ -468,7 +490,72 @@ public partial class WorldQuery : RefCounted
     {
         Shape(shape, at, mask, skip, also);
         LeaveOut(without);
-        return space.CollideShape(_shape, max);
+        for (int room = max == All ? FirstRoom : max; ; room *= 4)
+        {
+            Godot.Collections.Array<Vector3> points = space.CollideShape(_shape, room);
+            if (points.Count < room * 2 || Enough(max, room)) return points;
+        }
+    }
+
+    /// <summary>
+    /// What touches a body's shapes, asked shape by shape where a node of it stands (<see cref="HullTouch"/>): what it may meet, what is left out and how near is near are set once for the hundreds of
+    /// questions of a tick. By the node's own space, not the world the node is in: a copy put by may stand in none.
+    /// </summary>
+    internal sealed class Touching
+    {
+        readonly PhysicsShapeQueryParameters3D _ask;
+        readonly Godot.Collections.Array<Rid> _without = new();
+        PhysicsDirectSpaceState3D _space;
+
+        /// <param name="skin">how near counts as touching, m</param>
+        public Touching(float skin) => _ask = new() { Margin = skin };
+
+        /// <summary>Questions put since <see cref="Of"/>.</summary>
+        public int Asked { get; private set; }
+
+        /// <summary>To be asked where this node stands: all it collides with but itself and that one, and whoever walks. False where it stands nowhere.</summary>
+        public bool Of(CollisionObject3D node, Rid but)
+        {
+            Asked = 0;
+            _space = PhysicsServer3D.BodyGetSpace(node.GetRid()) is { IsValid: true } space ? PhysicsServer3D.SpaceGetDirectState(space) : null;
+            if (_space == null) return false;
+            _without.Clear();
+            _without.Add(node.GetRid());
+            if (but.IsValid) _without.Add(but);
+            _ask.Exclude = _without;
+            _ask.CollisionMask = node.CollisionMask | Layers.Player;
+            return true;
+        }
+
+        /// <summary>Asked no more of that one, or of anything on that layer.</summary>
+        public void Leave(Rid body)
+        {
+            _without.Add(body);
+            _ask.Exclude = _without;
+        }
+
+        public void Leave(uint layer) => _ask.CollisionMask &= ~layer;
+
+        /// <summary>Whether a shape placed so touches anything.</summary>
+        public bool Any(Shape3D shape, Transform3D at)
+        {
+            Place(shape, at);
+            return _space.IntersectShape(_ask, 1).Count > 0;
+        }
+
+        /// <summary>The one contact a shape placed so is deepest in ("point", "normal", "rid", "collider_id"), or nothing.</summary>
+        public Godot.Collections.Dictionary Deepest(Shape3D shape, Transform3D at)
+        {
+            Place(shape, at);
+            return _space.GetRestInfo(_ask);
+        }
+
+        void Place(Shape3D shape, Transform3D at)
+        {
+            Asked++;
+            _ask.Shape = shape;
+            _ask.Transform = at;
+        }
     }
 
     /// <summary>These left out as well of the next question asked with the shape.</summary>
