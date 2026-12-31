@@ -222,7 +222,9 @@ public partial class LayersTest
     void WarFields()
     {
         GD.Print("-- crater fields --");
-        int old = 0, oldGrown = 0, land = 0, landGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0;
+        int old = 0, oldGrown = 0, land = 0, landGrown = 0, fresh = 0, freshBare = 0, wet = 0, holes = 0, shrunk = 0;
+        float edge = 0f;
+        string worst = "";
         var notes = new List<string>();
         {
             foreach (string fall in new[] { "orbital_bombardment", "kinetic_strikes", "invasion", "civil_war", "drone_wars", "blockade", "mercenary_seizure" })
@@ -254,6 +256,21 @@ public partial class LayersTest
                         Check(per >= 24 && per <= 450 && small >= bowls.Count * 0.5 && big >= 1 && big < small && most <= 60.5f,
                             $"{fall}: {bowls.Count} craters ({per:F0} on a 16x8 km world), {small} of 3 to 10 m, {big} of 20 to 60 m, the largest {most:F0} m");
                     wet += bowls.Count(s => w.Map.Has(w.Map.CellAt(s.X, s.Z), CellFlags.Water));
+                    // Where the dead ground has shrunk back into a crater, the crater's burnt floor and pale rim have faded with it: no line round what is left.
+                    foreach (Strike s in bowls.Where(s => s.Faded > 0.2f && s.Faded < s.Crater * 1.45f && MathF.Abs(s.Faded - s.Crater) > 0.1f))
+                    {
+                        shrunk++;
+                        var steps = new List<float>();
+                        for (int k = 0; k < 8; k++)
+                        {
+                            (double sin, double cos) = Math.SinCos(k * Math.PI / 4);
+                            Color At(double r) => w.Palette.Natural(s.X + cos * r, s.Z + sin * r, 1000f, 1f, out _);
+                            Color a = At(s.Faded - 0.05), b = At(s.Faded + 0.05);
+                            steps.Add(MathF.Max(MathF.Abs(a.R - b.R), MathF.Max(MathF.Abs(a.G - b.G), MathF.Abs(a.B - b.B))));
+                        }
+                        steps.Sort();
+                        if (steps[4] > edge) (edge, worst) = (steps[4], $"{s}, back to {s.Faded:F1} m, {fall} world {spec.Seed} at age {w.Reading.Age:F2}");
+                    }
                     // Grown back or bare: the ground cover the flora lays in each hole (a sample of them).
                     foreach (Strike s in bowls.OrderBy(_ => _rng.Next()).Take(25))
                     {
@@ -272,6 +289,7 @@ public partial class LayersTest
             }
         }
         Check(holes > 0 && wet == 0, $"{wet} of {holes} craters in open water");
+        Check(shrunk > 0 && edge < 0.03f, $"an old crater's burnt floor ends in no hard line: the colour steps {edge:F3} at most over 10 cm where the dead ground ends, {shrunk} craters with it shrunk back inside them{(worst.Length > 0 ? $"; most at {worst}" : "")}");
         // The holes grow back as the land round them grows (DESIGN.md, fallen worlds: "older ones fill with grass, shrubs and trees";
         // data/strikes.txt, aged): a sparse world's holes as sparsely as its land.
         Check(old >= 10 && landGrown > 0 && oldGrown * (double)land >= 0.6 * landGrown * old,

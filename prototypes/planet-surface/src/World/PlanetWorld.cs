@@ -218,7 +218,7 @@ public sealed partial class PlanetWorld
         foreach (PoiGenerator.Gen.Strike b in Blasts)
         {
             if (b.Faded > 0f) Palette.DeadZones.Add((b.X, b.Z, b.Dead, b.Faded));
-            if (b.Bowl) Palette.Craters.Add((b.X, b.Z, b.Crater, b.Depth, b.Rim));
+            if (b.Bowl) Palette.Craters.Add((b.X, b.Z, b.Crater, b.Depth, b.Rim, b.Burnt));
         }
         Palette.IndexBlasts();
         // The land comes back through the ruins as the planet's own flora, and their rubble is its rock.
