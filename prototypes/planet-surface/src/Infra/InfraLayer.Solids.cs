@@ -33,6 +33,9 @@ public partial class InfraLayer
         public long Key;
         public int Ix, Iz;
         public Task<TileBuilder> Build;
+        /// <summary>Left behind: a build no worker has begun isn't done, one under way stops at its next piece.</summary>
+        public readonly System.Threading.CancellationTokenSource Off = new();
+        protected internal override void CallOff() => Off.Cancel();
         /// <summary>Its solids still to go live, a few a tick: each a shape (with the id that takes it away, or 0), or a wrecked vehicle's body (told as it stands).</summary>
         public Queue<(long Id, int Vertices, Func<Node> Make, Action<StaticBody3D> Stood)> Parts;
         public override bool Apply() => Layer.Arrive(this);
@@ -58,6 +61,9 @@ public partial class InfraLayer
 
     /// <summary>The world the tiles' solids are asked for (ARCHITECTURE.md 1, rule 1): moved on as the solids are cleared.</summary>
     readonly PlanetSurface.World.Generation _solidWorld = new();
+
+    /// <summary>The line its tiles' solids were asked for on.</summary>
+    SolidQueue _queue;
 
     string _worldName = "";
     ulong _worldSeed;
@@ -89,6 +95,7 @@ public partial class InfraLayer
     public void WantSolids(SolidQueue queue, IReadOnlyList<TerrainStreamer.Interest> points)
     {
         if (_world == null) return;
+        _queue = queue;
         Dictionary<long, List<Piece>> pieces = Pieces;
         List<long> gone = null;
         foreach (var (key, t) in _solid) if (!Wanted(t.Ix, t.Iz, points, Slack)) (gone ??= new()).Add(key);
@@ -97,7 +104,7 @@ public partial class InfraLayer
             foreach (long key in gone)
             {
                 if (_solid.Remove(key, out SolidTile t)) FreeTile(t);
-                if (_solidComing.Remove(key, out TileArrival a)) a.Dropped = true;
+                if (_solidComing.Remove(key, out TileArrival a)) queue.Drop(a);
             }
         foreach (TerrainStreamer.Interest p in points)
         {
@@ -109,8 +116,8 @@ public partial class InfraLayer
                 var (ix, iz) = _grid.Canonical(i, j);
                 long key = Key(ix, iz);
                 if (_solid.ContainsKey(key) || _solidComing.ContainsKey(key) || !pieces.TryGetValue(key, out var list)) continue;
-                var a = new TileArrival { Layer = this, Key = key, Ix = ix, Iz = iz, Build = Emit(ix, iz, list, cut: false), Of = _solidWorld.Now };
-                a.Building = a.Build;
+                var a = new TileArrival { Layer = this, Key = key, Ix = ix, Iz = iz, Of = _solidWorld.Now };
+                a.Building = a.Build = Emit(ix, iz, list, cut: false, a.Off.Token);
                 _solidComing[key] = a;
                 queue.Request(a);
             }
@@ -272,7 +279,7 @@ public partial class InfraLayer
         _solidWorld.Next(); // what is still being built belongs to the world before: passed over on its tick
         foreach (SolidTile t in _solid.Values) FreeTile(t);
         _solid.Clear();
-        foreach (TileArrival a in _solidComing.Values) a.Dropped = true;
+        foreach (TileArrival a in _solidComing.Values) _queue.Drop(a);
         _solidComing.Clear();
     }
 

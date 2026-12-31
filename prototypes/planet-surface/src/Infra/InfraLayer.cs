@@ -57,6 +57,8 @@ public partial class InfraLayer : Node3D
         public Node3D Node;
         /// <summary>Its build on a worker, let go once its steps are taken (the builder's mesh data isn't held by a standing tile).</summary>
         public Task<TileBuilder> Building;
+        /// <summary>Left behind: a build no worker has begun isn't done, one under way stops at its next piece.</summary>
+        public readonly System.Threading.CancellationTokenSource Off = new();
         /// <summary>What is still to be made of it on the main thread: its mesh, each extra (a wreck site, a ruin).</summary>
         public Queue<Func<Node3D>> Steps;
         public bool Done => Node != null && Steps != null && Steps.Count == 0;
@@ -145,7 +147,11 @@ public partial class InfraLayer : Node3D
 
     public void Clear()
     {
-        foreach (Tile t in _tiles.Values) t.Node?.QueueFree();
+        foreach (Tile t in _tiles.Values)
+        {
+            t.Node?.QueueFree();
+            t.Off.Cancel();
+        }
         _tiles.Clear();
         ClearSolids();
         _pieces = null;
@@ -177,20 +183,29 @@ public partial class InfraLayer : Node3D
     /// <summary>The tiles, nearest first, each frame (kept, so sorting them allocates nothing).</summary>
     readonly List<(double Reach, long Key, Tile Tile)> _byReach = new();
 
-    /// <summary>A tile's pieces emitted on a worker, its drawing cut against the ground (<paramref name="cut"/>) or its collision only (the world's ticks).</summary>
-    Task<TileBuilder> Emit(int ix, int iz, List<Piece> list, bool cut)
+    /// <summary>A tile's pieces emitted on a worker, its drawing cut against the ground (<paramref name="cut"/>) or its collision only (the world's ticks), until it is left behind (<paramref name="off"/>).</summary>
+    Task<TileBuilder> Emit(int ix, int iz, List<Piece> list, bool cut, System.Threading.CancellationToken off)
     {
         double ox = ix * TileSize, oz = iz * TileSize;
         PlanetWorld world = _world;
         return Task.Run(() => GalHack.Testing.AllocMeter.Measure("roads and ruins", () =>
         {
             var b = new TileBuilder(world, ox, oz);
-            foreach (Piece p in list) p.Emit(b);
+            foreach (Piece p in list)
+            {
+                off.ThrowIfCancellationRequested();
+                p.Emit(b);
+            }
             return cut ? b.Cut() : b;
-        }));
+        }), off);
     }
 
-    Tile StartTile(int ix, int iz, List<Piece> list) => new() { Ix = ix, Iz = iz, Building = Emit(ix, iz, list, cut: true) };
+    Tile StartTile(int ix, int iz, List<Piece> list)
+    {
+        var tile = new Tile { Ix = ix, Iz = iz };
+        tile.Building = Emit(ix, iz, list, cut: true, tile.Off.Token);
+        return tile;
+    }
 
     public override void _Process(double delta)
     {
@@ -286,6 +301,7 @@ public partial class InfraLayer : Node3D
         foreach (long key in drop)
         {
             _tiles[key].Node?.QueueFree();
+            _tiles[key].Off.Cancel();
             _tiles.Remove(key);
         }
     }
