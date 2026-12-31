@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace GalHack.Physics.Engine;
@@ -108,6 +109,7 @@ public sealed class StructureShapes
     }
 
     /// <summary>Some of them gone, from the last on, so that every place still to go stays what it was; what came after them moves up, on the list as on the bodies.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (compiled once, while loading: a loop first run long in play is compiled again there, in the tick that waits for it)
     void Remove(IEnumerable<HullShape> gone)
     {
         int first = _list.Count;
@@ -217,14 +219,14 @@ public sealed class StructureShapes
     /// </summary>
     public void Apply(IEnumerable<ChunkColliders> chunks, IEnumerable<ChunkKey> removed = null)
     {
-        // A body the engine doesn't move (a base, a cabin world, a vessel: swept by its controller) is out of its space while its shapes
-        // change: in it, Jolt rebuilt the body's whole compound for every shape added, so a crashed freighter's chunk of 300 shapes on a
-        // body of thousands took 60 to 100 ms a tick for a thousand ticks. Out of it, the compound is built once as it goes back. (A body
-        // the engine moves keeps its space: it has a velocity and contacts to keep.)
+        // The body is out of its space while its shapes change: in it, Jolt rebuilt the body's whole compound for every shape added, so a crashed
+        // freighter's chunk of 300 shapes on a body of thousands took 60 to 100 ms a tick for a thousand ticks. Out of it, the compound is built
+        // once as it goes back. One the engine moves keeps its velocity and its spin through that; whether it is awake it is told again, by what
+        // it was as the last step ended (just back, it reads as asleep: taken out twice in a tick, it would hang where it was).
         long began = Stopwatch.GetTimestamp();
         Rid space = default;
-        bool still = !_held && _owner is (StaticBody3D or CharacterBody3D) && _owner.IsInsideTree();
-        if (still)
+        bool stands = !_held && _owner is PhysicsBody3D && _owner.IsInsideTree();
+        if (stands)
         {
             space = PhysicsServer3D.BodyGetSpace(_own.Rid);
             PhysicsServer3D.BodySetSpace(_own.Rid, new Rid());
@@ -233,7 +235,8 @@ public sealed class StructureShapes
         try { Swap(chunks, removed); }
         finally
         {
-            if (still) PhysicsServer3D.BodySetSpace(_own.Rid, space);
+            if (stands) PhysicsServer3D.BodySetSpace(_own.Rid, space);
+            if (stands && _owner is RigidBody3D { Sleeping: false } loose) loose.Sleeping = false;
             foreach (HullCopy c in _copies) if (c.Whole) c.Stand();
             Spent(began);
         }
