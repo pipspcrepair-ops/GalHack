@@ -265,7 +265,7 @@ public partial class BlockFreezeTest : FocusScene
         _game.Zone.Remove(v);
     }
 
-    /// <summary>What came loose, found outward from each hole, against the whole structure walked: hundreds of holes of every size, in halls and in a lattice that falls apart.</summary>
+    /// <summary>What came loose, by what each chunk remembers of itself, against the whole structure walked cell by cell: hundreds of holes of every size, in halls and in a lattice that falls apart.</summary>
     void Pieces()
     {
         int edits = 0, cut = 0;
@@ -281,11 +281,18 @@ public partial class BlockFreezeTest : FocusScene
                 foreach (Int3 p in cells)
                     if (Math.Abs(p.X - at.X) + Math.Abs(p.Y - at.Y) + Math.Abs(p.Z - at.Z) <= reach && (p != s.Core || Rolled.Next(40) == 0)) s.Clear(p);
                 for (int k = Rolled.Next(3); k > 0 && s.Has(at) == false; k--) s.Set(at + Dirs.All[Rolled.Next(6)].Vec(), Building.Make(s, Cat.Type("steel")));
-                Structure copy = Copy(s);
-                string Of(List<Structure> pieces, Structure rest) => string.Join(" ", pieces.Append(rest).Select(p => string.Join(",", p.Cells().Select(c => c.pos.ToString()).OrderBy(c => c, StringComparer.Ordinal))).OrderBy(p => p, StringComparer.Ordinal));
-                List<Structure> found = Connectivity.SplitOff(s), known = Connectivity.SplitOff(copy);
-                cut += known.Count;
-                if (Of(found, s) != Of(known, copy)) wrong = $"edit {i} of a structure of {copy.Count} cells: {found.Count} pieces found, {known.Count} there";
+                // Walked: from each cell no walk has come to, all that is joined to it.
+                var known = new List<HashSet<Int3>>();
+                foreach (Int3 p in s.Cells().Select(c => c.pos)) if (!known.Exists(w => w.Contains(p))) known.Add(Connectivity.Reachable(s, p));
+                string Of(IEnumerable<IEnumerable<Int3>> pieces) => string.Join(" ", pieces.Select(p => string.Join(",", p.Select(c => c.ToString()).OrderBy(c => c, StringComparer.Ordinal))).OrderBy(p => p, StringComparer.Ordinal));
+                Int3? core = s.Core;
+                int count = s.Count, largest = known.Max(p => p.Count);
+                string there = Of(known);
+                List<Structure> found = Connectivity.SplitOff(s);
+                cut += found.Count;
+                if (Of(found.Append(s).Select(p => p.Cells().Select(c => c.pos))) != there) wrong = $"edit {i} of a structure of {count} cells: {found.Count + 1} pieces found, {known.Count} there";
+                else if (core is Int3 c ? !s.Has(c) : s.Count != largest) wrong = $"edit {i} of a structure of {count} cells: the piece of {s.Count} stayed, not {(core != null ? "the core's" : $"the largest, of {largest}")}";
+                else if (found.Zip(found.Skip(1)).Any(p => p.First.Count < p.Second.Count)) wrong = $"edit {i} of a structure of {count} cells: the wrecks don't come largest first";
             }
         }
         if (wrong == null && cut < 50) Fail($"set-up: {cut} pieces came loose in {edits} edits");

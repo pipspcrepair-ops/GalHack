@@ -814,6 +814,7 @@ public partial class SurfaceZone : Node3D
     public void Remove(Vessel vessel)
     {
         if (!Vessels.Contains(vessel)) return;
+        vessel.Part(int.MaxValue); // (what had broken off it stays)
         Removing?.Invoke(vessel);
         HolderGone?.Invoke(vessel.Id);
         if (vessel.IsBase) vessel.LetGoOfGround(); // (its blocks let go of theirs one by one as they went; its rooms go with it)
@@ -932,7 +933,11 @@ public partial class SurfaceZone : Node3D
     /// </summary>
     protected void TickHolders()
     {
-        for (int i = 0; i < Vessels.Count; i++) Vessels[i].Hits.Flush(); // (by index: what breaks away joins the list, a hull lost leaves it)
+        for (int i = 0; i < Vessels.Count; i++) // (by index: what breaks away joins the list, a hull lost leaves it)
+        {
+            Vessels[i].Part(Vessel.PartedATick);
+            Vessels[i].Hits.Flush();
+        }
         BuildShapes();
         double clock = Game.Clock, step = double.IsNaN(_heldAt) ? 0 : Math.Max(0, clock - _heldAt);
         _heldAt = clock;

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
+using GalHack;
 
 namespace TerrainDigging.Terrain;
 
@@ -88,8 +90,26 @@ public sealed class BaseCache
     {
         int forgotten = 0;
         foreach (Int3 chunk in _chunks.Keys)
-            if (drop(chunk) && _chunks.TryRemove(chunk, out _)) forgotten++;
+            if (drop(chunk) && !_ahead.Contains(chunk) && _chunks.TryRemove(chunk, out _)) forgotten++;
+        _ahead.Clear();
         return forgotten;
+    }
+
+    /// <summary>Asked for ahead since the last forgetting.</summary>
+    readonly HashSet<Int3> _ahead = new();
+
+    /// <summary>
+    /// Has a worker make a chunk for a tick soon to come, so that nobody waits while it is made, and keeps it past the next forgetting, wherever it is: asked again each tick,
+    /// it stays for as long as it is wanted. One not made yet is left alone unless <paramref name="make"/>. Says whether it had to be made. The world's own thread, as <see cref="Forget"/>.
+    /// </summary>
+    public bool Ahead(Int3 chunk, bool make)
+    {
+        if (_ahead.Contains(chunk)) return false;
+        bool made = _chunks.ContainsKey(chunk);
+        if (!made && !make) return false;
+        _ahead.Add(chunk);
+        if (!made) Crew.Later(() => Get(chunk));
+        return !made;
     }
 
     public BaseChunk Get(Int3 chunk)

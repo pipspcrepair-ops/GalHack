@@ -135,7 +135,7 @@ public partial class ForceFields : Node3D
                 {
                     RemoveResult r = Building.Remove(s, f.Corner(i), null);
                     v.ReleaseGround(f.Corner(i));
-                    foreach (Structure piece in r.Wrecks) v.Sever(piece); // (what hung on it alone falls)
+                    v.BreakOff(r.Wrecks); // (what hung on it alone falls)
                 }
             s.Fields.Remove(f);
             s.AirChanged();

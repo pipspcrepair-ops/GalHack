@@ -178,6 +178,7 @@ public sealed partial class Vessel
     /// </summary>
     public void StandNextDeco()
     {
+        if (Parting) return; // (some may stand on what is on its way off it, and go with that first)
         if (!_toStand.TryDequeue(out DecoRecord r))
         {
             if (!_dressOnTick) return;
@@ -289,8 +290,8 @@ public sealed partial class Vessel
         return kept.Length > 0 ? kept : null;
     }
 
-    /// <summary>Is enough left of what a piece was set against to hold it?</summary>
-    bool Stands(DecoPlaced d) => d.Footing.Count == 0 || HeldBy(d, Structure) * 2 > d.Footing.Count;
+    /// <summary>Is enough left of what a piece was set against to hold it? A section on its way off it (<see cref="Parting"/>) holds what stands on it, and takes it along.</summary>
+    bool Stands(DecoPlaced d) => d.Footing.Count == 0 || HeldBy(d, Structure) * 2 > d.Footing.Count || _parting.Any(p => HeldBy(d, p.Piece) * 2 >= d.Footing.Count);
 
     /// <summary>How many of the blocks a piece was set against stand in a structure.</summary>
     static int HeldBy(DecoPlaced d, Structure s)
