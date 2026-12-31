@@ -65,6 +65,7 @@ public partial class ShotFeelTest : Node
     {
         GalHack.Testing.Backstop.Limit(WatchdogMinutes);
         _shots = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--shots="))?.Substring(8);
+        DrawSmoother.Clock = static () => Engine.GetPhysicsFrames() / (double)Engine.PhysicsTicksPerSecond; // (this runs faster than the clock on the wall: a body eased by that is drawn behind its sim, its gun not up yet as it fires)
         ProcessPhysicsPriority = 100;
         ProcessPriority = 1000; // after the shots are drawn
         _run = Scenario().GetEnumerator();
@@ -438,6 +439,8 @@ public partial class ShotFeelTest : Node
         ArmsHost arms = game.Arms;
         double max = game.Suit.Sim.Data.Vitals.Health.Max;
         Creature raider = Stand(Raider(patch, prop), 18f, 2f);
+        // Its body's mesh is made on a worker: waited for here, no tick passing, so its weapon is on it by its first shot however full the machine is.
+        for (var made = Stopwatch.StartNew(); !CreatureView.Ready(raider) && made.Elapsed.TotalSeconds < 60; ) System.Threading.Thread.Sleep(1);
         patch.Sim.Damage(raider, 1f, game.Local.Target);
         var offs = new List<float>();
         var barrels = new List<float>();
@@ -480,7 +483,7 @@ public partial class ShotFeelTest : Node
         string Degrees(List<float> a) => a.Count == 0 ? "none" : string.Join(", ", a.Select(v => $"{v:F1}"));
         Check(first >= 0f && wanted >= 0f && first - wanted <= FirstShot, $"with you in reach on a clear line, it fires within about a second ({(first < 0f ? "never fired" : $"{first - wanted:F2} s")}; reach first at {wanted:F1} s, in reach {inReach / 60f:F1} s, {arms.People.Dropped - dropped} bursts held off ({arms.People.LastHeldOff:F1} deg), before its first: {string.Join(" > ", states)})");
         Check(offs.Count >= 2 && offs.Max() <= HumanRig.OnMark + 0.5f, $"its {prop} is on you as each round goes: {Degrees(offs)} degrees off the line to you (at most {HumanRig.OnMark})");
-        if (prop != "bow") Check(barrels.Count >= 2 && barrels.Max() <= HumanRig.OnMark + 1.5f, $"the round leaves the muzzle along the barrel: {Degrees(barrels)} degrees between the barrel and muzzle-to-you");
+        if (prop != "bow") Check(barrels.Count >= 2 && barrels.Max() <= HumanRig.OnMark + 1.5f, $"the round leaves the muzzle along the barrel: {(offs.Count > 0 && barrels.Count == 0 ? "with no gun drawn in its hand, no" : Degrees(barrels))} degrees between the barrel and muzzle-to-you");
         GD.Print($"  (its chest turned {Degrees(facing)} degrees from you as it fired)");
     }
 
