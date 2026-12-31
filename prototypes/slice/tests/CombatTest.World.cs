@@ -109,7 +109,11 @@ public partial class CombatTest
             WorldFire.Fire(game, rocket, face + outward * 7f, face);
             foreach (int x in Hold(40)) yield return x;
         }
+        // (A blast goes on breaking for some ticks, and a worker makes the faces again: 0.1 to 0.2 s after each on main, 0.9 at the most on a full machine.)
         foreach (int x in Hold(30)) yield return x;
+        int waited = 0;
+        for (; waited < 120 && place.Stale > 0; waited++) yield return 0;
+        GD.Print($"  (all of the wall made again {waited} ticks after that)");
         int after = PoiGenerator.Gen.Structure.Floating(g, place.Inst.Layout.Occupied, anchors).Count;
         Check(game.Zone.Places.BlocksBroken > broken && after <= floating && place.Stale == 0,
             $"three of the heaviest blast ({rocket.Id}, {rocket.Blast.Damage * rocket.Blast.Blocks:F0} to blocks over {rocket.Blast.Radius} m) on the wall: {game.Zone.Places.BlocksBroken - broken} blocks broken, {game.Zone.Places.BlocksFallen - fallen} gone for want of support, floating blocks {floating} before and {after} after, {place.Stale} chunks still to rebuild");
