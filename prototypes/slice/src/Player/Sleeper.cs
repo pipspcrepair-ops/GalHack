@@ -48,6 +48,19 @@ public sealed class Sleeper : IDamageSink
     /// <summary>Their death has been met (their corpse and bag left where they fell), and they wait to wake again.</summary>
     public bool Down;
 
+    /// <summary>What they are seen to hold, set each tick (<see cref="HeldSight"/>), and how long it stays up yet with the trigger let go, s.</summary>
+    public HeldSight Holds;
+    public float UpFor;
+
+    /// <summary>How far it is from their middle to a wall before them, m, while they hold something (0: not looked for): what they hold is kept out of it.</summary>
+    public float Room;
+
+    /// <summary>And what stands close to either side of them, looked for with it.</summary>
+    public Wildlife.Beside Beside;
+
+    /// <summary>And how high a roof is over their feet, m (0: none near).</summary>
+    public float Roof;
+
     /// <summary>Their head torch is on: creatures see the light they carry.</summary>
     public bool Lamp;
 
@@ -154,6 +167,7 @@ public sealed class SleeperTarget : ITarget
     public Vector3 Position => Body.Zone.Wildlife.LocalOf(this, Body.WorldFeet);
     public Vector3 Forward => Body.WorldLook();
     public bool Crouched => Body.Crouched && OnFoot;
+    public float Low => OnFoot ? Body.Low : 0f;
     public float Lamp => Sleeper.Lamp ? 1f : 0f;
 
     /// <summary>A gun in their hands (not a blow's weapon or bare fists): people read it, aimed at them, as a threat.</summary>

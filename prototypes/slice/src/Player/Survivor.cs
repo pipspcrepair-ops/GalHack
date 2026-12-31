@@ -28,7 +28,7 @@ public readonly record struct Holder(Vessel Vessel, N.Vector3 Up, N.Vector3 At);
 /// </summary>
 public sealed class Survivor
 {
-    public const float Mass = 100f, Radius = 0.35f, Height = 1.8f, EyeHeight = 1.6f;
+    public const float Mass = 100f, Radius = 0.35f, Height = Wildlife.LowBody.Standing, EyeHeight = Wildlife.LowBody.StandingEye;
 
     /// <summary>How far the hips are below the eye, m: where the body bends (its own figure's leg length up, standing; the same crouched).</summary>
     public const float HipsBelowEye = 0.66f;
@@ -36,8 +36,11 @@ public sealed class Survivor
     /// <summary>What the wind takes hold of, m²: standing tall, and crouched to brace.</summary>
     public const float StandDragArea = 0.9f, CrouchDragArea = 0.45f;
 
-    /// <summary>Crouched, the capsule and the eye drop: low enough for a 1.2 m gap.</summary>
-    public const float CrouchHeight = 1.1f, CrouchEyeHeight = 0.95f;
+    /// <summary>Crouched, the capsule and the eye: low enough for a 1.2 m gap (<see cref="Wildlife.LowBody"/>, where all the body's heights are).</summary>
+    public const float CrouchHeight = Wildlife.LowBody.Crouched, CrouchEyeHeight = Wildlife.LowBody.CrouchedEye;
+
+    /// <summary>How thick the body is that a shot meets, m from the line up its middle (<see cref="WorldMet"/>).</summary>
+    public const float MetRound = 0.36f;
 
     /// <summary>The zone the sleeper is in (the planet's surface, or its orbit): set by <see cref="Attach"/>, so it changes only at a zone handover.</summary>
     public SurfaceZone Zone { get; private set; }
@@ -131,11 +134,17 @@ public sealed class Survivor
     /// <summary>Crouched: the capsule is short and the walk slow. It stays so until there is <see cref="CanStand">room to stand</see>, whatever is wanted.</summary>
     public bool Crouched { get; private set; }
 
-    /// <summary>The capsule's height now, m.</summary>
-    public float CapsuleHeight => Crouched ? CrouchHeight : Height;
+    /// <summary>How far down into a crouch the body is now, 0 standing to 1: it eases there and back, and the eye, the figure and all that meets them go by it.</summary>
+    public float Low { get; private set; }
+
+    /// <summary>How tall the body is now, as it is drawn and met, m.</summary>
+    public float Tall => Wildlife.LowBody.Body.At(Low);
+
+    /// <summary>How tall it is to the walls, m: down at once, so that a run isn't held up at a low gap; coming up, as tall as the body is.</summary>
+    public float CapsuleHeight => Crouched ? CrouchHeight : Tall;
 
     /// <summary>How high the eye is above the feet now: it eases between standing and crouched, so the view glides.</summary>
-    public float EyeAbove => _eye;
+    public float EyeAbove => Wildlife.LowBody.Eye.At(Low);
 
     /// <summary>The structure that holds the survivor, a ship or a base, inside or out on its hull, or null: the world itself does (<see cref="PhysicsWorld.Belongs"/>).</summary>
     public Vessel Aboard => Body.Frame == null ? null : Zone.VesselOf(Body.Frame);
@@ -152,7 +161,7 @@ public sealed class Survivor
     /// </summary>
     public Vessel Within(out Room room)
     {
-        N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.WorldPoint(seat) : (WorldFeet + WorldUp()).ToNumerics();
+        N.Vector3 chest = Seated?.Seat is N.Vector3 seat ? Seated.Body.WorldPoint(seat) : WorldOn(1f).ToNumerics();
         Vessel holder = Seated ?? Aboard;
         if ((room = holder?.RoomAt(chest)) != null) return holder;
         foreach (Body b in Body.Inside)
@@ -180,7 +189,6 @@ public sealed class Survivor
     public static float FallShare(PhysicsRules rules, float speed) =>
         Impacts.Damage(Mass, speed, rules.Contacts, BodyKind.Player) / Impacts.Integrity(BodyKind.Player, Mass, rules.Integrity);
 
-    float _eye = EyeHeight;
     readonly CollisionShape3D _shape;
     readonly CapsuleShape3D _capsule;
     readonly CapsuleShape3D _standing;
@@ -279,38 +287,30 @@ public sealed class Survivor
     // ---- Crouching ----------------------------------------------------------------------------
 
     /// <summary>
-    /// Holding crouch shortens the capsule at once and lowers the eye smoothly. Letting go stands up
-    /// only where the standing capsule fits; under a low ceiling it stays crouched until it does. In
-    /// a seat or on a bike, or swimming, climbing or floating (where Ctrl is down), it stands.
+    /// Holding crouch takes the body down smoothly, the eye and all that meets it as one, and shortens the capsule at once. Letting go stands up only where the
+    /// standing capsule fits, asked all the way up so that nothing is grown into; under a low ceiling it stays crouched until it
+    /// does. In a seat or on a bike, or swimming, climbing or floating (where Ctrl is down), it stands.
     /// </summary>
     void UpdateCrouch(float dt)
     {
         bool carried = OnBike != null || HeldIn != null;
         bool want = !carried && WantCrouch && !Legs.Swimming && !Legs.Floating && Legs.Climb == ClimbMode.None;
-        if (carried) SetCrouched(false); // nothing collides while it is carried, so there is nothing to make room for
-        else if (want) SetCrouched(true);
-        else if (Crouched && CanStand()) SetCrouched(false);
-        Legs.Crouch = Crouched;
-        float eye = Crouched ? CrouchEyeHeight : EyeHeight;
-        _eye = carried ? eye : Mathf.Lerp(_eye, eye, 1f - MathF.Exp(-12f * dt));
+        Legs.Crouch = Crouched = !carried && (want || !CanStand()); // (nothing collides while it is carried, so there is nothing to make room for)
+        float to = Crouched ? 1f : 0f, low = carried ? 0f : Mathf.Lerp(Low, to, 1f - MathF.Exp(-12f * dt));
+        if (MathF.Abs(low - to) < 0.002f) low = to;
         // Seen from outside, the figure squats with it (Game.PoseFigure).
-    }
-
-    void SetCrouched(bool crouched)
-    {
-        if (Crouched == crouched) return;
-        Crouched = crouched;
-        float height = crouched ? CrouchHeight : Height;
-        _capsule.Height = height;
-        _shape.Position = Vector3.Up * (height / 2f);
-        Body.Shape = new StuckShape(height, Radius);
-        Body.DragArea = crouched ? CrouchDragArea : StandDragArea; // braced low, the wind has half as much of you
+        Low = low;
+        Body.DragArea = Mathf.Lerp(StandDragArea, CrouchDragArea, low); // braced low, the wind has half as much of you
+        if (_capsule.Height == CapsuleHeight) return;
+        _capsule.Height = CapsuleHeight;
+        _shape.Position = Vector3.Up * (CapsuleHeight / 2f);
+        Body.Shape = new StuckShape(CapsuleHeight, Radius);
     }
 
     /// <summary>Whether the standing capsule would fit where the survivor is: nothing solid overhead or alongside.</summary>
     public bool CanStand()
     {
-        if (!Crouched) return true;
+        if (Low <= 0f) return true;
         var at = Node.GlobalTransform * new Transform3D(Basis.Identity, Vector3.Up * (0.03f + (Height - 0.03f) / 2f));
         return !WorldQuery.Of(Node).Touches(_standing, at, Mask.Of(Node), Node.GetRid());
     }
@@ -647,7 +647,7 @@ public sealed class Survivor
         if (OnBike != null)
             return new Transform3D(look, OnBike.Node.GetGlobalTransformInterpolated() * HoverBike.EyeAt);
         Basis frame = (Aboard is Vessel aboard ? aboard.DrawTransform.Basis : Basis.Identity) * ViewFrame.ToBasis();
-        return new Transform3D(frame * look, Binding.Drawn.GetGlobalTransformInterpolated().Origin + frame.Y * _eye);
+        return new Transform3D(frame * look, Binding.Drawn.GetGlobalTransformInterpolated().Origin + frame.Y * EyeAbove);
     }
 
     /// <summary>Feet in the zone's world.</summary>
@@ -664,13 +664,19 @@ public sealed class Survivor
     /// <summary>The body's up in the world.</summary>
     public Vector3 WorldUp() => Body.WorldUp.ToGodot();
 
-    /// <summary>The eye in the world (not interpolated: for aiming).</summary>
+    /// <summary>The point of the body that is this high over the feet as it stands, world: crouched, the same share of the way up it, so always within it.</summary>
+    public Vector3 WorldOn(float standing) => WorldFeet + WorldUp() * Wildlife.LowBody.On(standing, Low);
+
+    /// <summary>Where the line up the body ends that a shot meets it by, <see cref="MetRound"/> thick, world (in a chair, the eye).</summary>
+    public Vector3 WorldMet() => Seated != null ? WorldEye() : WorldFeet + WorldUp() * Wildlife.LowBody.Shot.At(Low);
+
     /// <summary>Where the body bends to lean to its work, world.</summary>
     public Vector3 WorldHips() => WorldEye() - WorldUp() * HipsBelowEye;
 
+    /// <summary>The eye in the world (not interpolated: for aiming).</summary>
     public Vector3 WorldEye()
     {
         if (Seated is Vessel seat) return seat.Body.WorldPoint(seat.Eye).ToGodot();
-        return (Body.WorldPosition + Body.WorldUp * _eye).ToGodot();
+        return (Body.WorldPosition + Body.WorldUp * EyeAbove).ToGodot();
     }
 }

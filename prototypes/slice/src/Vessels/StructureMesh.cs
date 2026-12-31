@@ -183,7 +183,7 @@ public partial class StructureMesh : Node3D
             TellDisplays();
         }
         _diagram?.Step();
-        if (_waiting.Count > 0) DrainShared();
+        if (_waiting.Count > 0 && !Held) DrainShared();
         if (Rebuilt != rebuilt || queued > 0) LastFrameMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
     }
 
@@ -327,6 +327,9 @@ public partial class StructureMesh : Node3D
     readonly HashSet<Int3> _warming = new();
     static readonly List<StructureMesh> _editedOnes = new();
 
+    /// <summary>Drawn as it was, whatever of it changes, until this is off again: what broke off it is drawn by it till it has a body and a look of its own (<see cref="Vessel.Parting"/>).</summary>
+    public bool Held;
+
     /// <summary>After an edit: the chunks it changed are in the next frame drawn, lit as they were (the light follows), with the lamps.</summary>
     public void Rebuild(IEnumerable<Int3> chunks)
     {
@@ -340,14 +343,16 @@ public partial class StructureMesh : Node3D
     {
         if (_editedOnes.Count == 0) return;
         _editedOnes.RemoveAll(m => !IsInstanceValid(m) || m.IsQueuedForDeletion());
-        Remesh(_editedOnes.SelectMany(m => m._edited.Select(c => (m, c))).ToList());
-        foreach (StructureMesh m in _editedOnes)
+        List<StructureMesh> now = _editedOnes.FindAll(m => !m.Held);
+        if (now.Count == 0) return;
+        Remesh(now.SelectMany(m => m._edited.Select(c => (m, c))).ToList());
+        foreach (StructureMesh m in now)
         {
             m._edited.Clear();
             m.Relight();
             m.UpdateLights();
         }
-        _editedOnes.Clear();
+        _editedOnes.RemoveAll(m => !m.Held);
     }
 
     /// <summary>

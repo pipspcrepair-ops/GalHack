@@ -70,7 +70,11 @@ public partial class WorldManager
     /// <summary>Everything that holds items or blocks, in every zone, with where it is (the ledger's view).</summary>
     public IEnumerable<Holder> Holders()
     {
-        foreach (SurfaceZone zone in AllZones()) zone.CrashSites?.Written(); // (a wreck let go of a moment ago is the ledger's by now; space has no crash sites)
+        foreach (SurfaceZone zone in AllZones())
+        {
+            zone.CrashSites?.Written(); // (a wreck let go of a moment ago is the ledger's by now; space has no crash sites)
+            foreach (Vessel v in zone.Vessels.Where(v => v.Parting).ToList()) v.Part(int.MaxValue); // (blocks, and what they hold, in no vessel yet)
+        }
         foreach (Slice.Player.Sleeper sleeper in Game.Sleepers) // each its own holder, by its ID
         {
             Survivor s = sleeper.Body;
