@@ -118,6 +118,12 @@ public partial class PhysicsTest : Node
             foreach (int x in HeldOff()) yield return x;
             yield break;
         }
+        if (OS.GetCmdlineUserArgs().Contains("--loose"))
+        {
+            GD.Print("-- on something loose --");
+            foreach (int x in OnLoose()) yield return x;
+            yield break;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--hulls"))
         {
             GD.Print("-- hulls set into the ground --");
@@ -163,6 +169,7 @@ public partial class PhysicsTest : Node
         foreach (int x in Airlock()) yield return x;
         foreach (int x in HullWalls()) yield return x;
         foreach (int x in HeldOff()) yield return x;
+        foreach (int x in OnLoose()) yield return x;
         foreach (int x in StepsEverywhere()) yield return x;
         foreach (int x in RoverTrench()) yield return x;
         foreach (int x in HoverHoles()) yield return x;

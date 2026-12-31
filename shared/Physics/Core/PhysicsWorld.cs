@@ -681,7 +681,15 @@ public sealed class PhysicsWorld
             Contact c = contacts[i];
             if (c.Other != null && c.Other != body)
             {
-                if (Vector3.Dot(c.Normal, up) > 0.6f && !IsWithin(c.Other, body, c.Point)) body.Underfoot = c.Other; // resting on it (a vessel on a deck)
+                if (Vector3.Dot(c.Normal, up) > 0.6f && !IsWithin(c.Other, body, c.Point))
+                {
+                    body.Underfoot = c.Other; // resting on it (a vessel on a deck)
+                    if (c.Borne && Going(c.Other, body, c.Point).LengthSquared() < LiesStill * LiesStill) // loose, and as good as what it lies on
+                    {
+                        body.OnFloor = true;
+                        (body.Between ??= new()).Add((c.Other, c.Point));
+                    }
+                }
                 velocity = Ram(body, c.Other, c, before, velocity);
                 continue;
             }
@@ -699,6 +707,9 @@ public sealed class PhysicsWorld
         if (hardest >= 0) velocity = HitFixed(body, contacts[hardest], before, velocity);
         return velocity;
     }
+
+    /// <summary>Slower than this what is loose lies still, m/s: it bears a craft.</summary>
+    internal const float LiesStill = 0.3f;
 
     readonly HashSet<int> _gave = new();
     readonly List<(int Contact, FloraTree Tree)> _trees = new();
@@ -877,20 +888,24 @@ public sealed class PhysicsWorld
         if (!_pairs.Add(Pair(body, other))) return velocity; // already resolved from the other side this tick
 
         // Resting on what holds it, or let down on it, it leans on it, and its weight is in that one's already (Body.Carried): only a real hit is one.
-        bool aboard = other == body.Frame, leans = aboard && closing <= Rules.Contacts.EventSpeed;
-        float m = body.Mass, mo = leans ? float.PositiveInfinity : MassOf(other);
+        // So it does on something loose that can give no way (Contact.Borne): that is as good as what is behind it. (Left the share of its speed such a light thing couldn't take from it, a ship lying still
+        // on a piece of its own read as falling for good.)
+        bool aboard = other == body.Frame, leans = (aboard || c.Borne) && closing <= Rules.Contacts.EventSpeed;
+        float m = body.Mass, takes = MassOf(other), mo = leans || c.Borne ? float.PositiveInfinity : takes;
         float mu = Impacts.ReducedMass(m, mo);
         float impulse = (1f + Rules.Contacts.Restitution) * mu * closing;
 
         // The slide already took out how fast this body closed on the other; put back the exchange instead. (Aboard, how it goes is told past the other, which goes too.)
         velocity += c.Normal * (impulse / m - closing + (aboard ? impulse / mo : 0f));
         if (leans) return velocity;
-        Shove(body, other, -c.Normal * impulse);
+        // (What is pinned under it takes the blow one of its own weight takes, as a loose thing that another falls on does.)
+        float met = c.Borne ? Impacts.ReducedMass(m, takes) : mu;
+        Shove(body, other, -c.Normal * (impulse * met / mu));
 
         float damage = Impacts.Damage(mu, closing, Rules.Contacts, body.Kind);
         var (point, normal) = InWorld(body, c.Point, c.Normal);
         Hurt(body, damage, point, normal);
-        Hurt(other, Impacts.Damage(mu, closing, Rules.Contacts, other.Kind), point, -normal);
+        Hurt(other, Impacts.Damage(met, closing, Rules.Contacts, other.Kind), point, -normal);
         (body.Controller as IContactListener)?.OnContact(this, body, c, closing);
         if (closing > Rules.Contacts.EventSpeed)
             Impact?.Invoke(new ImpactInfo(body, other, point, normal, closing, damage, Surface.Body, 0f));

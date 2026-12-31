@@ -151,8 +151,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
 
-    // It lies between these (Body.Between), none of them need be under its middle: one of them changed, it looks again whether they hold it.
-    Vector3[] _between;
+    // It lies between these (Body.Between), or stands on them with a foot if they are loose, none of them need be under its middle: where on each (the world's own: in its parent's space), and where that is from
+    // the craft itself since it lies still. One of them changed, broken, gone or moved from under it, it looks again whether they hold it.
+    readonly System.Collections.Generic.List<(Body Of, Vector3 On, Vector3 Was)> _between = new();
 
     // Knocked awake while it stood on its gear: until a pilot asks for thrust or no foot of it touches, its legs hold it (<see cref="OnItsLegs"/>). And how it was turned, in the
     // world, where its feet stood on open ground: it comes to rest so again.
@@ -282,11 +283,34 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     /// <summary>Whether it lies between things and touches one of them there.</summary>
     bool LiesBy(Body body, Region region)
     {
-        if (_rest == null || _between == null) return false;
+        if (_rest == null) return false;
         Region near = region.Grow(LandingGear.Touch);
-        foreach (Vector3 at in _between)
-            if (near.Contains(body.OutOfParent(at))) return true;
+        foreach (var (of, on, _) in _between)
+            if (of?.Touches(near) ?? near.Contains(body.OutOfParent(on))) return true;
         return false;
+    }
+
+    /// <summary>Where a point of a thing is from the craft itself.</summary>
+    static Vector3 From(Body body, Body of, Vector3 on) => body.FromWorld(of.WorldPoint(on));
+
+    /// <summary>It lies still from now on: notes the loose things under its feet, and where all that is loose is from it.</summary>
+    void LiesOn(Body body)
+    {
+        if (Gear is { Attached: true })
+        {
+            _between.Clear();
+            for (int i = 0; i < Gear.FootBody.Length; i++)
+                if (Gear.Touching(i) && Gear.FootBody[i] is { Motion: Motion.Free } on) _between.Add((on, on.FromWorld(body.OutOfParent(Gear.FootGround[i])), default));
+        }
+        for (int i = 0; i < _between.Count; i++)
+            if (_between[i] is { Of: not null } l) _between[i] = l with { Was = From(body, l.Of, l.On) };
+    }
+
+    /// <summary>Something loose it lies on went, or broke: it looks at its feet, or, on its hull, comes down onto what is there now.</summary>
+    void LooseGone(PhysicsWorld world, Body body)
+    {
+        if (Gear is { Attached: true }) _changed = true;
+        else LoseFooting(world, body);
     }
 
     /// <summary>How near the middle of a craft lying on its hull a change wakes it, m.</summary>
@@ -369,10 +393,12 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         Zone = Where(world, body, dt);
         Stats = Flight.Stats(body, Zone);
         ConsoleMessageAge += dt;
+        if (Frozen && _between.Count > 0 && _between.Exists(l => l.Of != null && (l.Of.In != world || Vector3.DistanceSquared(From(body, l.Of, l.On), l.Was) > LandingGear.Touch * LandingGear.Touch))) LooseGone(world, body);
         if (_changed)
         {
             _changed = false;
             if (Gear is { Attached: true } && !Gear.StillStands(world, body, LandUnder(world))) LoseFooting(world, body);
+            else if (Frozen && Gear is { Attached: true }) LiesOn(body); // (what is loose under it may have moved, and may yet)
         }
 
         if ((Frozen || Settling) && !TryWake(world, body))
@@ -701,7 +727,8 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         if (body.OnFloor || deckUnder != null)
         {
             _rest = (deckUnder, deckUnder?.FromWorld(body.WorldPosition) ?? body.WorldPosition);
-            _between = body.Between is { Count: > 0 } ? body.Between.ToArray() : null;
+            _between.Clear();
+            body.Between?.ForEach(l => _between.Add((l.Of, l.Of?.FromWorld(body.OutOfParent(l.At)) ?? l.At, default)));
         }
         else if (_rest is var (on, at) && Vector3.DistanceSquared(on?.WorldPoint(at) ?? at, body.WorldPosition) > LandingGear.Touch * LandingGear.Touch) _rest = null;
         bool onGround = Gear is { Attached: true } || _rest != null && (Hover == null || tooHeavy);
@@ -774,6 +801,7 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         (_stood, _turned) = (false, null);
         Frozen = true;
         Parked = true;
+        LiesOn(body);
         world.RaiseLanded(body);
     }
 
