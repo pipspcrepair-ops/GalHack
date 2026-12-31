@@ -610,7 +610,10 @@ public partial class EdgeTest : FocusScene
         }
         const float Speed = 12f;
         List<N.Vector3> tip = Nose(Shuttle(Reach));
-        float ahead = -tip.Min(c => c.Z) + 2f, aside = (tip.Min(c => c.X) + tip.Max(c => c.X)) * 0.5f; // (the tree 2 m before its nose, and in the nose's way, which isn't in the craft's middle)
+        // (The tree's crown, as wide as it is anywhere up to over the craft's top, a metre before its nose: a craft set down in a crown breaks the tree, and it was gone before the flight. In the nose's way,
+        // which isn't in the craft's middle.)
+        float crown = kinds[0].Species.Reach is { Length: > 0 } reach ? reach.Where(r => r.From * kinds[0].Scale < 10f).Select(r => r.Radius).DefaultIfEmpty(kinds[0].Species.CrownRadius).Max() * kinds[0].Scale : kinds[0].Species.CrownRadius * kinds[0].Scale;
+        float ahead = -tip.Min(c => c.Z) + 1f + MathF.Max(crown, 1f), aside = (tip.Min(c => c.X) + tip.Max(c => c.X)) * 0.5f;
         (Vector3 from, Vector3 way) = Grove.Strip(_game, 40f, 10f);
         // The way along the strip that is the further from the way the world's own axes lie.
         Vector3 at = from + way * (Half + 2f);
@@ -623,6 +626,7 @@ public partial class EdgeTest : FocusScene
         float turn = new[] { 0.9f, 2.4f, -0.9f, -2.4f }.MaxBy(a => MathF.Abs(MathX.WrapAngle(HeadingOf(way) + a))), top = High(at, Reach + 3f) + 0.6f;
         Vessel deck = Deck(at, top, Half, 6, HeadingOf(way) + turn), v = null;
         foreach (int x in OnDeck(Shuttle(Reach), at, top, way, s => v = s)) yield return x;
+        stood &= !Zone.Planet.Felled.Contains(trees[0].Id);
         var hits = new List<(ImpactInfo Hit, bool Held)>();
         var struck = new List<N.Vector3>();
         void Met(ImpactInfo i)
@@ -653,7 +657,7 @@ public partial class EdgeTest : FocusScene
         float Near(Int3 c) => struck.Count == 0 ? float.PositiveInfinity : struck.Min(s => N.Vector3.Distance(s, StructureBridge.CellCenter(v.Structure, c)));
         float gap = struck.Count == 0 ? float.NaN : struck.Max(s => all.Min(c => N.Vector3.Distance(s, StructureBridge.CellCenter(v.Structure, c)))), far = harmed.Count == 0 ? float.NaN : harmed.Max(Near), off = fallen == default ? float.NaN : Mathf.RadToDeg(fallen.AngleTo(way));
         string said = $"a {kinds[0]} at {Speed:F0} m/s, the deck turned {Mathf.RadToDeg(MathX.WrapAngle(HeadingOf(way) + turn)):F0} degrees: {hits.Count} hits, held {hits.Count(h => h.Held)}, told {gap:F1} m from its nearest block, {hits.Sum(h => h.Hit.Damage):F2} harm on {harmed.Count} blocks, the furthest {far:F1} m from where it was struck; the tree {(off is float.NaN ? "didn't fall" : $"fell {off:F0} degrees off the way it flew")}";
-        if (!stood || hits.Count == 0 || !Before && !hits[0].Held || hits.Sum(h => h.Hit.Damage) <= 0f) Fail($"SET-UP MISS: a craft a deck holds flown into a tree (it stood {stood}; {said})");
+        if (!stood || hits.Count == 0 || !Before && !hits[0].Held || hits.Sum(h => h.Hit.Damage) <= 0f) Fail($"SET-UP MISS: a craft a deck holds flown into a tree (it stood {stood}, its crown {crown:F1} m out; {said})");
         else Check(off < 30f && gap < 1.2f && harmed.Count > 0 && far < 5f, $"held on a deck and flown into a tree past its edge, a craft sends it the way it went and what struck it takes the harm ({said})");
         Gone(v);
         Zone.Remove(deck);

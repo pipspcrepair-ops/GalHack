@@ -413,7 +413,7 @@ public partial class DamageTest : Node
         foreach (int x in _drive.Wait(2)) yield return x;
         int vessels = Zone.Vessels.Count;
         Shoot(v, new Int3(4, 0, 0), 1e6f, DamageType.Kinetic);
-        foreach (int x in _drive.Wait(2)) yield return x;
+        foreach (int x in _drive.Wait(4)) yield return x; // (the shot counts in the next tick; what it cut off has a body of its own two ticks on: Vessel.Part)
         Vessel wreck = Zone.Vessels.FirstOrDefault(o => o.Name.StartsWith("Spar wreck"));
         Check(s.Count == 4 && wreck != null && wreck.Structure.Count == 3 && Zone.Vessels.Count == vessels + 1,
             $"a shot through a spar severs what's beyond it: {s.Count} blocks stay, {wreck?.Structure.Count} become a wreck");

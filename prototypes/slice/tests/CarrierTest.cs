@@ -132,7 +132,7 @@ public partial class CarrierTest : BayTest
         float moved = _stands.Max(s => s.Moved);
         var hurt = _hits.Where(i => i.Damage > 0f && _stands.Any(s => s.V.Body == i.Body || s.V.Body == i.Other)).ToList();
         Check(lost == 0 && moved < 0.02f && MathF.Abs(carried - mass) < 1f && hurt.Count == 0,
-            $"the craft in its bay are the carrier's all the while, {how} ({_stands.Count} of them{(beside.Length > 0 ? $" and {beside.Length} more in it" : "")}; {lost} ticks not its, {moved * 1000f:F0} mm moved at most; {carried / 1000f:F1} t in it of theirs {mass / 1000f:F1} t; {hurt.Count} hit hard)");
+            $"the craft in its bay are the carrier's all the while, {how} ({_stands.Count} of them{(beside.Length > 0 ? $" and {beside.Length} more in it" : "")}; {lost} ticks not its, {moved * 1000f:F0} mm moved at most; {carried / 1000f:F1} t in it of theirs {mass / 1000f:F1} t; {hurt.Count} hit hard{string.Concat(hurt.Take(3).Select(i => $", {i.Body.Label} on {i.Other?.Label ?? "no body"} at {i.Speed:F1} m/s for {i.Damage:F1}"))})");
         Again();
     }
 
@@ -361,6 +361,7 @@ public partial class CarrierTest : BayTest
         float still = piece.Body.InParentVelocity.Length();
         Check(went.Count == 1 && piece.Body.Frame == _carrier.Body && MathF.Abs(lies.X) < _room.Wide + 0.5f && MathF.Abs(lies.Z) < _room.Long + 0.5f && lies.Y is > 0f and < 3f && still < 0.3f,
             $"a loose piece that drifts in is the carrier's and comes to lie on the bay's floor, handed over once ({Said(went)}; at {lies}, {still:F2} m/s, {_hits.Count(i => i.Body == piece.Body || i.Other == piece.Body)} knocks told)");
+        _hits.RemoveAll(i => i.Body == piece.Body || i.Other == piece.Body); // (thrown in, it may fall on one of them at 10 m/s: that blow is the throw's, and none of the bay's)
         Theirs("a loose piece among them", piece);
         Zone.Remove(piece);
         foreach (int x in Watch(0.5f)) yield return x;

@@ -1058,12 +1058,49 @@ public sealed partial class Vessel
         return new Region(min, max);
     }
 
+    /// <summary>
+    /// The pieces that broke off it given a body in a tick, the largest first. Each is a hull, a cabin and a look of its own, 1.5 ms: a freighter that struck the ground
+    /// lost fifteen at once, which was the most of that tick. The blow has a tick to itself, the hull rebuilt without them the next, and then they go: all that a blow is
+    /// ever likely to break off is away in a tenth of a second.
+    /// </summary>
+    public const int PartedATick = 3;
+
+    /// <summary>Pieces cut out of it that have no body yet, in the order they go, and how it went as each broke off, in what holds it (<see cref="GalHack.Physics.Body.Frame"/>).</summary>
+    readonly Queue<(Structure Piece, GalHack.Physics.Body In, N.Vector3 Going, N.Vector3 Turning)> _parting = new();
+
+    /// <summary>How many of them its own shapes have been rebuilt without: one given a body before would stand in them.</summary>
+    int _loose;
+
+    /// <summary>Some of what broke off it has no body yet.</summary>
+    public bool Parting => _parting.Count > 0;
+
+    /// <summary>Sections just split off it break away in the next ticks (<see cref="Part"/>), drawn as part of it till the last has gone, so that none is missed between.</summary>
+    public void BreakOff(IEnumerable<Structure> pieces)
+    {
+        foreach (Structure piece in pieces) _parting.Enqueue((piece, Body.Frame, Body.InParentVelocity, Body.InParentAngularVelocity));
+        View.Held = Parting;
+    }
+
+    /// <summary>What was changed as they broke off is rebuilt, if nobody has done it yet, and so many of the sections still to break away go: none that this tick alone cut out of its shapes, unless all are to.</summary>
+    public void Part(int most)
+    {
+        if (!Parting) return;
+        if (most < int.MaxValue) most = Math.Min(most, _loose);
+        ApplyEdits();
+        for (; most > 0 && _parting.TryDequeue(out var next); most--)
+            Sever(next.Piece, next.In == Body.Frame ? (next.Going, next.Turning) : null, Id == WarmUpId ? WarmUpId - (ulong)Zone.Vessels.Count : 0);
+        _loose = _parting.Count;
+        View.Held = Parting;
+    }
+
     /// <summary>Makes a body for a section just split off this structure: mass and momentum move with the blocks, and its containers' contents with them.</summary>
-    public Vessel Sever(Structure piece)
+    /// <param name="going">How it goes and turns, if not as this structure does now: it broke off some ticks ago, and this may have been stopped since.</param>
+    /// <param name="id">The piece's own, for one that must take none of its world's count (0: its world's next).</param>
+    public Vessel Sever(Structure piece, (N.Vector3 Going, N.Vector3 Turning)? going = null, ulong id = 0)
     {
         FitStores();
         piece.CargoMass = Containers.MassKg(piece) / 1000;
-        MassProperties remaining = MassOf(Structure);
+        MassProperties remaining = Structure.DirtyChunks.Count > 0 ? MassOf(Structure) : new MassProperties(Body.Mass, Body.CenterOfMass); // (weighed since it was cut out)
         MassProperties mass = StructureBridge.Mass(piece);
         Body wreckBody = Zone.Physics.Sever(Body, remaining.Mass, remaining.CenterOfMass, new BodySpec
         {
@@ -1073,8 +1110,9 @@ public sealed partial class Vessel
             DragArea = StructureBridge.DragArea(piece),
             Shape = StructureBridge.ShapeOf(piece),
         });
+        if (going is var (way, turning)) (wreckBody.InParentVelocity, wreckBody.InParentAngularVelocity) = (way, turning);
         piece.DirtyChunks.Clear();
-        Vessel wreck = SpawnWreck(Zone, piece, wreckBody);
+        Vessel wreck = SpawnWreck(Zone, piece, wreckBody, id);
         wreck._under = _under; // (the land it goes on over: read anew by each of ten pieces, a big wreck's crash far from everybody took 25 ms more the tick after)
         MoveDecos(wreck);
         return wreck;

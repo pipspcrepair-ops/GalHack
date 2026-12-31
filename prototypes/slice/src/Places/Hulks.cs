@@ -202,7 +202,7 @@ public partial class Hulks : Node
     /// </summary>
     bool MayGo(Vessel v, List<Vessel> site)
     {
-        if (!v.IsDerelict || !v.LiesAsItFell || v.Lifting != null || v.Build != null || v.PendingShapes > 0 || v.PendingDecos > 0) return false;
+        if (!v.IsDerelict || !v.LiesAsItFell || v.Lifting != null || v.Build != null || v.PendingShapes > 0 || v.PendingDecos > 0 || v.Parting) return false;
         if (v.Pods.Values.Any(p => Zone.Game.Sleepers.Any(s => s.Respawn.Home == p.Id || s.Respawn.Start == p.Id))) return false;
         if (Zone.Physics.Bodies.Any(b => b.Frame == v.Body || b.StandsOn == v.Body)) return false;
         Aabb box = v.HullShapes.Bounds;

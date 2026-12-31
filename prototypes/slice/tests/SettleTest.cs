@@ -616,7 +616,7 @@ public partial class SettleTest : FocusScene
                 Body other = i.Body == v.Body ? i.Other : i.Body;
                 strikes++;
                 harm += i.Damage;
-                if (i.Body == v.Body && other != null && other == met_) told ??= Told(v);
+                if (i.Body == v.Body && other != null && other == met_ && (comes || i.Speed > Zone.Physics.Rules.Contacts.SafeSpeed)) told ??= Told(v); // (one that has bounced off the ground first and only rolls onto it takes no harm by that, and has no need to be told)
                 if (other == null) ground = MathF.Max(ground, i.Speed);
                 else if (other == met_) (met, its) = (MathF.Max(met, i.Speed), its + i.Damage);
                 if (strikes < 12) GD.Print($"    strike {strikes}: {i.Speed:F1} m/s on {other?.Label ?? i.Surface.ToString()}, {i.Damage:F1} damage, normal {i.Normal:F2}; it goes at {v.Body.InParentVelocity:F1}");
