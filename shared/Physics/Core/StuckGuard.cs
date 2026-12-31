@@ -142,10 +142,11 @@ public sealed class StuckGuard
     public void Rescue(Body body, IStuckField inside)
     {
         Vector3 from = body.WorldPosition;
-        float closing = PhysicsWorld.IsStructure(body) ? -body.WorldVelocity.Y : 0f;
-        Vector3 feet = PhysicsWorld.IsStructure(body) ? LiftStructure(body) : FindOpen(body, WorldFeet(body), body.Shape, inside);
+        bool structure = PhysicsWorld.IsStructure(body);
+        float closing = structure ? -body.WorldVelocity.Y : 0f;
+        Vector3 to = structure ? Lifted(body) : FindOpen(body, WorldFeet(body), body.Shape, inside);
         while (body.Frame != null && inside?.Owner != body.Frame) Riding.Move(body, body.Frame.Frame);
-        body.InParentPosition = (body.Frame != null ? body.Frame.FromWorld(feet) : feet) + Vector3.UnitY * body.Shape.FeetBelowOrigin;
+        body.InParentPosition = body.IntoParent(to) + (structure ? Vector3.Zero : Vector3.UnitY * body.Shape.FeetBelowOrigin);
         body.InParentVelocity = Vector3.Zero;
         body.InParentAngularVelocity = Vector3.Zero;
         _world.Placed(body);
@@ -153,28 +154,35 @@ public sealed class StuckGuard
         if (body.Controller is VesselController vessel) vessel.Wake(body);
         Rescues++;
         _world.RaiseRescued(new RescueInfo(body, from, body.WorldPosition, inside?.Name));
-        if (closing > 0f) _world.ResolveImpact(body, inside?.Owner, feet, Vector3.UnitY, closing, inside?.Owner != null ? Surface.Body : Surface.Ground);
+        if (closing > 0f) _world.ResolveImpact(body, inside?.Owner, Keel(body), Vector3.UnitY, closing, inside?.Owner != null ? Surface.Body : Surface.Ground);
     }
 
-    /// <summary>A whole hull goes straight up until its keel clears the highest ground under its footprint.</summary>
-    Vector3 LiftStructure(Body body)
+    /// <summary>Under a structure's middle, as low in the world as the box round it reaches as it is turned: a wreck lies on its head or its side as often as not.</summary>
+    static Vector3 Keel(Body body)
     {
-        Vector3 feet = WorldFeet(body);
-        float r = MathF.Max(0.5f, body.Shape.Radius), top = float.NegativeInfinity;
-        Vector3 c = body.WorldCenterOfMass;
-        Span<Vector2> probes = stackalloc Vector2[] { new(0, 0), new(r, 0), new(-r, 0), new(0, r), new(0, -r) };
+        Region round = body.WorldRound;
+        return ((round.Min + round.Max) * 0.5f) with { Y = round.Min.Y };
+    }
+
+    /// <summary>Where a whole structure goes: straight up until all of it, as it is turned, clears the highest ground under it.</summary>
+    Vector3 Lifted(Body body)
+    {
+        Region round = body.WorldRound;
+        Vector3 keel = Keel(body), r = (round.Max - round.Min) * 0.5f, at = body.WorldPosition;
+        float top = float.NegativeInfinity;
+        Span<Vector2> probes = stackalloc Vector2[] { new(0, 0), new(r.X, 0), new(-r.X, 0), new(0, r.Z), new(0, -r.Z) };
         foreach (IStuckField field in _world.StuckFields)
         {
             if (!field.Applies(body)) continue;
-            foreach (Vector2 p in probes) top = MathF.Max(top, field.TopAt(body, c.X + p.X, c.Z + p.Y));
+            foreach (Vector2 p in probes) top = MathF.Max(top, field.TopAt(body, keel.X + p.X, keel.Z + p.Y));
         }
-        if (float.IsFinite(top)) return new Vector3(feet.X, MathF.Max(feet.Y, top + 0.2f), feet.Z);
+        if (float.IsFinite(top)) return at + Vector3.UnitY * MathF.Max(0f, top + 0.2f - keel.Y);
 
         // Nothing under it at all (it fell off the world): a field knows where to bring it back.
         foreach (IStuckField field in _world.StuckFields)
-            if (field.Applies(body) && field.TryFindOpen(body, feet, body.Shape, out Vector3 open))
-                return open + Vector3.UnitY * 0.5f;
-        return feet;
+            if (field.Applies(body) && field.TryFindOpen(body, keel, body.Shape, out Vector3 open))
+                return at + open - keel + Vector3.UnitY * 0.5f;
+        return at;
     }
 
     /// <summary>

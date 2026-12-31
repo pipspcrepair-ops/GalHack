@@ -56,6 +56,7 @@ public sealed class HullCopies
         _host = host;
         host.World.Unregistered += Without;
         host.World.Registered += _ => _wait = 0; // (something let down against a craft is by it at once)
+        host.World.Crossed += (b, _) => { if (PhysicsWorld.IsStructure(b) && b.Motion != Motion.Fixed) _wait = 0; }; // (what a structure takes up over the ground has the ground under it in the very step that comes)
     }
 
     /// <summary>How many wait now, and how many went or were made in the last tick.</summary>
