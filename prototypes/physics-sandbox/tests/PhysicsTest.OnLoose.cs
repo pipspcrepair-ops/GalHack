@@ -194,14 +194,15 @@ public partial class PhysicsTest
             for (int i = 0; i < 5; i++) yield return 0;
         }
 
-        // On a post that still topples.
+        // On a post that still topples, and on a block that has just come down on its edge and still settles.
+        foreach (bool settles in new[] { false, true })
         {
-            Ship post = w.SpawnVessel(Plates(6, 0), spot + N.Vector3.UnitY * 0.8f, 0f, landed: false);
-            post.Body.InParentRotation = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, 0.35f);
+            Ship post = w.SpawnVessel(settles ? Plates(tall, 1) : Plates(6, 0), spot + N.Vector3.UnitY * (settles ? 2.5f : 0.8f), 0f, landed: false);
+            post.Body.InParentRotation = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, settles ? 0.4f : 0.35f);
             post.Binding.Teleport();
             w.Physics.MakeWreck(post.Body);
             landed = 0;
-            ship = Over(spot.Y + 6.5f + belly, 1f, powered: false);
+            ship = Over(spot.Y + (settles ? 2.5f + tall : 6.5f) + belly, 1f, powered: false);
             float fastest = 0f, rose = 0f, last = ship.Body.WorldPosition.Y;
             int early = 0, took = 0;
             for (int i = 0; i < 900; i++)
@@ -214,9 +215,10 @@ public partial class PhysicsTest
                 last = ship.Body.WorldPosition.Y;
             }
             float lean = N.Vector3.Transform(N.Vector3.UnitY, post.Body.WorldRotation).Y;
-            if (lean > 0.3f) Fail($"SET-UP MISS: the post didn't topple under the craft ({fastest:F1} m/s, {lean:F2} upright)");
+            if (settles && fastest < 1f) Fail($"SET-UP MISS: the block lay still before the craft came ({fastest:F1} m/s)");
+            if (!settles && lean > 0.3f) Fail($"SET-UP MISS: the post didn't topple under the craft ({fastest:F1} m/s, {lean:F2} upright)");
             Check(ship.Vessel.Frozen && early == 0 && rose < 0.05f,
-                $"a craft let fall on a post that topples comes down with it and is landed once that lies still, not before ({took} ticks, the post up to {fastest:F1} m/s till then, landed {landed} times, {early} ticks landed on it while it went, on its own feet {ship.Vessel.Gear.Attached}; up "
+                $"a craft let fall on {(settles ? "a loose block that still settles" : "a post that topples")} comes down with it and is landed once that lies still, not before ({took} ticks, it up to {fastest:F1} m/s till then, landed {landed} times, {early} ticks landed on it while it went, on its own feet {ship.Vessel.Gear.Attached}; up "
                 + $"{rose * 100f:F1} cm in a tick at most, hurt {ship.Body.Damage:F2}; its belly {ship.Body.WorldPosition.Y - belly - spot.Y:F2} m over the ground)");
             w.Remove(ship);
             w.Remove(post);

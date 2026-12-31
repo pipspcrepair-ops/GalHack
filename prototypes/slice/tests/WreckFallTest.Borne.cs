@@ -62,10 +62,11 @@ public partial class WreckFallTest
         }
         int harmful = 0;
         float harm = 0f, met = 0f;
+        Body hit = null; // (what the hardest blow was on)
         void Struck(ImpactInfo i)
         {
             if (i.Body != v.Body && i.Other != v.Body) return;
-            met = MathF.Max(met, i.Speed);
+            if (i.Speed > met) (met, hit) = (i.Speed, i.Body == v.Body ? i.Other : i.Body);
             if (i.Damage <= 0f) return;
             harmful++;
             harm += i.Damage;
@@ -91,15 +92,20 @@ public partial class WreckFallTest
         for (int t = 0; t < 600 && (t < 60 || !v.Controller.Frozen); t++) yield return 0;
         Check(v.Controller.Frozen && was - v.Body.WorldPosition.Y > 0.5f, $"and comes down onto the ground when they are taken away ({was - v.Body.WorldPosition.Y:F2} m lower, landed {v.Controller.Frozen}, on its feet {gear.Attached})");
 
+        // (out of the way first: wreckage put where it stands is pushed out from under it)
+        v.Controller.Place(v.Body, (Zone.Grounds.NaturalAt(pad.X + 14f, pad.Z) + Vector3.Up * 2.5f).ToNumerics(), 0f);
+        v.Binding.Teleport();
+        for (int t = 0; t < 600 && (t < 60 || !v.Controller.Frozen); t++) yield return 0;
         Random rng = Rolls.Of("what is left of the wreckage");
         Vessel wreckage = Pile("Wreckage", 2, c => c.Y == tall - 1 && (Math.Abs(c.X) == 2 || Math.Abs(c.Z) == 2) && rng.NextSingle() < 0.6f ? null : "iron-plated");
         for (int t = 0; t < 900 && !wreckage.Body.Asleep; t++) yield return 0;
         mass = wreckage.Body.Mass;
-        (harmful, harm, met) = (0, 0f, 0f);
+        (harmful, harm, met, hit) = (0, 0f, 0f, null);
         on = Over(wreckage, 8f);
         for (took = 0; took < 900 && !v.Controller.Frozen; took++) yield return 0;
         foreach (int x in _drive.Wait(60)) yield return x;
         Zone.Physics.Impact -= Struck;
+        if (hit != wreckage.Body) throw new InvalidOperationException($"SET-UP MISS: the Skiff didn't come down on the wreckage but on {hit?.Label ?? "the ground"} ({Lying(on)})");
         float worth = Impacts.Damage(v.Body.Mass, met, Zone.Physics.Rules.Contacts, BodyKind.Vessel);
         if (worth <= 0f) throw new InvalidOperationException($"SET-UP MISS: the Skiff came down on the wreckage at {met:F1} m/s, too slow to be hurt");
         Check(v.Controller.Frozen && harmful == 1 && MathF.Abs(harm - worth) < 0.1f * worth,
