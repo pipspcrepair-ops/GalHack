@@ -21,12 +21,13 @@ public partial class EdgeTest
     IEnumerable<int> Spun()
     {
         Catalogue cat = Zone.Data.Catalogue;
-        const float Up = 90f, Beside = 12f, Turns = 12f;
+        const float Up = 90f, Beside = 12f;
         Vector3 at = Play.FlatSpot(_game.Start, 90f, Rolled.Next(6), span: 40f), side = Vector3.Right.Rotated(Vector3.Up, Rolled.NextSingle() * Mathf.Tau);
         foreach (int x in StandAt(_game, at + side * 40f)) yield return x;
         var told = new List<string>();
         bool all = true;
-        foreach (var (what, type) in new[] { ("a lamp", "light"), ("a plated block", "iron-plated") })
+        // (The last as a block of 2 kg went round 3.5 m from its middle, where its ship's was, for a third of a second: 31 Dec.)
+        foreach (var (what, type, off, turns) in new[] { ("a lamp", "light", new Int3(30, 4, -12), 12f), ("a plated block", "iron-plated", new Int3(30, 4, -12), 12f), ("a lamp", "light", new Int3(3, 0, -2), 34f) })
         {
             Vessel One(Int3 cell, Vector3 where)
             {
@@ -38,9 +39,9 @@ public partial class EdgeTest
                 return v;
             }
             Vector3 high = at + Vector3.Up * Up;
-            Vessel far = One(new Int3(30, 4, -12), high), near = One(new Int3(0, 0, 0), high);
+            Vessel far = One(off, high), near = One(new Int3(0, 0, 0), high);
             for (int i = 0; i < 60 * 10 && far.PendingShapes + near.PendingShapes > 0; i++) yield return 0;
-            N.Vector3 spin = new N.Vector3(0.6f, 0.64f, 0.48f) * Turns;
+            N.Vector3 spin = new N.Vector3(0.6f, 0.64f, 0.48f) * turns;
             foreach (var (v, where) in new[] { (far, high), (near, high + side * Beside) })
             {
                 Body b = v.Body;
@@ -60,7 +61,7 @@ public partial class EdgeTest
             }
             bool ok = apart < 0.5f;
             all &= ok;
-            if (spun < Turns * 0.5f || far.Body.Frame != null || near.Body.Frame != null) Fail($"SET-UP MISS: a spun block: it turns at {spun:F1} rad/s, held {far.Body.Frame != null} and {near.Body.Frame != null}");
+            if (spun < turns * 0.5f || far.Body.Frame != null || near.Body.Frame != null) Fail($"SET-UP MISS: a spun block: it turns at {spun:F1} rad/s, held {far.Body.Frame != null} and {near.Body.Frame != null}");
             told.Add($"{what} of {far.Body.Mass:F1} kg, {(far.Body.WorldCenterOfMass - far.Body.WorldPosition).Length():F0} m from its ship's middle, {spun:F0} rad/s: {apart:F2} m/s off{(ok ? "" : " WRONG")}");
             Zone.Remove(far);
             Zone.Remove(near);

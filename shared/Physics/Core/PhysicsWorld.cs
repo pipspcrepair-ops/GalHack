@@ -308,7 +308,8 @@ public sealed class PhysicsWorld
     Vector3 WaterForce(Body b, float dt)
     {
         float fraction = b.Water.Fraction;
-        Vector3 v = b.Frame != null ? Riding.DirectionToLocal(b.Frame, b.WorldVelocity) : b.Motion == Motion.Free ? b.InParentPointVelocity(b.InParentCenterOfMass) : b.InParentVelocity;
+        Vector3 v = b.Motion == Motion.Free ? b.WorldPointVelocity(b.WorldCenterOfMass) : b.WorldVelocity;
+        if (b.Frame != null) v = Riding.DirectionToLocal(b.Frame, v);
         return WaterForces.Buoyancy(b.Mass, b.Density, fraction, GravityAt(b), Rules.Water)
                + WaterForces.Drag(b.Mass, b.DragArea, v, fraction, Rules.Water, dt);
     }
