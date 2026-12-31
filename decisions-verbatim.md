@@ -1022,3 +1022,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (31 Dec), told what the claws would take (lying flat on decks, folding away, a ground check for each toe): "Well, we do have a lot of landing on rough ground, parking on uneven surfaces of ruins and ships, it's worth the effort."
 - To Planning (31 Dec), next, on the landing legs: "Even long legs are fine."
 - To Planning (31 Dec), on the landing gear's claws: "Yeah totally would like gears that grip. Ot would help the games visual identity quite a bit, I feet. Ships coming into land with their legs stretching out like birds of prey coming into land"
+- To Planning (31 Dec), on the page of the frigate's bay with its ceiling corners sloped, with a picture of the pillars' tops: "There's a colour mismatch with the top of these pillars, see?" "It's a whole square block!" "Just make the pillars whole blocks dude" "And the rafters whole blocks"
