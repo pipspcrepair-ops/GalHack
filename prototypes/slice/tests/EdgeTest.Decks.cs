@@ -73,7 +73,7 @@ public partial class EdgeTest
     /// <summary>A hovercraft on a pad and another craft parked on one of its own beside it, their noses out over the edge: turned at that, it comes up against it, or rides up over one lower than it hovers.</summary>
     IEnumerable<int> Pads()
     {
-        foreach (string parked in new[] { "shuttle", "rover" })
+        foreach (var (parked, higher) in new[] { ("shuttle", 2.5f), ("rover", 2.5f), ("rover", 0f) }) // (a rover floats 2.5 m over its pad: over what is parked level with it, and at what stands that much higher)
         {
             Structure one = Legless("rover"), two = Legless(parked);
             float Wide(Structure s) => s.Bounds().max.X - s.Bounds().min.X + 1f;
@@ -83,8 +83,8 @@ public partial class EdgeTest
             foreach (int x in StandAt(_game, mid - way * 24f)) yield return x;
             Playthrough.Clearing(Zone, mid, apart + 14f);
             float ground = High(mid, apart + 8f), top = ground + 0.6f;
-            Vessel pad = Deck(at, top, Half(one), 6, HeadingOf(way)), beside = Deck(there, top, Half(two), 6, HeadingOf(way)), other = null, v = null;
-            foreach (int x in OnDeck(two, there, top, way, s => other = s, seated: false)) yield return x;
+            Vessel pad = Deck(at, top, Half(one), 6, HeadingOf(way)), beside = Deck(there, top + higher, Half(two), 6 + Mathf.CeilToInt(higher), HeadingOf(way)), other = null, v = null;
+            foreach (int x in OnDeck(two, there, top + higher, way, s => other = s, seated: false)) yield return x;
             foreach (int x in Play.Drive.Wait(400)) yield return x; // (parked a while, its seat empty: nothing waits for it any more)
             foreach (int x in OnDeck(one, at, top, way, s => v = s)) yield return x;
             bool staged = v.Body.Frame == pad.Body && other.Body.Frame == beside.Body && Overlap.Deep(v, other) < 0.05f;
@@ -105,7 +105,7 @@ public partial class EdgeTest
                 rose = MathF.Max(rose, v.Body.WorldCenterOfMass.Y - from.Y);
             }
             _game.Controls.ReleaseAll();
-            Check(staged && most < 0.05f && turned > 5f, $"a hovercraft on a pad, turned at what is parked on a pad of its own beside it: it comes up against it or rides up over it, and never into it (a rover at a {parked}, 1 m between them, their noses out over the edge; "
+            Check(staged && most < 0.05f && turned > 5f, $"a hovercraft on a pad, turned at what is parked on a pad of its own beside it: it comes up against it or rides up over it, and never into it (a rover at a {parked}, 1 m between them, its pad {higher:F1} m the higher, their noses out over the edge; "
                 + $"turned {turned:F0} degrees in {ticks / 60f:F0} s, held {held} of {ticks} ticks; {most * 100f:F1} cm in it at the most; the other pushed {N.Vector3.Distance(other.Body.WorldCenterOfMass, was):F2} m; it rose {rose:F2} m)");
             _game.Survivor.StandUp();
             _game.Survivor.PlaceOutside((mid - way * 24f + Vector3.Up * 2f).ToNumerics());
