@@ -118,15 +118,17 @@ public partial class WreckFallTest
         foreach (int x in Off(edge, 300f)) yield return x;
         Playthrough.Clearing(Zone, edge, HulkReach);
         v = Loose(liner, edge + Vector3.Up * 120f, N.Quaternion.Identity);
-        float falls = -v.DepthBelow(), struck = 0f;
-        if (falls < 90f)
+        float up = 120f, falls = -v.DepthBelow(), struck = 0f;
+        while (falls < 90f && up < 900f)
         {
-            // A cliff that rises that high beside the edge: clear of the highest land under it.
+            // A cliff that rises that high beside the edge: clear of the highest land under it. (Deep in a hill it reads no deeper than it looks, so it goes up till it is out.)
             Zone.Remove(v);
             yield return 0;
-            v = Loose(Hulk(roll), edge + Vector3.Up * (230f - falls), N.Quaternion.Identity);
+            up += 110f - falls;
+            v = Loose(Hulk(roll), edge + Vector3.Up * up, N.Quaternion.Identity);
             falls = -v.DepthBelow();
         }
+        if (falls < 90f) throw new InvalidOperationException($"SET-UP MISS: {up:F0} m over the cliff's edge the wreck is {falls:F0} m over the land");
         void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && struck == 0f) struck = i.Speed; }
         Zone.Physics.Impact += Struck;
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;

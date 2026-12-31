@@ -511,6 +511,12 @@ public partial class ClaimedWreckTest : FocusScene
         Ground.Hulks.SetDown(hulk);
         yield return 0;
         Ground.Hulks.DressAll();
+        // (A wreck kept from before gets its dressing back on its world's tick, a few pieces each, and this ground isn't run while the sleeper is up in its orbit: its step is run here.)
+        for (int i = 0; i < 3600 && Ground.Vessels.Any(v => v.PendingDecos > 0); i++)
+        {
+            Ground.BuildShapes();
+            yield return 0;
+        }
     }
 
     /// <summary>The ground round and inside a structure: its height at every second metre round it, and which of the structure's own cells stand clear of it.</summary>
