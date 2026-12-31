@@ -3,7 +3,7 @@
 nosigns
 
 # the bay, look A
-plate "Main hold" -3 3 -8 -z storage            # (to starboard of the door, past its rib: to port the board BP hangs)
+plate "Main hold" -4 3 -8 -z storage            # (to starboard of the door, past its rib: to port the board BP hangs)
 plate "Boarding hall" 17 3 -8 -z teleporter
 plate "shaft" 5 3 -12 -x lift
 plate "Vehicle workshop" -21 3 -23 +x workshop
@@ -17,7 +17,7 @@ hang BP -12 3 -8 -z "<orange lift teleporter" "<yellow storage generator"
 hang BS 11 3 -8 -z "< teleporter ." ". lift >orange"
 
 # out to the bay
-plate "Open bay" -4 3 -8 +z hangar
+plate "Open bay" -5 3 -8 +z hangar
 plate "Open bay" 4 3 -8 +z hangar
 plate "Open bay" 5 3 -9 +x hangar
 plate "Open bay" 13 3 -8 +z hangar

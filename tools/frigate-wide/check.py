@@ -510,6 +510,13 @@ def main():
     lone = [k for k in known if k[0] not in {(p[-1][0], next(r['b'][2] for r in s.rooms if r['deck'] == d) - 1, p[-1][1]) for d, _, w, p in m.LN.R if w.startswith('main hold')}]
     split = [k for k in lone if m.scene and int(m.best[m.idx(k[0])]) != 255]
     row("every painted side of both drawings has its colour and pattern, but the bay's wall at its field", len(lone) == len(split) and len(split) <= 8, f"outside {tot['outside'] - wrong['outside']} of {tot['outside']} triangles, inside {tot['inside'] - wrong['inside']} of {tot['inside']}; the arrow's block, and {len(split)} bevels two drawn colours meet on: {sorted(split)}; else {[(k, coat(*k), next(e[2] for e in ex if e[:2] == k)) for k in sorted(set(lone) - set(split))[:4]]}")
+    # the bay's floor: a white outline a block wide round each parked craft's place (the owner, 22 Dec: "leave the hangs parking space markers as is"; a repaint of the room once covered them)
+    lay = {(x, 1, z) for q in (k['b'] for k in s.craft) for x in range(q[0] - 1, q[1] + 1) for z in range(q[4] - 1, q[5] + 1) if x in (q[0] - 1, q[1]) or z in (q[4] - 1, q[5])}
+    gone = sorted(back(c) for c in lay if c not in hull or (coat(c, '+y') or (0,))[0] != tuple(m.LV.WHITE))
+    row("the bay's floor has the white outline of each craft's place", len(s.craft) == 3 and not gone, f"{', '.join(k['name'] for k in s.craft)}: {len(lay) - len(gone)} of {len(lay)} blocks white; not: {gone[:6]}")
+    # the hold's big bay door stands between two ribs, which are its frame, a whole block each side from the floor to the lintel (the owner, 31 Dec)
+    q = next(d['b'] for d in s.doors if d['b'][1] - d['b'][0] == 4 and d['b'][3] - d['b'][2] == 4); rib = [(x, y, q[5]) for x in (q[0] - 1, q[1]) for y in range(q[2], q[3] + 1)] + [(x, q[3], q[5]) for x in range(q[0], q[1])]
+    odd = [back(c) for c in rib if c not in hull or hull[c]['type'] != 'base-block' or hull[c]['form']]; row("the main hold's bay door has a whole block for its frame on each side and over it", not odd, f"door {q}; not whole: {odd}")
     # signs and floor lines: every stencil in the file against the drawing, by what the game's own mask of it looks like where it lies
     marks = {(c, X.FACES[i]): paints[n]['stencil'] for c, b in hull.items() for i, n in enumerate(b['paint']) if n != '-' and 'stencil' in paints[n]}
     if marks:
