@@ -320,6 +320,7 @@ public partial class Game : Node3D
         Draw(Zone);
         GalHack.Crew.Lead();
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
+        SoundGuard.Of(GetTree());
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.
         Camera = new Camera3D { Name = "Camera", Fov = 75f, Near = 0.05f, Far = 12000f, Current = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         AddChild(Camera);
