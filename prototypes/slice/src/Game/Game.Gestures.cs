@@ -138,6 +138,11 @@ public partial class Game
             SeatDrop = s.Seated?.SeatDrop ?? 0f,
             Sit = s.Seated?.Sitter ?? default,
             Pitch = s.Pitch,
+            Holds = who.Holds,
+            Room = who.Room,
+            Beside = who.Beside,
+            Roof = who.Roof,
+            Weapon = who.Holds.Item is { Length: > 0 } held ? s.Zone.Arms.Table.OfItem(held) : null,
         };
         Transform3D place;
         if (s.OnBike is Slice.Vehicles.HoverBike bike)
@@ -154,9 +159,9 @@ public partial class Game
             if (m.Swimming) place *= new Transform3D(Basis.Identity, Vector3.Up * 1.1f) * new Transform3D(new Basis(Vector3.Right, -1.2f), Vector3.Zero) * new Transform3D(Basis.Identity, Vector3.Down * 1.1f);
         }
         figure.GlobalTransform = place;
-        // Crouched, it squats with the eye.
-        float squat = Mathf.Clamp((s.EyeAbove - Slice.Player.Survivor.CrouchEyeHeight) / (Slice.Player.Survivor.EyeHeight - Slice.Player.Survivor.CrouchEyeHeight), 0f, 1f);
-        figure.Scale = new Vector3(1f, Mathf.Lerp(Slice.Player.Survivor.CrouchHeight / Slice.Player.Survivor.Height, 1f, squat), 1f);
+        // Crouched, it squats as low as the body is.
+        figure.Scale = new Vector3(1f, s.Tall / Slice.Player.Survivor.Height, 1f);
+        if (who.Holds.Up) m.HeldAt = figure.GlobalTransform.AffineInverse() * who.Holds.At; // (as the figure is squashed: so it points there as it is drawn)
         Slice.Player.CharacterModel.Drive(figure, m, local ? LastGesture : null, local ? SinceGesture : 99f, (float)delta);
         Slice.Player.CharacterModel.SetHelmet(figure, !who.Suit.Sim.Player.Gear.HelmetOn);
     }

@@ -75,7 +75,7 @@ public static class HandTable
         // (A rifle's left hand cradles the fore-end from under.)
         ["rifle-low"] = Pair(Fist(-0.3f, 1, 0), Fist(-1, 0, 0)), ["rifle-aim"] = Pair(Fist(-0.3f, 1, 0), Fist(-1, 0, 0)),
         ["pistol-holster"] = Both(Fist(-1, 0, 0)), ["pistol-low"] = Both(Fist(-1, 0, 0)),
-        ["palm"] = Both(Open(0, 1, 0)), ["foregrip"] = Both(Fist(-1, 0, 0)), ["pistol-raised"] = Both(Fist(-1, 0, 0)), ["spear-upright"] = Both(Fist(-1, 0, 0)), ["spear-level"] = Both(Fist(-1, 0, 0)), ["bow-hang"] = Both(Fist(-1, 0, 0)),
+        ["hip-rail"] = Both(Fist(-1, 0, 0)), ["palm"] = Both(Open(0, 1, 0)), ["foregrip"] = Both(Fist(-1, 0, 0)), ["pistol-raised"] = Both(Fist(-1, 0, 0)), ["spear-upright"] = Both(Fist(-1, 0, 0)), ["spear-level"] = Both(Fist(-1, 0, 0)), ["bow-hang"] = Both(Fist(-1, 0, 0)),
         ["bow-drawn"] = Pair(Fist(-1, 0, 0), Fist(0, 0, -1)), ["blade-hang"] = Both(Fist(-1, 0, 0)), ["blade-raised"] = Both(Fist(-1, 0, 0)),
     };
 
@@ -97,9 +97,9 @@ public sealed partial class HumanRig
     readonly Vector3[] _lo = new Vector3[2 * HandMake.Shapes], _hi = new Vector3[2 * HandMake.Shapes];
     Transform3D _bodyInv;
     /// <summary>The carried thing's row in the hand table (null when nothing is carried, or it is a weapon: a hold names its own).</summary>
-    readonly string _carryRow;
+    string _carryRow;
     /// <summary>Whether the body holds a bow (its hands go where the arm points).</summary>
-    readonly bool _bowman;
+    bool _bowman;
 
     /// <summary>Half the palm's thickness, m: where a hand lies flat on something its wrist is this far off it.</summary>
     float HandHalf(int i) => HandMake.Half * _handSize[i];

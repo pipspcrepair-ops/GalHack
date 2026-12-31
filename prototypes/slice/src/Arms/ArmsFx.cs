@@ -114,7 +114,7 @@ public partial class ArmsFx : Node3D
 
         var quad = new QuadMesh { Size = Vector2.One };
         _slots = new MeshInstance3D[Pool.Shots.Length];
-        _drawnFrom = new (int, Vector3, Vector3)[Pool.Shots.Length];
+        _drawnFrom = new (int, Vector3, Vector3, float)[Pool.Shots.Length];
         _heads = new MeshInstance3D[Pool.Shots.Length];
         _eyes = new MeshInstance3D[Pool.Shots.Length];
         for (int i = 0; i < _slots.Length; i++)
@@ -197,30 +197,33 @@ public partial class ArmsFx : Node3D
     /// onto the sim's round's line over its first metres; it flies and hits as the sim's (view only, ARCHITECTURE.md rule 12).
     /// Per slot: the shot it is for, where the sim's left from, and the drawn muzzle's offset from it.
     /// </summary>
-    (int Id, Vector3 From, Vector3 Off)[] _drawnFrom;
+    (int Id, Vector3 From, Vector3 Off, float Over)[] _drawnFrom;
 
     /// <summary>How far a round flies before it is drawn on the sim's line, m.</summary>
     const float OntoLine = 4f;
 
-    /// <summary>A round just spawned in a slot, fired from a drawn gun whose muzzle stands at a world point.</summary>
-    public void DrawnFrom(int slot, Vector3 muzzle)
+    /// <summary>A round just spawned in a slot, fired from a drawn gun whose muzzle stands at a world point; a flame's lick, that ends nearer than <see cref="OntoLine"/>, is on the sim's line by there.</summary>
+    public void DrawnFrom(int slot, Vector3 muzzle, float ends = OntoLine)
     {
         ref Shot s = ref Pool.Shots[slot];
         Vector3 from = s.Pos.ToGodot();
-        _drawnFrom[slot] = (s.Id, from, muzzle - from);
+        _drawnFrom[slot] = (s.Id, from, muzzle - from, Mathf.Clamp(ends, 0.01f, OntoLine));
         RoundDrawn?.Invoke(s.Source, DrawnAt(slot, ref s), muzzle);
     }
 
     /// <summary>A round from a drawn gun: who fired it (by ID), where its drawing starts, and the drawn muzzle (tests).</summary>
     public event Action<ulong, Vector3, Vector3> RoundDrawn;
 
+    /// <summary>Where the round in a slot is drawn (tests).</summary>
+    public Vector3 SeenAt(int slot) => DrawnAt(slot, ref Pool.Shots[slot]);
+
     /// <summary>Where a round is drawn (world): the sim's, eased off its drawn gun's muzzle over its first metres.</summary>
     Vector3 DrawnAt(int i, ref Shot s)
     {
         Vector3 pos = s.Pos.ToGodot();
-        var (id, from, off) = _drawnFrom[i];
+        var (id, from, off, over) = _drawnFrom[i];
         if (id != s.Id) return pos;
-        float t = Mathf.Clamp(1f - (pos - from).Length() / OntoLine, 0f, 1f);
+        float t = Mathf.Clamp(1f - (pos - from).Length() / over, 0f, 1f);
         return pos + off * (t * t * (3f - 2f * t));
     }
 

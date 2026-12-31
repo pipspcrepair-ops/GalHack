@@ -33,8 +33,8 @@ public static class Seizing
     /// <summary>How close the faces come, m (feet to feet).</summary>
     public const float FaceToFace = 0.5f;
 
-    /// <summary>Where a standing and a crouching player's head is, m off the ground.</summary>
-    public const float StandingHead = 1.7f, CrouchedHead = 1.05f;
+    /// <summary>Where a standing player's head is, m off the ground (crouched: <see cref="LowBody.Seized"/>).</summary>
+    public const float StandingHead = 1.7f;
     /// <summary>How far above its own head a Husk's hands can pull a head down to its face, m.</summary>
     public const float ReachAbove = 0.15f;
 
@@ -43,7 +43,7 @@ public static class Seizing
     {
         CreatureTarget { Creature: { } v } => v.Dead ? 0.3f : v.Species.Figure?.Height ?? v.Species.BodyHeight,
         IHost { Body.Figure: { } f } => f.Height,
-        _ => t.Crouched ? CrouchedHead : StandingHead,
+        _ => LowBody.Seized.At(t.Low),
     };
 
     /// <summary>
