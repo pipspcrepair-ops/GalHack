@@ -130,11 +130,7 @@ public sealed class HullCopies
             c.Node.ForceUpdateTransform(); // (the tree tells the engine where a node is as the frame ends, one just made or moved: told now, or it would undo what is put after)
             b.Wait(c);
         }
-        Rid holder = now == Waits.Outside && _host.BindingOf(Holding(b.Body, c))?.Collider is { } o ? o.GetRid() : default;
-        if (holder == c.Holder) return;
-        if (c.Holder.IsValid) PhysicsServer3D.BodyRemoveCollisionException(c.Node.GetRid(), c.Holder);
-        if (holder.IsValid) PhysicsServer3D.BodyAddCollisionException(c.Node.GetRid(), holder);
-        c.Holder = holder;
+        c.Pass(now == Waits.Outside && _host.BindingOf(Holding(b.Body, c))?.Collider is { } o ? o.GetRid() : default);
     }
 
     // ---- Who needs one ----------------------------------------------------------------------------

@@ -180,6 +180,7 @@ public sealed class StructureShapes
     internal void Take(HullCopy copy, Body left)
     {
         Make(copy);
+        copy.Pass(default);
         Return();
         _copies.Remove(copy);
         _copies.Add(_own = new HullCopy(_own.Node, left) { Made = _own.Made, Space = PhysicsServer3D.BodyGetSpace(_own.Rid) });
@@ -521,8 +522,20 @@ public sealed class HullCopy
     internal bool Told;
     internal Transform3D? Was;
 
-    /// <summary>What holds its structure, as the engine knows it: never met by one that waits outside.</summary>
-    internal Rid Holder;
+    /// <summary>
+    /// What holds its structure, as the engine knows it: never met by one that waits outside, which stands in that one's own deck. Only while it waits: taken up, it is out, and
+    /// meets what held it as anything else does (<see cref="StructureShapes.Take"/>).
+    /// </summary>
+    internal Rid Holder { get; private set; }
+
+    /// <summary>From now on it goes through this one, and no other.</summary>
+    internal void Pass(Rid holder)
+    {
+        if (holder == Holder) return;
+        if (Holder.IsValid) PhysicsServer3D.BodyRemoveCollisionException(Rid, Holder);
+        if (holder.IsValid) PhysicsServer3D.BodyAddCollisionException(Rid, holder);
+        Holder = holder;
+    }
 
     /// <summary>One the engine moves: how it was sent into the step, its middle's velocity and its spin.</summary>
     internal (Vector3 Velocity, Vector3 Turning)? Sent;

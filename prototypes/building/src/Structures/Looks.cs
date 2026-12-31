@@ -850,9 +850,9 @@ public static partial class Looks
         /// round on any size: its radius scales by the smaller of the two cross factors. A piece that runs (a shaft, barrel, drum,
         /// tank, mast, bore: the default) stretches along its axis with the block; one that keeps its proportions (a dish, lens,
         /// ball, ring, bearing) names <paramref name="keep"/>, where along the axis it is anchored, and scales whole by the
-        /// smallest factor about that anchor.
+        /// smallest factor about that anchor. Its end is lit in a colour of its own (<paramref name="glowCap"/>), or, a laser's <paramref name="lens"/>, in its beam's.
         /// </summary>
-        public Part Frustum(int axis, float c0, float c1, float r0, float r1, float t0, float t1, uint col, int n = 24, uint? glowCap = null, bool caps = true, bool glow = false, float pulse = 0f, float? keep = null, bool runsOn = false)
+        public Part Frustum(int axis, float c0, float c1, float r0, float r1, float t0, float t1, uint col, int n = 24, uint? glowCap = null, bool caps = true, bool glow = false, float pulse = 0f, float? keep = null, bool runsOn = false, bool lens = false)
         {
             Vector3 scale = RoundScale(axis, keep);
             Vector3 Box(float t, float a, float b) => Round(axis, c0, c1, t, a, b, keep);
@@ -881,9 +881,10 @@ public static partial class Looks
                     }).ToArray();
             var capAt1 = polygons.Where(p => Cap(p, end1)).ToList();
             if (!caps) polygons.RemoveAll(p => Cap(p, 0) || Cap(p, end1));
-            else if (glowCap != null || runsOn) polygons.RemoveAll(capAt1.Contains); // (running on into the next piece, a barrel into its brake, it has no end of its own)
+            else if (glowCap != null || lens || runsOn) polygons.RemoveAll(capAt1.Contains); // (running on into the next piece, a barrel into its brake, it has no end of its own)
             Part part = Add(polygons, col, glow, pulse);
             if (caps && glowCap is uint gc && capAt1.Count > 0) Add(capAt1, gc, true, pulse, detail: true).Mount = null;
+            if (caps && lens) AsItsBeam(colour => Add(capAt1, colour, true, pulse, detail: true).Mount = null);
             return part;
         }
 

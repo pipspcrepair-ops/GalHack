@@ -160,4 +160,54 @@ public sealed partial class Staging
         _game.FixedCamera = null;
         _game.Visor.Visible = true;
     }
+
+    /// <summary>
+    /// --view=laser-modes --dir=DIR: every laser that mines and repairs, in each form of its lens and bar, close by: worked in each mode, and at rest once
+    /// switched to repair; then two of them worked in the dark.
+    /// </summary>
+    IEnumerable<int> LaserModesView()
+    {
+        string dir = _args.GetValueOrDefault("dir", ".");
+        System.IO.Directory.CreateDirectory(dir);
+        DisplayServer.WindowSetSize(new Vector2I(1600, 1000));
+        var zone = _game.Zone;
+        zone.Weather.Sim.Snap(WeatherKind.Clear);
+        zone.Weather.Bridge.Calm = true;
+        zone.Wildlife.Frozen = true;
+        _game.Visor.Visible = false;
+        Catalogue cat = zone.Data.Catalogue;
+        Vector3 ground = Play.FlatSpot(_game.Start, 90f, span: 30f);
+        _game.Survivor.PlaceOutside((zone.Grounds.NaturalAt(ground.X, ground.Z + 24f) + Vector3.Up * 0.2f).ToNumerics());
+        double noon = Harness.SunHour(zone, at: ground);
+        Vector3 sun = zone.ToSunAt(ground, Math.Floor(zone.Days) + noon);
+        float turn = MathF.Atan2(-sun.X, -sun.Z) + 0.6f; // (as in LasersView)
+        int shots = 0;
+        foreach (var (hour, light, wanted) in new[] { (noon, "day", (string[])null), (noon + 0.5, "dark", new[] { "mining-laser-t3-a", "gun-salvage-a" }) })
+        {
+            Harness.TimeOfDay(zone, hour);
+            foreach (var (id, style) in new[] { ("mining-laser-t2", "a"), ("mining-laser-t3", "a"), ("mining-laser-t3", "rails"), ("mining-laser-t3", "jaws"), ("gun-salvage", "a"), ("gun-salvage", "rails"), ("gun-salvage", "jaws"), ("turret-salvage", "a") })
+            {
+                if (wanted != null && !wanted.Contains($"{id}-{style}")) continue;
+                BlockType t = cat.Type(id);
+                Vessel v = LaserLookTest.Rig(_game, id, Enumerable.Range(0, t.StyleCount).First(k => t.Styles[k].StyleId == style), ground + Vector3.Up * 34f, turn, out Int3 at);
+                foreach (int x in _drive.UntilSettled(20)) yield return x;
+                var (lo, hi) = Footprint.Box(t, v.Structure.Get(at).Rot);
+                N.Vector3 mid = new N.Vector3(at.X, at.Y, at.Z) + new N.Vector3(lo.X + hi.X, lo.Y + hi.Y, lo.Z + hi.Z) * 0.5f, ahead = mid - N.Vector3.UnitZ * (t.Size.Z * 0.3f);
+                Vector3 eye = v.ToWorld(ahead + new N.Vector3(-0.8f, 0.45f, -0.75f) * (t.Size.Y > 1 ? 3.4f : 2.3f));
+                _game.FixedCamera = new Transform3D(Basis.LookingAt((v.ToWorld(ahead) - eye).Normalized(), v.ToWorld(N.Vector3.UnitY) - v.ToWorld(N.Vector3.Zero)), eye);
+                foreach (var (shot, repair, held) in new[] { ("mine", false, true), ("repair", true, true), ("rest", true, false) })
+                {
+                    if (light == "dark" && !held) continue;
+                    v.FlagBlocks(x => x == t, BlockFlags.Alt, repair, _ => false); // (as its slot's mode does)
+                    for (int k = 0; k < 60; k++) { if (held) LaserLookTest.Hold(_game, v); foreach (int x in _drive.Wait(1)) yield return x; }
+                    _game.GetViewport().GetTexture().GetImage().SavePng($"{dir}/{id}-{style}-{light}-{shot}.png");
+                    shots++;
+                }
+                zone.Remove(v);
+            }
+        }
+        GD.Print($"LASER MODES {shots} pictures in {dir}");
+        _game.FixedCamera = null;
+        _game.Visor.Visible = true;
+    }
 }

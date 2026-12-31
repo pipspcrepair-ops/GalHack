@@ -18,5 +18,6 @@
     <Compile Include="..\..\shared\Physics\Engine\OwnWorld.cs" />
     <!-- The holo-table, one copy for the game and this prototype. -->
     <Compile Include="..\..\shared\Orrery\**\*.cs" />
+    <Compile Include="..\..\shared\View\**\*.cs" />
   </ItemGroup>
 </Project>
