@@ -62,6 +62,14 @@ public partial class EdgeTest
             float aside = to is { } t && was is { } w ? new Vector2(t.X - w.X, t.Z - w.Z).Length() : float.NaN;
             foreach (int x in Play.Drive.Wait(240)) yield return x;
             float lies = Into();
+            if (FailShots != null) // (in a window: a picture of where it lies, if anything of it is to be seen)
+            {
+                Vector3 look = Zone.Grounds.NaturalAt(piece.Body.WorldCenterOfMass.X, piece.Body.WorldCenterOfMass.Z), eye = look + new Vector3(7f, 5f, 7f);
+                _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
+                foreach (int x in Play.Drive.Wait(3)) yield return x;
+                Shot($"back-{how.Replace(' ', '-')}");
+                _game.FixedCamera = null;
+            }
             bool ok = to != null && before > 1.5f && deep < 0f && deep > -2.5f && aside < 0.01f && lies < 0.1f;
             all &= ok;
             put.Add($"{how}: {before:F2} m in, put {(to == null ? "nowhere" : deep < 0f ? $"{-deep:F2} m over it" : $"{deep:F2} m into it")}, {aside:F2} m aside, lies {Mathf.Max(0f, lies):F2} m in{(ok ? "" : " WRONG")}");

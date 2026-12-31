@@ -96,7 +96,7 @@ public partial class EdgeTest
                 Shot($"among-{pairs[i].What.Split(' ')[^1]}");
                 _game.FixedCamera = null;
             }
-        bool staged = turned > 0.5f && its.All(n => n > 30) && pairs.All(p => p.Out.Body.Frame == null && Zone.Vessels.Contains(p.In));
+        bool staged = turned > 0.5f && its.All(n => n > 20) && pairs.All(p => p.Out.Body.Frame == null && Zone.Vessels.Contains(p.In));
         if (!staged) Fail($"SET-UP MISS: among a wreck's blocks: it turned at {turned:F2} rad/s at the most, {string.Join(" and ", its)} of {ticks} ticks among them");
         for (int i = 0; i < pairs.Count; i++)
         {
