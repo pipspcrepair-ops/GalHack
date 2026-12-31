@@ -67,6 +67,13 @@ public sealed class Pilot
             pad = pads?[attempt] ?? new Playthrough(_game).FlatSpot(_game.Start, 18f + attempt * 14f, span: 10f); // room for you to stand off it and see it
             Vector3 stand = pad + (pad - _game.Start).Normalized() * 7f;
             foreach (int x in _drive.WalkTo(new Vector3(stand.X, 0, stand.Z), 1.5f)) yield return x;
+            float off = new Vector2(stand.X - _game.Survivor.WorldFeet.X, stand.Z - _game.Survivor.WorldFeet.Z).Length();
+            if (off > 6f) // (up a cliff or over the water: the craft is what is wanted here, not the way to its pad)
+            {
+                GD.Print($"  (setup: the walk to the Skiff's pad stopped {off:F0} m short of it: stood beside it instead)");
+                _game.Survivor.PlaceOutside((_game.Zone.Grounds.NaturalAt(stand.X, stand.Z) + Vector3.Up * 0.3f).ToNumerics());
+                foreach (int x in _drive.UntilSettled(30)) yield return x;
+            }
             foreach (int x in _drive.LookAt(pad, 6)) yield return x;
             // The ground's collision may still be coming in where you look: the ghost shows once it can go down.
             for (int i = 0; i < 300 && !_game.Builder.PlanShown; i++)

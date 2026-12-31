@@ -96,7 +96,7 @@ public sealed partial class Staging
         _game.FixedCamera = null;
         Hurry(3);
         foreach (int x in _drive.Harness.Descend(moon, v)) yield return x;
-        foreach (int x in _drive.Harness.Land(v, OrbitTest.FlatSpot(_game.Zone, v.Body.InParentPosition.ToGodot(), 40f))) yield return x; // on dry, level ground
+        foreach (int x in _drive.Harness.Land(v, _drive.Harness.Pad(v.Body.InParentPosition.ToGodot(), 40f))) yield return x; // on dry, level ground
         Hurry(1);
         Where("landed");
         // Out of the seat and onto the moon's ground, the world it came from in its sky.

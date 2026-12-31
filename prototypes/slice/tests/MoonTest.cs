@@ -85,6 +85,7 @@ public partial class MoonTest : Node
         _pilot = _drive.Pilot;
         foreach (int x in _drive.UntilPlaying()) yield return x;
         GD.Print($"world: {_game.World}");
+        Harness.Spare(_game, "the way to the moon and its ground are the subject here, not the body: the Skiff's seat is open, and a moon without air can stand at -149 °C");
 
         TheSystem();
         Light();
@@ -525,7 +526,7 @@ public partial class MoonTest : Node
         GD.Print("-- landing --");
         Vessel v = _skiff;
         SurfaceZone surface = _game.Zone;
-        Vector3 pad = OrbitTest.FlatSpot(surface, v.Body.InParentPosition.ToGodot(), 40f);
+        Vector3 pad = _drive.Harness.Pad(v.Body.InParentPosition.ToGodot(), 40f);
         float hurtBefore = v.Body.Damage;
         int t = 0;
         foreach (int x in _drive.Harness.Land(v, pad, () =>
