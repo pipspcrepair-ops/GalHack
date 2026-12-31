@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// where the eye has been.</item>
 /// </list>
 /// --variants=a|b|...: the whole measure once for each, each a list of shadow settings over the player's (filter=0-5,
-/// atlas=N, bits=16|32, blur=X, nbias=X, bias=X, pancake=X); the GPU's time a frame is printed with each. Frames go to --out-dir (user://edges),
+/// atlas=N, bits=16|32, blur=X, nbias=X, bias=X, pancake=X, split=M: ShadowVary); the GPU's time a frame is printed with each. Frames go to --out-dir (user://edges),
 /// with a close-up of the same busiest patch in every variant.
 /// </summary>
 public partial class PopRoute
@@ -57,38 +57,18 @@ public partial class PopRoute
         var figure = _game.Figure.FindChildren("*", nameof(GeometryInstance3D), true, false).Cast<GeometryInstance3D>().ToDictionary(g => g, g => g.CastShadow);
         foreach (GeometryInstance3D g in figure.Keys) g.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         Vector3 trees = Densest(start); // once: every variant from the same eye
-        foreach (string variant in _args.GetValueOrDefault("variants", "as set").Split('|'))
+        float slack = zone.Sky.Sun.ShadowBias;
+        foreach (string variant in _args.GetValueOrDefault("variants", "as set").Split('|', '/'))
         {
+            zone.Sky.Sun.ShadowBias = slack; // (no setting puts it back)
             _game.ApplySettings();
-            Vary(variant);
+            ShadowVary.Apply(_game, variant);
             foreach (int x in EdgeViews(start, rough, trees, variant, dir)) yield return x;
         }
         foreach (var (g, cast) in figure) if (IsInstanceValid(g)) g.CastShadow = cast;
         zone.Game.ClockScale = 1;
         _game.FixedCamera = null;
         foreach (CanvasLayer l in layers) l.Visible = true;
-    }
-
-    /// <summary>A variant's shadow settings over the player's.</summary>
-    void Vary(string variant)
-    {
-        DirectionalLight3D sun = _game.Zone.Sky.Sun;
-        foreach (string part in variant.Split(','))
-        {
-            string[] kv = part.Split('=');
-            if (kv.Length != 2) continue;
-            float v = float.Parse(kv[1], CultureInfo.InvariantCulture);
-            switch (kv[0].Trim())
-            {
-                case "filter": RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)(int)v); break;
-                case "atlas": RenderingServer.DirectionalShadowAtlasSetSize((int)v, true); break;
-                case "bits": RenderingServer.DirectionalShadowAtlasSetSize(SunShadows.For(_game.Settings.Shadows).SunAtlas, v < 24f); break;
-                case "blur": sun.ShadowBlur = v; break;
-                case "nbias": sun.ShadowNormalBias = v; break;
-                case "bias": sun.ShadowBias = v; break;
-                case "pancake": sun.DirectionalShadowPancakeSize = v; break;
-            }
-        }
     }
 
     IEnumerable<int> EdgeViews(Vector3 start, Vector3 rough, Vector3 trees, string variant, string dir)
