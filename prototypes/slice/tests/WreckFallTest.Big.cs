@@ -26,10 +26,12 @@ public partial class WreckFallTest
 {
     /// <summary>
     /// The most the world's own tick may take while a big wreck falls, the first look at the land under it with it, ms: twice what it was measured to (29 Dec, 3.9 to 5.4: a square of the land read,
-    /// its own collision built a chunk a tick, and at the end the engine's putting it down for good). Not the tick it strikes in: what a crash breaks off a hull that big takes a tenth of a second, on
-    /// ground that collides too.
+    /// its own collision built a chunk a tick, and at the end the engine's putting it down for good). Not those it strikes and comes apart in (<see cref="MostStrike"/>).
     /// </summary>
     const double MostTick = 10;
+
+    /// <summary>The most one tick of its strike may take, ms, and of those it comes apart in after it (<see cref="Vessel.Part"/>): a frame at 60 a second (DESIGN.md, the frame budget). In one tick it was 108 to 140.</summary>
+    const double MostStrike = 16.7;
 
     /// <summary>And the middle one of its ticks, ms: a slow walk of the hull shows in every one of them, and in the worst no more than that (measured 0.3 to 0.5; 62 with every corner looked at each tick).</summary>
     const double MostMiddle = 1;
@@ -56,19 +58,31 @@ public partial class WreckFallTest
         Vessel v = Loose(plan, pad + Vector3.Up * 150f, MathX.Yaw(Turned)); // (its decks level: something is set down on them after)
         int blocks = v.Structure.Count;
         ticks.Clear();
-        var crash = new HashSet<int>();
-        void Crash(ImpactInfo i) { if (i.Body == v.Body && i.Other == null) crash.Add(ticks.Count); }
+        var crash = new SortedSet<int>(); // (the tick of each blow, and those what it broke off goes in)
+        int blows = 0;
+        void Crash(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && crash.Add(ticks.Count)) blows++; }
         Zone.Physics.Impact += Crash;
-        for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
-        yield return 0;
+        for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++)
+        {
+            yield return 0;
+            if (v.Parting) crash.Add(ticks.Count);
+        }
+        for (int t = 0; t < 10; t++)
+        {
+            yield return 0;
+            if (v.Parting) crash.Add(ticks.Count);
+        }
         Zone.Physics.Impact -= Crash;
-        double crashed = ticks.Take(crash);
-        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}; the crash itself {crashed:F1}";
+        int broke = Zone.Vessels.Count(o => o != v && o.Structure.Name.StartsWith(v.Structure.Name + " wreck "));
+        List<double> strike = ticks.Take(crash);
+        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}";
         double worst = ticks.Worst, middle = ticks.Middle;
         bool held = Zone.Held.Contains(v.Body);
         float clear = -v.DepthBelow();
         GD.Print($"  (the world's own tick, nothing falling: {quiet}; while it fell: {fell})");
         Check(held && crash.Count > 0 && MathF.Abs(clear) < 0.1f && worst < MostTick && middle < MostMiddle, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, and the middle one of them {MostMiddle:F0}, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
+
+        Check(blows > 0 && broke > 0 && strike.All(ms => ms < MostStrike), $"and none it strikes or comes apart in takes more than a frame, {MostStrike} ms ({blows} blows; {string.Join(" ", strike.Select(ms => $"{ms:F1}"))} ms; {broke} pieces off it, {v.Structure.Count} blocks left)");
 
         // Small pieces come to rest on it as it lies held.
         var pieces = new List<Vessel>();

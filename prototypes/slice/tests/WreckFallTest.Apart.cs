@@ -191,17 +191,31 @@ public partial class WreckFallTest
         var before = Zone.Vessels.ToHashSet();
         var off = new Dictionary<Vessel, (N.Vector3 At, float Into)>();
         foreach (int x in LinksShot(v)) yield return x;
-        float deepest = 0f, most = 0f;
+        float deepest = 0f, own = 0f, most = 0f;
+        int carried = 0;
+        var free = new HashSet<Vessel>(); // (what no other piece has carried yet)
         for (int t = 0; t < 60 * 6; t++)
         {
-            foreach (Vessel p in Zone.Vessels.Where(o => before.Add(o)).ToList()) off[p] = (p.Body.InParentPosition, Into(p));
+            foreach (Vessel p in Zone.Vessels.Where(o => before.Add(o) && o.Structure.Name.StartsWith(v.Structure.Name + " wreck ")).ToList())
+            {
+                off[p] = (p.Body.InParentPosition, Into(p));
+                free.Add(p);
+            }
             yield return 0;
-            foreach (Vessel p in off.Keys) deepest = MathF.Max(deepest, Into(p));
+            carried += free.RemoveWhere(p => p.Body.Frame != null);
+            foreach (Vessel p in off.Keys)
+            {
+                float into = Into(p);
+                deepest = MathF.Max(deepest, into);
+                if (free.Contains(p)) own = MathF.Max(own, into);
+            }
             if (t == 30) most = off.Keys.Max(p => p.Body.InParentVelocity.Length());
         }
         float lies = off.Keys.Max(Into);
-        Check(off.Count == Towers && deepest < was + 0.1f && lies < 0.05f,
-            $"what lay on the ground as it broke off lies on it still, and never goes into it ({off.Count} pieces, {off.Values.Max(o => o.Into):F2} m in as they got a body, {deepest:F2} at the deepest and {lies:F2} after 6 s, {was:F2} as they stood; the fastest at {most:F1} m/s half a second on)");
+        Check(off.Count == Towers && off.Values.Max(o => o.Into) < was + 0.05f && own < was + 0.1f,
+            $"what lay on the ground as it broke off lies on it as it gets a body, and stays on it while nothing else carries it ({off.Count} pieces, {off.Values.Max(o => o.Into):F2} m in as they got a body and {own:F2} at the deepest after, {was:F2} as they stood; {carried} carried by another later)");
+        Check(deepest < was + 0.1f && lies < 0.05f,
+            $"nor does any sink into it later, carried by the piece beside it or not ({deepest:F2} m at the deepest and {lies:F2} after 6 s, {was:F2} as they stood; the fastest at {most:F1} m/s half a second on)");
         foreach (int x in Pictured(v, pad, "apart", pad + Vector3.Up * 3f, new Vector3(0f, 16f, 34f))) yield return x;
         foreach (Vessel p in off.Keys.Append(v)) Zone.Remove(p);
         yield return 0;
