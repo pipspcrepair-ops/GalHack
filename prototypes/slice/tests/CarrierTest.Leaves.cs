@@ -157,16 +157,16 @@ public partial class CarrierTest
         if (only.Contains("both")) foreach (int x in Both()) yield return x;
         if (only.Contains("roof")) foreach (int x in Roof()) yield return x;
 
-        // Out of the mouth under way: along, across and up, slow and fast.
+        // Out of the mouth under way: along, across and up, slow and fast. (Down before up: from high ground, 374 m on barren 6037474946022413310, it climbed on out of the world.)
         if (only.Contains("way"))
         {
             PutIn(a, _carrier, 0.5f * _lane);
             PutIn(b, _carrier, -0.5f * _lane);
             foreach (int x in Watch(1f)) yield return x;
-            _carrier.Controller.Place(_carrier.Body, _carrier.Body.WorldPosition + N.Vector3.UnitY * 450f, MathX.Heading(_carrier.Body.WorldRotation));
+            _carrier.Controller.Place(_carrier.Body, _carrier.Body.WorldPosition + N.Vector3.UnitY * MathF.Min(450f, Zone.Physics.Zone.Ceiling - _carrier.Body.WorldPosition.Y - 60f), MathX.Heading(_carrier.Body.WorldRotation));
             _carrier.Binding.Teleport();
             GD.Print($"  (set-up: the carrier put {_carrier.Body.WorldPosition.Y - _site.Y:F0} m up, with what is in it: {a.Body.Frame?.Label ?? "NOT ITS"}, {b.Body.Frame?.Label ?? "NOT ITS"})");
-            foreach (var (how, way, speed) in new[] { ("ahead", new N.Vector3(0f, 0f, -60f), 4f), ("ahead", new N.Vector3(0f, 0f, -60f), 15f), ("astern", new N.Vector3(0f, 0f, 60f), 4f), ("sideways", new N.Vector3(60f, 0f, 0f), 4f), ("up", new N.Vector3(0f, 20f, 0f), 4f), ("down", new N.Vector3(0f, -20f, 0f), 4f) })
+            foreach (var (how, way, speed) in new[] { ("ahead", new N.Vector3(0f, 0f, -60f), 4f), ("ahead", new N.Vector3(0f, 0f, -60f), 15f), ("astern", new N.Vector3(0f, 0f, 60f), 4f), ("sideways", new N.Vector3(60f, 0f, 0f), 4f), ("down", new N.Vector3(0f, -20f, 0f), 4f), ("up", new N.Vector3(0f, 20f, 0f), 4f) })
             {
                 void Keep() => _carrier.Body.InParentVelocity = Riding.DirectionToWorld(_carrier.Body, way); // (set-up: it goes so, whatever its jets give)
                 Keep();
