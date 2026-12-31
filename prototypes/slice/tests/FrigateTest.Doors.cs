@@ -97,6 +97,21 @@ public partial class FrigateTest
         }
     }
 
+    /// <summary>The bay's stern wall: what stands beside its doors, opened from the floor, and the small door beside the lift walked through both ways.</summary>
+    IEnumerable<int> BayWalk()
+    {
+        _game.Mode = GameMode.Survival;
+        for (int i = 0; i < 600 && Leaking().Count > 0; i++) yield return 0;
+        var way = new List<(string To, Int3 At, Int3? Look, bool Press)>
+        {
+            ("before the chest", new(17, 2, -10), new(17, 2, -9), true), ("before the small door", new(15, 2, -10), null, false), ("into the boarding hall", new(15, 2, -6), null, false),
+            ("out by the chest's side", new(16, 2, -10), new(17, 2, -9), true), ("in once more", new(16, 2, -6), null, false), ("and out", new(15, 2, -11), null, false),
+        };
+        foreach (int x in Walk(new Int3(17, 2, -12), way, "the bay's small door")) yield return x;
+        way = [("the lower container", new(-11, 2, -9), new(-13, 2, -9), true), ("the upper container", new(-11, 2, -9), new(-13, 3, -9), true), ("before the board", new(-11, 2, -11), null, false)];
+        foreach (int x in Walk(new Int3(-11, 2, -12), way, "the bay's containers")) yield return x;
+    }
+
     IEnumerable<int> Walk(Int3 from, List<(string To, Int3 At, Int3? Look, bool Press)> way, string where)
     {
         var stops = new List<string>();
@@ -112,6 +127,7 @@ public partial class FrigateTest
             if (press) foreach (int x in _drive.Tap(Key.E)) yield return x;
             foreach (int x in _drive.Wait(10)) yield return x;
             GD.Print($"  WALK {where}, {to}: at {at}, looking at {thing} {u}: \"{prompt}\"{(press ? $"; opened {_game.Opened?.Title ?? "nothing"}" : "")}");
+            if (press && _shots != null) _game.GetViewport().GetTexture().GetImage().SavePng($"{_shots}/{where.Replace(' ', '-')}-{to.Replace(' ', '-')}.png");
             if (_game.Opened != null) foreach (int x in _drive.Tap(Key.Escape)) yield return x;
             foreach (int x in _drive.Wait(10)) yield return x;
         }
