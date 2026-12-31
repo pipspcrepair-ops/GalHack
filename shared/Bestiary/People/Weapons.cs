@@ -3,7 +3,7 @@ using System;
 namespace Wildlife;
 
 /// <summary>How a carried thing is held: the rig's hold for each.</summary>
-public enum HoldKind { None, LongGun, Pistol, Spear, Bow, Blade, Palm }
+public enum HoldKind { None, LongGun, Pistol, Spear, Bow, Blade, Palm, Tool, Hip }
 
 /// <summary>
 /// What people fight with, by the world's tech era: low worlds have spears, bows, crossbows,
@@ -18,11 +18,16 @@ public static class Weapons
         "break-launcher" or "shoulder-tube" or "stage-rifle" or "fork-gun" or "bend-rounds" or "pressure-thrower" or "wormspitter" or "hornet-hive" => HoldKind.LongGun, // (no townsperson is given one of these: a sleeper or a looter has it, by its item)
         "prox-mine" => HoldKind.Palm,
         "pistol" or "energy_pistol" => HoldKind.Pistol,
+        Tool => HoldKind.Tool,
+        "mining-drill" or "plasma-drill" or GunHolds.HeavyDrill => HoldKind.Hip, // (a sleeper's, by their items' names)
         "spear" => HoldKind.Spear,
         "bow" => HoldKind.Bow,
         "club" or "machete" => HoldKind.Blade,
         _ => HoldKind.None,
     };
+
+    /// <summary>What a sleeper with any hand tool is said to carry: held in one hand by its grip, as a pistol is.</summary>
+    public const string Tool = "tool";
 
     public static bool Armed(string prop) => HoldOf(prop) != HoldKind.None;
     /// <summary>Shoots: raised and held on a target rather than swung.</summary>

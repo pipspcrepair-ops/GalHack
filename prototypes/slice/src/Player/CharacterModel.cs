@@ -21,6 +21,13 @@ public struct SleeperMotion
     public SitPose Sit;
     /// <summary>The view's pitch, radians (pointing).</summary>
     public float Pitch;
+    /// <summary>What is in the hands, the weapon's row if it is one, and where it is aimed while it is up, in the figure's frame.</summary>
+    public HeldSight Holds;
+    public GalHack.Arms.WeaponDef Weapon;
+    public Vector3 HeldAt;
+    /// <summary>How far it is from its middle to what stands before it, m (0: nobody looked), what stands close beside it, and how high a roof is over its feet, m (0: none near).</summary>
+    public float Room, Roof;
+    public Beside Beside;
 }
 
 /// <summary>
@@ -54,7 +61,7 @@ public static class CharacterModel
             Sex = Sex.Male, Stage = LifeStage.Adult, Age = 35f, Role = PersonRole.Worker, Folk = new Folk(),
             Height = 1.8f, Build = 0.5f, Padding = 1.15f, Dress = "suit",
             Skin = new Color("c99a74"), Hair = new Color("3a2a1e"), Cloth = new Color("e85d04"), Trim = new Color("ece3c8"),
-            Leather = new Color("2b2d42"), Metal = new Color("ece3c8"),
+            Leather = new Color("2b2d42"), Metal = new Color("ece3c8"), AnyWeapon = true,
         };
         f.Wear.Add("backpack");
         if (helmet) f.Wear.Add("suit_helmet");
@@ -83,6 +90,12 @@ public static class CharacterModel
         public PersonView View;
         public bool Helmet, Own;
         public float Walked, Crouch, Seat, Air, Flown, Clock;
+        /// <summary>What it holds (null: nothing), by which item, as which weapon; how far that is up, 0 to 1, and what it was last aimed at.</summary>
+        public HeldModel Held;
+        public string Item;
+        public GalHack.Arms.WeaponDef Weapon;
+        public float Up;
+        public Vector3 Aim;
     }
 
     static readonly ConditionalWeakTable<Node3D, Body> Bodies = new();
@@ -110,7 +123,8 @@ public static class CharacterModel
     {
         var rig = new HumanRig(helmet ? Helmeted : Sleeper);
         if (b.Rig != null && b.Rig.Pose.Length == rig.Pose.Length) Array.Copy(b.Rig.Pose, rig.Pose, rig.Pose.Length);
-        b.View?.Free();
+        Transform3D held = b.Held?.Holder.Transform ?? default;
+        b.View?.Free(); // (and what it held with it)
         (b.Rig, b.Helmet) = (rig, helmet);
         b.View = new PersonView { Name = "Drawn" };
         root.AddChild(b.View);
@@ -118,8 +132,50 @@ public static class CharacterModel
         int head = rig.Layout.Pieces.FindIndex(p => p.Name == "head");
         for (int i = 0; i < rig.Layout.Pieces.Count && b.Own; i++)
             if (b.View.Part(i) is MeshInstance3D part) part.Layers = 1u << ((i == head ? HeadLayer : BodyLayer) - 1);
+        // (Drawn anew, it still holds what it held.)
+        (string item, b.Item, b.Held) = (b.Item, null, null);
+        Take(b, item, b.Weapon);
+        if (b.Held != null) b.Held.Holder.Transform = held;
         b.View.Sync();
     }
+
+    /// <summary>
+    /// Puts this in the figure's hand instead of what it held (null: nothing). Its model is hung once, on the body as it is, which draws
+    /// nothing anew; every frame after only moves it.
+    /// </summary>
+    static void Take(Body b, string item, GalHack.Arms.WeaponDef weapon)
+    {
+        if (item == b.Item) return;
+        b.Held?.Holder.Free();
+        (b.Item, b.Weapon) = (item, weapon);
+        b.Held = item == null ? null : HeldModel.Hang(b.View, item, weapon);
+        b.Rig.Carry(b.Held?.Prop ?? "");
+        Taken++;
+        if (b.Held == null || !b.Own) return;
+        foreach (Node n in b.Held.Holder.FindChildren("*", nameof(MeshInstance3D), owned: false)) ((MeshInstance3D)n).Layers = 1u << (BodyLayer - 1);
+    }
+
+    /// <summary>How many times a figure's hand has taken up or put down something (tests: never when nothing changed).</summary>
+    public static int Taken { get; private set; }
+
+    /// <summary>What a figure is drawn holding, or null.</summary>
+    public static HeldModel HeldOf(Node3D figure) => figure != null && Bodies.TryGetValue(figure, out Body b) ? b.Held : null;
+
+    /// <summary>The rig a figure is posed on (tests).</summary>
+    public static HumanRig RigOf(Node3D figure) => Bodies.TryGetValue(figure, out Body b) ? b.Rig : null;
+
+    /// <summary>A figure's clock put on to where its slow sway is this far round (<see cref="HumanRig.SwayAt"/>), rather than waited for (tests).</summary>
+    public static void SwayTo(Node3D figure, float round)
+    {
+        if (Bodies.TryGetValue(figure, out Body b)) b.Clock = b.Rig.SwayAt(b.Clock, round);
+    }
+
+    /// <summary>Where a figure's piece of this name is drawn, in the figure's frame (tests).</summary>
+    public static Transform3D? DrawnAt(Node3D figure, string piece) =>
+        Bodies.TryGetValue(figure, out Body b) && b.Rig.Layout.Pieces.FindIndex(p => p.Name == piece) is >= 0 and int i && b.View.Drawn != null ? b.View.Drawn[i] : null;
+
+    /// <summary>How long what is held takes up to where it is aimed, and down again, s.</summary>
+    const float RaiseSeconds = 0.12f, LowerSeconds = 0.35f;
 
     /// <summary>Puts the helmet on the figure or takes it off (<paramref name="open"/>: off).</summary>
     public static void SetHelmet(Node3D figure, bool open)
@@ -199,6 +255,12 @@ public static class CharacterModel
         // In a chair the hips go onto its seat (the rig sits them at the lower leg's height over the feet); the feet below.
         if (m.Seated) lift += Sitter.Lift(f, m.SeatDrop, m.Sit.Rise) * b.Seat;
         Vector3 aim = new Vector3(0f, 1.45f, 0f) + new Vector3(0f, MathF.Sin(m.Pitch), -MathF.Cos(m.Pitch)) * 5f;
+        // What is in the hand: up as the trigger is pressed, down a while after it is let go.
+        Take(b, m.Holds.Item, m.Weapon);
+        if (m.Holds.Up) b.Aim = m.HeldAt;
+        float wantUp = m.Holds.Up ? 1f : 0f;
+        b.Up = b.Held == null ? 0f : eased ? Mathf.MoveToward(b.Up, wantUp, dt / (m.Holds.Up ? RaiseSeconds : LowerSeconds)) : wantUp;
+        bool rungs = m.Ladder, armed = b.Held != null, draws = armed && b.Rig.Draws; // (a bow drawn on a ladder has both hands; after it they go back to the rungs)
         b.Rig.Drive(new Gesture
         {
             Feet = Vector3.Up * lift,
@@ -206,7 +268,18 @@ public static class CharacterModel
             Walked = b.Walked,
             Crouch = MathF.Max(b.Crouch, b.Air),
             Sit = b.Seat,
-            Reach = m.Ladder ? 0.85f : 0f,
+            Reach = rungs && !armed ? 0.85f : 0f,
+            Aim = Mathf.SmoothStep(0f, 1f, b.Up),
+            AimAt = b.Up > 0f ? b.Aim : null,
+            Out = armed,
+            Loosed = m.Holds.Empty,
+            OneAway = rungs && !draws ? 1f : 0f,
+            Short = 1f - figure.Scale.Y,
+            Room = m.Room,
+            Beside = m.Beside,
+            Roof = m.Roof,
+            Long = b.Held?.Long(f) ?? 0f,
+            Behind = b.Held?.Behind(f) ?? 0f,
             Act = act,
             ActAmount = w,
             ActAt = aim,
@@ -228,7 +301,7 @@ public static class CharacterModel
         else if (m.Ladder)
         {
             float c = MathF.Tau * b.Walked / (f.LegLength * 1.36f);
-            Grip(b, new Vector3(-0.2f, 1.62f + 0.16f * MathF.Sin(c), -0.38f), new Vector3(0.2f, 1.62f - 0.16f * MathF.Sin(c), -0.38f));
+            Grip(b, new Vector3(-0.2f, 1.62f + 0.16f * MathF.Sin(c), -0.38f), new Vector3(0.2f, 1.62f - 0.16f * MathF.Sin(c), -0.38f), !armed ? Both : draws ? Neither : 1 - b.Rig.CarriedBy);
         }
         else if (b.Flown > 0.01f && foot0 >= 0 && foot1 >= 0)
         {
@@ -239,6 +312,11 @@ public static class CharacterModel
                 : (new Vector3(-0.2f, 0.08f, -0.06f), new Vector3(0.2f, 0.14f, 0.1f));
             Vector3 down = Vector3.Up * f.Ankle;
             Stand(b, f, (b.Rig.Pose[foot0].Origin - down).Lerp(l, b.Flown), (b.Rig.Pose[foot1].Origin - down).Lerp(r, b.Flown));
+        }
+        if (armed)
+        {
+            b.Held.At(b.Rig.CarriedAt, f);
+            b.Held.Work(m.Holds, dt);
         }
         b.View.Sync();
     }
@@ -258,12 +336,14 @@ public static class CharacterModel
         }
     }
 
-    /// <summary>Re-reaches both arms from their shoulders to two hand holds, in the figure's frame.</summary>
-    static void Grip(Body b, Vector3 left, Vector3 right)
+    /// <summary>Re-reaches both arms from their shoulders to two hand holds, in the figure's frame; or one alone (0 left, 1 right), the other holding something else.</summary>
+    const int Both = -1, Neither = 2;
+
+    static void Grip(Body b, Vector3 left, Vector3 right, int one)
     {
         Basis torso = b.Rig.Pose[b.Rig.Layout.Pieces.FindIndex(p => p.Name == "body")].Basis;
         for (int i = 0; i < 2; i++)
-            Sitter.Reach(b.Rig, i, i == 0 ? left : right, (torso.Z * 0.4f + Vector3.Down * 0.6f + torso.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized());
+            if (one == Both || i == one) Sitter.Reach(b.Rig, i, i == 0 ? left : right, (torso.Z * 0.4f + Vector3.Down * 0.6f + torso.X * (i == 0 ? -1f : 1f) * 0.5f).Normalized());
     }
 
     /// <summary>Re-reaches both legs from their hips to two footholds, in the figure's frame.</summary>

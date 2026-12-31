@@ -92,10 +92,13 @@ public sealed class Clip
     public static bool IsBow(WeaponDef def) => def.Item == Weapons.ItemOf("bow");
 
     /// <summary>Where a weapon's model goes in the prop frame of someone this size: along it, or a bow upright with its string toward them (the rig's: limbs along Y, string side -Z).</summary>
-    public static Transform3D InProp(WeaponDef def, Figure f)
+    public static Transform3D InProp(WeaponDef def, Figure f) => InProp(def, f.Prop, f);
+
+    /// <summary>The same for what is carried under this name by a body whose own <see cref="Figure.Prop"/> it isn't (a sleeper's; null: a tool).</summary>
+    public static Transform3D InProp(WeaponDef def, string prop, Figure f)
     {
         float size = HumanBody.ArmScale(f);
-        return new((IsBow(def) ? new Basis(Vector3.Up, MathF.PI) : GunInProp).Scaled(Vector3.One * size),
-            Weapons.HoldOf(f.Prop) == HoldKind.LongGun ? Vector3.Forward * GunHolds.Low * size : Vector3.Zero);
+        return new((def != null && IsBow(def) ? new Basis(Vector3.Up, MathF.PI) : GunInProp).Scaled(Vector3.One * size),
+            Weapons.HoldOf(prop) == HoldKind.LongGun ? Vector3.Forward * GunHolds.Low * size : Vector3.Zero);
     }
 }

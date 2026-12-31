@@ -24,6 +24,8 @@ public sealed class CrouchRig
     /// <summary>Z of the passage's near mouth and its far end (walking toward -Z).</summary>
     public readonly float Near, Far;
 
+    readonly System.Collections.Generic.List<Node> _blocks = new();
+
     CrouchRig(float top, Vector3 start, float near, float far)
     {
         Top = top;
@@ -52,6 +54,7 @@ public sealed class CrouchRig
             body.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = size } });
             body.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, MaterialOverride = look });
             game.Zone.AddChild(body);
+            rig._blocks.Add(body);
         }
 
         // The pad is a test prop set down on the land: clear what stands on its footprint (plants,
@@ -80,5 +83,12 @@ public sealed class CrouchRig
         // A stripe along the lintel's lower edge, so the gap reads from a distance.
         Block("CrouchStripe", new Vector3(x, top + Gap + 0.1f, rig.Near + 0.02f), new Vector3(Width, 0.2f, 0.05f), stripe);
         return rig;
+    }
+
+    /// <summary>Takes the pad and the bulkhead away again: the next one may be built where they stood.</summary>
+    public void Clear()
+    {
+        foreach (Node block in _blocks) block.QueueFree();
+        _blocks.Clear();
     }
 }

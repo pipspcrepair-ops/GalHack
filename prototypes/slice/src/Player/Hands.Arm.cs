@@ -53,7 +53,11 @@ public partial class Hands
         if (_fore == null)
         {
             if (!on) return;
-            foreach (MeshInstance3D m in new[] { _fore = GunHands.ArmPart("fore", Own), _upper = GunHands.ArmPart("upper", Own), _side = GunHands.ArmPart("side", Own) }) AddChild(m);
+            foreach (MeshInstance3D m in new[] { _fore = GunHands.ArmPart("fore", Own), _upper = GunHands.ArmPart("upper", Own), _side = GunHands.ArmPart("side", Own) })
+            {
+                m.Layers = 1u << (Layer - 1);
+                AddChild(m);
+            }
         }
         _fore.Visible = _upper.Visible = on;
         _side.Visible = on && t > 0f;
