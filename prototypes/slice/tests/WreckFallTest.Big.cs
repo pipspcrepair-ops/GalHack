@@ -279,17 +279,17 @@ public partial class WreckFallTest
         yield return 0;
     }
 
-    /// <summary>The sleeper stood so far from a spot, on dry ground, and no ground solid at the spot.</summary>
+    /// <summary>The sleeper stood so far from a spot or further (an island may have sea all round it there), on dry ground, and no ground solid at the spot.</summary>
     IEnumerable<int> Off(Vector3 at, float off)
     {
         Vector3? stand = null;
-        for (int k = 0; k < 24 && stand == null; k++)
+        for (int k = 0; k < 24 * 7 && stand == null; k++)
         {
-            Vector3 p = at + Vector3.Back.Rotated(Vector3.Up, k * MathF.Tau / 24f) * off;
+            Vector3 p = at + Vector3.Back.Rotated(Vector3.Up, k * MathF.Tau / 24f) * (off * (1f + k / 24 * 0.5f));
             p = Zone.Grounds.NaturalAt(p.X, p.Z);
             if (Zone.Water?.LiquidAt(p.X, p.Z, out _) != true) stand = p;
         }
-        if (stand is not { } from) throw new InvalidOperationException($"SET-UP MISS: no dry ground {off:F0} m from {at}");
+        if (stand is not { } from) throw new InvalidOperationException($"SET-UP MISS: no dry ground {off:F0} to {off * 4f:F0} m from {at}");
         _game.Survivor.PlaceOutside((from + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
         for (int t = 0; t < 60 * 30 && Zone.Streamer.CollidesAt(at); t++) yield return 0;
