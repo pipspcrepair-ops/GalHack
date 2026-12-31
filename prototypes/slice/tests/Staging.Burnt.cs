@@ -13,8 +13,8 @@ public sealed partial class Staging
 {
     /// <summary>
     /// How a crater's burnt floor and thrown spoil have faded (--view=burnt --out=DIR; start the world with --fall orbital_bombardment and
-    /// --layer age.long for old craters, age.recent for fresh ones): the biggest dry craters of the world's wars that still have some dead ground
-    /// left (--most=1.2: ending on the crater itself), each from 12 m over its rim, from 90 m up, and on the World map. The same ones on the same seed, before and after a change to the ground's colours.
+    /// --layer age.century for old craters, age.recent for fresh ones): the biggest dry craters of the world's wars that still have some dead ground
+    /// left (--most=0.5: burnt no more than half as hard as when fresh), each from 12 m over its rim, from 90 m up, and on the World map. The same ones on the same seed, before and after a change to the ground's colours.
     /// </summary>
     IEnumerable<int> BurntView()
     {
@@ -25,11 +25,11 @@ public sealed partial class Staging
         System.IO.Directory.CreateDirectory(dir);
         double W = world.Width, H = world.Height;
         float High(float x, float z) => world.Terrain.Natural(Mathx.WrapX(x, W), Mathx.Wrap(z, H));
-        float most = (float)Num("most", 99); // (how far out, by its own radius, its dead ground may still reach: under 1.2 it ends on the crater itself)
+        float most = (float)Num("most", 99); // (how hard its floor may still be burnt, 1 as when fresh)
         // (In daylight latitudes, off the water; no other crater's middle inside it.)
-        var picks = world.Blasts.Where(s => s.Bowl && !s.Site && s.Faded > s.Crater * 0.3f && s.Faded < s.Crater * most && Math.Abs(s.Z - H / 2) < H * 0.3 && !world.Map.Has(world.Map.CellAt(s.X, s.Z), CellFlags.Water))
+        var picks = world.Blasts.Where(s => s.Bowl && !s.Site && s.Burnt > 0.03f && s.Burnt <= most && Math.Abs(s.Z - H / 2) < H * 0.3 && !world.Map.Has(world.Map.CellAt(s.X, s.Z), CellFlags.Water))
             .OrderByDescending(s => s.Crater).Take(2).ToList();
-        GD.Print($"BURNT {_game.World}: age {world.Reading.Age:F2}, {world.Blasts.Count(s => s.Bowl)} craters, {picks.Count} picked");
+        GD.Print($"BURNT {_game.World}: age {world.Reading.Age:F2}, {world.Blasts.Count(s => s.Bowl)} craters, {picks.Count} picked; how burnt, by tenths: {string.Join(' ', Enumerable.Range(0, 11).Select(t => world.Blasts.Count(s => s.Bowl && (int)(s.Burnt * 10f) == t)))}");
         for (int k = 0; k < picks.Count; k++)
         {
             Strike s = picks[k];
