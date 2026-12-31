@@ -178,6 +178,16 @@ public sealed partial class Vessel
         }
         if (_parts.Count == 0) return float.MinValue;
         Ground.Bound high = _under = ground.Over(lo.X, lo.Z, hi.X, hi.Z, _under);
+        // Far up yet, over land nobody has read: some of that is read now, and none of its corners is asked for.
+        int none = 0;
+        bool unread = false;
+        foreach (var (_, low, top) in _parts)
+            if (unread = high.ReadSome(low.X, low.Z, top.X, top.Z, ref none)) break;
+        if (unread && lo.Y - ground.Rough(lo.X, lo.Z, hi.X, hi.Z) > within)
+        {
+            foreach (var (_, low, top) in _parts) high.ReadSome(low.X, low.Z, top.X, top.Z, ref ahead);
+            return float.MinValue;
+        }
         // What it comes down on in the next moments is made ahead: made as it strikes, each chunk of the land held that tick for a millisecond.
         int make = MadeATick;
         bool soon = false;
@@ -207,15 +217,6 @@ public sealed partial class Vessel
         {
             int square = _in[i] = high.Square(_at[i].X, _at[i].Z);
             lowest[square] = MathF.Min(lowest[square], _at[i].Y);
-        }
-        int unread = -1;
-        for (int i = 0; i < lowest.Length && unread < 0; i++)
-            if (lowest[i] < float.PositiveInfinity && !high.Read(i)) unread = i;
-        if (unread >= 0 && lo.Y - ground.Rough(lo.X, lo.Z, hi.X, hi.Z) > within)
-        {
-            for (; unread < lowest.Length && ahead > 0; unread++)
-                if (lowest[unread] < float.PositiveInfinity && !high.Read(unread)) (_, ahead) = (high.Most(unread), ahead - 1);
-            return float.MinValue;
         }
         // From here on, how low a corner over each has to be for the land to reach it.
         bool any = false;

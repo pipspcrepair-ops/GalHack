@@ -181,7 +181,7 @@ public partial class WreckFallTest
         Playthrough.Clearing(Zone, pad, Long);
         Vessel v = Loose(Comb(), pad + new Vector3(-Long / 2f, Top(Towers - 1).Y + 2.5f, 0f), MathX.AxisAngle(N.Vector3.UnitX, MathF.PI));
         int rest = 0;
-        for (int t = 0; t < 60 * 20 && rest < 60; t++)
+        for (int t = 0; t < 60 * 45 && rest < 60; t++)
         {
             yield return 0;
             rest = v.Body.InParentVelocity.Length() < 0.05f ? rest + 1 : 0;

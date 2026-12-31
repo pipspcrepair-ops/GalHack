@@ -250,6 +250,22 @@ public sealed class Ground
             return false;
         }
 
+        /// <summary>Reads what nobody has read of its squares under a rectangle within it: so many of them now, and that is left what remains. Whether there were any.</summary>
+        public bool ReadSome(float x0, float z0, float x1, float z1, ref int most)
+        {
+            bool any = false;
+            for (int z = Of(z0) - _z; z <= Of(z1) - _z; z++)
+                for (int x = Of(x0) - _x; x <= Of(x1) - _x; x++)
+                {
+                    if (Read(x + _across * z)) continue;
+                    any = true;
+                    if (most <= 0) return true;
+                    Most(x + _across * z);
+                    most--;
+                }
+            return any;
+        }
+
         public float At(float x, float z)
         {
             int sx = Of(x), sz = Of(z), i = sx - _x + _across * (sz - _z), k = (int)MathF.Floor(x - 0.5f) - sx * S + 1 + P * ((int)MathF.Floor(z - 0.5f) - sz * S + 1);
