@@ -45,7 +45,7 @@ plate "shaft" 9 3 -8 +z lift
 noboard H
 noboard F                                       # nothing in its place
 hang C -3 3 -8 +z "< hangar workshop" "command lift >blue"
-hang A 16 3 -8 +z "<orange command medical"     # in from the airlock
+hang A 17 3 -8 +z "<orange command medical"     # in from the airlock
 
 # deck 2: the corridor's slopes leave one row
 plate "Medbay" -14 8 -4 -z medical
