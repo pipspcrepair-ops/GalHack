@@ -1021,3 +1021,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To Planning (31 Dec), told the long gear's stiff foot sits on a bump like a plank and that a jointed foot would be drawn beside it: "I'd change the look of the feet pads on the gears themselves. Would it not be better to have gripping claws? Visually more interesting"
 - To Planning (31 Dec), told what the claws would take (lying flat on decks, folding away, a ground check for each toe): "Well, we do have a lot of landing on rough ground, parking on uneven surfaces of ruins and ships, it's worth the effort."
 - To Planning (31 Dec), next, on the landing legs: "Even long legs are fine."
+- To Planning (31 Dec), on the landing gear's claws: "Yeah totally would like gears that grip. Ot would help the games visual identity quite a bit, I feet. Ships coming into land with their legs stretching out like birds of prey coming into land"
