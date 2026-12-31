@@ -7,6 +7,9 @@
     <!-- Terrain streaming, structure meshing and creature rigs are tight numeric loops; the
          editor's Debug build would run them several times slower. -->
     <Optimize>true</Optimize>
+    <!-- A method with a loop is compiled once, in full, never again in the middle of a tick (src/Game/CompiledOnce.cs). For a build made to be
+         given out, which reads this; what is played or tested from source has it from tools/env.ps1. -->
+    <TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>
   </PropertyGroup>
   <!--
     The slice is glue. Everything it plays is compiled in from where it lives, never copied:
