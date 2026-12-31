@@ -11,9 +11,12 @@ namespace GalHack.Physics.Engine;
 /// one is, that answers for it (<see cref="PhysicsHost.BodyOf"/>).
 /// <list type="bullet">
 /// <item><b>In the cabin of a structure beside it</b>: it meets what that one holds, and they meet it. Every touch between two structures across that line is had there, and nowhere else.</item>
+/// <item><b>In the cabin of a structure beside its holder</b>: what two decks side by side hold is in neither's space outside. What the younger one holds goes into the older one's cabin,
+/// and the two meet there, stand the decks still or fly.</item>
 /// <item><b>In the space outside its holder's, and in each further out</b>: it meets what nothing moves there (the ground, trees, places, a base; in the cabin of what holds its holder, that one's walls). Only what lies loose there meets it, and rests against it.</item>
 /// </list>
-/// A hull is swept by it as well as by its own (<see cref="HullBinding"/>); one the engine moves is pushed by what its copy meets (<see cref="FreeBinding"/>).
+/// A hull is swept by it as well as by its own (<see cref="HullBinding"/>); one the engine moves is pushed by what its copy meets (<see cref="FreeBinding"/>). And a structure that moves is
+/// swept by those that touch what stands in or on it, or that are of it (<see cref="HullBinding.Past"/>): so a carrier brings what stands out over its edge up against another's, never through.
 ///
 /// <para><b>And it is what goes in.</b> Crossing into a space where one waits, a structure only takes it up: no shape changes space on that tick. So a craft has one as soon as
 /// it will reach another structure within <see cref="Ahead"/>, or leave the one that holds it, and one held by a structure as soon as somebody sits at its controls or something lies loose by it. It is made so many shapes a tick (<see cref="StructureShapes.PerTick"/>);
@@ -94,13 +97,17 @@ public sealed class HullCopies
     // ---- Where one waits ------------------------------------------------------------------------
 
     static Waits Is(Body body, HullCopy copy) =>
-        copy.In != null && copy.In.Frame == body.Frame ? Waits.Inside : body.Frame != null && (copy.In == null || body.Frame.IsIn(copy.In)) ? Waits.Outside : Waits.Away;
+        copy.In != null && copy.In.Frame == body.Frame ? Waits.Inside
+        : body.Frame == null ? Waits.Away
+        : copy.In == null || body.Frame.IsIn(copy.In) ? Waits.Outside
+        : copy.In != body.Frame && copy.In.Frame == body.Frame.Frame ? Waits.Across : Waits.Away;
 
     /// <summary>From the axes of the space a structure is in to those of the one its copy waits in.</summary>
     internal static Transform3D Between(Body body, HullCopy copy) => copy.As switch
     {
         Waits.Inside => GodotMath.TransformOf(copy.In).AffineInverse(),
         Waits.Outside => Out(body.Frame, copy.In),
+        Waits.Across => GodotMath.TransformOf(copy.In).AffineInverse() * GodotMath.TransformOf(body.Frame),
         _ => Transform3D.Identity,
     };
 
@@ -139,19 +146,41 @@ public sealed class HullCopies
     {
         Gather();
         foreach (Thing t in _things)
+        {
+            (t.Binding as HullBinding)?.Past.Clear();
             foreach (HullCopy c in t.Binding.Shapes.Copies)
             {
                 c.Idle += since;
                 c.Meets = false;
             }
+        }
         foreach (Thing holder in _things)
         {
             List<Thing> beside = holder.Body.Frame == null ? _outside : _thing.TryGetValue(holder.Body.Frame, out Thing outer) ? outer.Held : null;
             if (beside == null) continue;
             foreach (Thing t in beside)
+            {
                 if (t != holder && t.Body.Motion != Motion.Fixed) Beside(t, holder);
+                if (t.Body.Id > holder.Body.Id && t.Held.Count > 0 && holder.Held.Count > 0) Across(t, holder);
+            }
             foreach (Thing t in holder.Held)
                 if (t.Body.Motion != Motion.Fixed) Leaving(t, holder);
+        }
+        foreach (Thing t in _things)
+        {
+            if (t.Body.Motion != Motion.Kinematic) continue; // (what the engine moves is pushed)
+            foreach (HullCopy c in t.Binding.Shapes.Copies)
+            {
+                Waits waits = Is(t.Body, c);
+                if (!c.Meets || waits is not (Waits.Inside or Waits.Across)) continue;
+                Passes(c.In);
+                if (waits == Waits.Across) Passes(t.Body.Frame);
+
+                void Passes(Body body)
+                {
+                    if (_thing.TryGetValue(body, out Thing by) && by.Binding is HullBinding hull) hull.Past.Add((t.Binding, c));
+                }
+            }
         }
     }
 
@@ -176,6 +205,39 @@ public sealed class HullCopies
         t.Binding.Near |= held;
         goes &= held;
         if (goes || meets) Want(t, holder.Body, meets, now: meets && box.Intersects(holder.Box));
+    }
+
+    /// <summary>What two structures side by side hold: where one of the first's and one of the second's come to each other, the first's goes into the second's cabin too.</summary>
+    void Across(Thing from, Thing into)
+    {
+        float far = Reach(from) + Reach(into) + (from.Velocity - into.Velocity).Length() * Ahead;
+        if (from.Middle.DistanceSquaredTo(into.Middle) > far * far) return;
+        foreach (Thing a in from.Held)
+        {
+            if (a.Body.Motion == Motion.Fixed) continue;
+            Aabb box = from.At * a.At * a.Box;
+            bool meets = false, now = false;
+            foreach (Thing b in into.Held)
+            {
+                if (!(a.Moves || b.Moves || from.Moves || into.Moves)) continue;
+                Aabb other = (into.At * b.At * b.Box).Grow(0.5f);
+                meets |= Swept(box, (Going(a, from) - Going(b, into)) * Ahead).Intersects(other);
+                now |= box.Intersects(other);
+            }
+            if (meets) Want(a, into.Body, true, now);
+        }
+
+        // How far off its middle what it holds may come to touch something within the while looked ahead.
+        float Reach(Thing holder)
+        {
+            float most = holder.Radius;
+            foreach (Thing t in holder.Held) most = Mathf.Max(most, (holder.At * t.Middle).DistanceTo(holder.Middle) + t.Radius + t.Velocity.Length() * Ahead);
+            return most;
+        }
+
+        // How fast a held one goes, in the space its holder is in.
+        Vector3 Going(Thing t, Thing holder) =>
+            holder.At.Basis * t.Velocity + (holder.Moves ? holder.Body.InParentPointVelocity((holder.At * t.Middle).ToNumerics()).ToGodot() : Vector3.Zero);
     }
 
     /// <summary>
