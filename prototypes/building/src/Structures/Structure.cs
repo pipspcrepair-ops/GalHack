@@ -484,6 +484,21 @@ public sealed partial class Structure
         else _ajar.Remove(anchor);
     }
 
+    readonly Dictionary<Int3, (LegStand Was, LegStand Now)> _legs = new();
+
+    /// <summary>How a gear block's leg stands, folded unless it was set; between ticks, the share <paramref name="between"/> of the way from the last to this.</summary>
+    public LegStand LegAt(Int3 anchor, float between = 1f) => _legs.TryGetValue(anchor, out var a) ? LegStand.Between(a.Was, a.Now, between) : LegStand.Folded;
+
+    /// <summary>
+    /// Sets how a gear block's leg stands, and stood a tick before; null, it is folded. It is drawn by this and nothing else goes by it: no edit, nothing is built,
+    /// drawn or met otherwise, and no save has it (its landing gear works it out again).
+    /// </summary>
+    public void SetLeg(Int3 anchor, (LegStand Was, LegStand Now)? at)
+    {
+        if (at is { } a) _legs[anchor] = a;
+        else _legs.Remove(anchor);
+    }
+
     readonly HashSet<Int3> _shutting = new();
 
     /// <summary>The open doors whose leaves are on their way shut, by anchor: light reads them as shut already, so it has gone by the time they meet.</summary>
