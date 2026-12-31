@@ -170,7 +170,7 @@ public sealed class HullBinding : BodyBinding
 
     internal override void Wait(HullCopy copy)
     {
-        copy.Node.CollisionLayer = copy.As switch { Waits.Inside => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
+        copy.Node.CollisionLayer = copy.As switch { Waits.Inside or Waits.Across => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
         copy.Node.CollisionMask = copy.Asks;
         PhysicsServer3D.BodySetMode(copy.Node.GetRid(), PhysicsServer3D.BodyMode.Static); // (till it has its place)
     }
@@ -209,8 +209,12 @@ public sealed class HullBinding : BodyBinding
     /// <summary>The shares of a refused turn tried, largest first; none clear, it keeps the orientation it had.</summary>
     static readonly float[] TurnShares = { 1f, 0.5f, 0.25f };
 
+    /// <summary>The tick it last moved in.</summary>
+    long _went;
+
     public override void Move(PhysicsHost host, float dt)
     {
+        _went = host.World.Tick;
         Body b = Body;
         // A turn the rules made this tick (the flight model's, a hover's tilt, a hit's or a crash's kick, settling level after
         // a landing) is swept: it never takes the hull into a solid (T1.16). A placement isn't a turn (Teleport: T4.8's).
@@ -223,6 +227,7 @@ public sealed class HullBinding : BodyBinding
         if (Hull.GlobalTransform != at) Hull.GlobalTransform = at;
         if (b.Asleep)
         {
+            (_stays, _askedDown) = (0, 0f);
             // At rest it isn't swept. What set it where it stands (settling onto its legs, a placement, a toss lying as it
             // landed) put it there without a sweep: the trees it was put into break, as a hull swept onto them breaks them.
             // Nothing else moves it (T1.16): an overlap is prevented, never fixed by moving the hull out of it.
@@ -254,12 +259,16 @@ public sealed class HullBinding : BodyBinding
             Vector3 from = Hull.GlobalPosition, aim = from + motion;
             KinematicCollision3D hit = Hull.MoveAndCollide(motion, false, Hull.SafeMargin);
             // Something in another space may stop it sooner: then it never came to what it met here.
-            if (_shapes.Copies.Count > 0 && Elsewhere(host, from, i == 0, out Contact there))
+            if ((_shapes.Copies.Count > 0 || Past.Count > 0) && Elsewhere(host, from, i == 0, dt))
             {
-                if (_seen.Add((ulong.MaxValue, there.Other?.Id ?? 0))) _contacts.Add(there);
-                Vector3 off = there.Normal.ToGodot();
-                if (velocity.Dot(off) < 0f) velocity = velocity.Slide(off);
-                motion = (aim - Hull.GlobalPosition).Slide(off);
+                motion = aim - Hull.GlobalPosition;
+                foreach (var (there, told) in _there)
+                {
+                    if (told && _seen.Add((ulong.MaxValue, there.Other?.Id ?? 0))) _contacts.Add(there);
+                    Off(there);
+                    Vector3 away = there.Normal.ToGodot();
+                    if (motion.Dot(away) < 0f) motion = motion.Slide(away);
+                }
                 if (motion.LengthSquared() < 1e-10f) break;
                 continue;
             }
@@ -274,17 +283,14 @@ public sealed class HullBinding : BodyBinding
                     for (int k = 0; k < rest.GetCollisionCount(); k++)
                     {
                         if (rest.GetCollider(k) != null || rest.GetColliderId(k) != 0) continue;
-                        Add(host, rest, k);
-                        Vector3 against = rest.GetNormal(k);
-                        if (velocity.Dot(against) < 0f) velocity = velocity.Slide(against);
+                        Off(Add(host, rest, k));
                     }
                 break;
             }
             Vector3 n = hit.GetNormal();
             // A node gone: what it hit was freed this very tick (a streamed chunk), nothing to push against.
             if (hit.GetCollider() == null && hit.GetColliderId() != 0) break;
-            Add(host, hit, 0);
-            if (velocity.Dot(n) < 0f) velocity = velocity.Slide(n);
+            Off(Add(host, hit, 0));
             motion = hit.GetRemainder().Slide(n);
             if (motion.LengthSquared() < 1e-10f) break;
         }
@@ -308,6 +314,57 @@ public sealed class HullBinding : BodyBinding
         }
         b.InParentPosition = Hull.GlobalPosition.ToNumerics();
         b.InParentVelocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
+        if (Lies(host, b, before * dt)) (b.OnFloor, b.InParentVelocity) = (true, N.Vector3.Zero);
+
+        // Its way into what it met is taken off, past how that goes itself: of two flying side by side, neither is stopped by touching the other.
+        void Off(in Contact met)
+        {
+            Vector3 along = met.Other != null ? PhysicsWorld.Going(met.Other, b, met.Point).ToGodot() : Vector3.Zero, past = velocity - along, n = met.Normal.ToGodot();
+            if (past.Dot(n) < 0f) velocity = along + past.Slide(n);
+        }
+    }
+
+    // Where it has stayed, for how many ticks, and how far its moves asked it down there in all, m.
+    Vector3 _stayed;
+    int _stays;
+    float _askedDown;
+
+    /// <summary>
+    /// Whether it lies there, borne by all it touches between them, whatever the slope of each: its weight has asked it down for some ticks, nobody asks for thrust, and it has gone nowhere (no further than the
+    /// margin it is held off by: between two sides it shakes that much). In a cleft no side is a floor; and at a hair over the margin a tick the sweep holds a hull off even flat ground without a word (a ship
+    /// that sank at just that lay on the bed for good, at 1.2 m/s). Only on what is the world's own or fixed to it: what lies on another craft goes by <see cref="PhysicsWorld.CanHold"/>.
+    /// </summary>
+    bool Lies(PhysicsHost host, Body b, Vector3 asked)
+    {
+        b.Between?.Clear();
+        N.Vector3 pull = host.World.GravityAt(b);
+        Vector3 at = Hull.GlobalPosition;
+        if (pull.LengthSquared() < 0.01f || at.DistanceSquaredTo(_stayed) > Hull.SafeMargin * Hull.SafeMargin)
+        {
+            (_stayed, _stays, _askedDown) = (at, 0, 0f);
+            return false;
+        }
+        Vector3 down = N.Vector3.Normalize(pull).ToGodot();
+        _stays++;
+        _askedDown += asked.Dot(down);
+        if (b.OnFloor || _stays < 10 || _askedDown < 2f * Hull.SafeMargin || b.Controller is VesselController { Flight: { Seated: true, AnyThrust: true } }) return false;
+        // (Said once, then it has to go nowhere for as long again: one of them gone, it falls.)
+        (_stayed, _stays, _askedDown) = (at, 0, 0f);
+        _rest ??= new KinematicCollision3D();
+        if (!Hull.TestMove(Hull.GlobalTransform, down * RestProbe, _rest, Hull.SafeMargin, true, 16)) return false;
+        b.Between ??= new();
+        for (int k = 0; k < _rest.GetCollisionCount(); k++)
+        {
+            Vector3 there = _rest.GetPosition(k);
+            if (host.Touched(_rest.GetCollider(k)) is { } on && (on.Motion != Motion.Fixed || on.Frame != null))
+            {
+                if (host.World.IsWithin(on, b, b.OutOfParent(there.ToNumerics()))) continue;
+                b.Between.Clear();
+                return false;
+            }
+            b.Between.Add(there.ToNumerics());
+        }
+        return b.Between.Count > 0;
     }
 
     readonly PhysicsTestMotionParameters3D _sweep = new() { MaxCollisions = 1 };
@@ -330,47 +387,136 @@ public sealed class HullBinding : BodyBinding
     }
 
     /// <summary>
-    /// The way it came on its own sweep, swept again by each node of it that waits where something could stop it (<see cref="HullCopies"/>): what another structure holds, in that one's
-    /// cabin, or, out from the cabin it is in, what is fixed there (the ground; in another cabin, its walls). Stopped, it is put where that let it come, and gives what stopped it, in its own space. In a cabin it is
-    /// swept from where it was past it as the last tick ended, so one whose structure comes at it is met as well as one it flies at.
+    /// The copies that move past something as this structure does, besides its own: those in its cabin, of what comes at what it holds, and those of what it holds in the cabin of a structure
+    /// beside it (as <see cref="HullCopies"/> last looked).
     /// </summary>
-    bool Elsewhere(PhysicsHost host, Vector3 from, bool first, out Contact met)
+    internal readonly List<(BodyBinding Of, HullCopy Copy)> Past = new();
+
+    /// <summary>What it met in the other spaces it is asked in, in its own space, and whether the rules are told of it: all it ran into, and what it presses on that can give way.</summary>
+    readonly List<(Contact At, bool Told)> _there = new();
+
+    /// <summary>
+    /// The way it came on its own sweep, swept again by each node of it that waits where something could stop it (<see cref="HullCopies"/>): what another structure holds, in that one's
+    /// cabin, or, out from the cabin it is in, what is fixed there (the ground; in another cabin, its walls). Stopped or held off, it is put where that let it come, and what did it is in <see cref="_there"/>. In a cabin it is
+    /// swept from where it was past it as the last tick ended, so one whose structure comes at it is met as well as one it flies at. And by each that goes past something because it moves
+    /// (<see cref="Past"/>): what stands on a carrier stops the carrier. All of it goes by where the one it comes past will be as the tick ends (<see cref="Ends"/>).
+    /// </summary>
+    bool Elsewhere(PhysicsHost host, Vector3 from, bool first, float dt)
     {
-        met = default;
+        _there.Clear();
         bool stopped = false;
         foreach (HullCopy c in _shapes.Copies)
         {
             if (!Asked(c)) continue;
-            Transform3D to = HullCopies.Between(Body, c), back = to.AffineInverse();
-            Vector3 start = first && c.As == Waits.Inside && c.Was is { } was ? was.Origin : to * from, end = to * Hull.GlobalPosition;
-            _sweep.From = new Transform3D(to.Basis * Hull.GlobalBasis, start);
-            _sweep.Motion = end - start;
-            _sweep.Margin = Hull.SafeMargin;
-            _holder.Clear();
-            if (c.Holder.IsValid) _holder.Add(c.Holder);
-            _sweep.ExcludeBodies = _holder;
-            if (!PhysicsServer3D.BodyTestMotion(c.Node.GetRid(), _sweep, _swept)) continue;
-            GodotObject collider = _swept.GetCollider();
-            if (collider == null && _swept.GetColliderId() != 0) continue; // (freed this very tick)
-            Hull.GlobalPosition = back * (start + _swept.GetTravel());
-            Body other = host.Touched(collider);
-            Surface surface = other != null ? Surface.Body : collider != null ? GodotQuery.SurfaceOf(collider) : GodotQuery.SurfaceOf(_swept.GetColliderRid());
-            met = new Contact((back * _swept.GetCollisionPoint()).ToNumerics(), (back.Basis * _swept.GetCollisionNormal()).Normalized().ToNumerics(), other, surface,
-                collider == null ? GodotQuery.PartOf(surface, _swept.GetColliderRid(), _swept.GetColliderShape()) : null);
+            Transform3D to = c.As == Waits.Inside ? Ends(host, c.In, dt).AffineInverse() : HullCopies.Between(Body, c), back = to.AffineInverse();
+            Vector3 start = first && c.As != Waits.Outside && c.Was is { } was ? was.Origin : to * from;
+            if (!Comes(host, c, start, to * Hull.GlobalTransform, out Vector3 at)) continue;
+            Hull.GlobalPosition = back * at;
+            Meets(back, null);
+            stopped = true;
+        }
+        foreach (var (of, c) in Past)
+        {
+            if (!c.Whole || c.As is not (Waits.Inside or Waits.Across) || !of.Shapes.Copies.Contains(c)) continue; // (gone, or taken up, since the last look)
+            // One it holds goes with it, past what the one beside it holds; any other is come at by what it holds itself.
+            bool its = of.Body.Frame == Body;
+            Transform3D stands = GodotMath.TransformOf(of.Body), beside = its ? Ends(host, c.In, dt) : default;
+            if (!its) stands = c.As == Waits.Across ? Ends(host, of.Body.Frame, dt) * stands : Ends(host, of.Body, dt);
+            Transform3D By(Transform3D hull) => its ? beside.AffineInverse() * hull * stands : hull.AffineInverse() * stands;
+            Transform3D end = By(Hull.GlobalTransform);
+            Vector3 start = first && c.Was is { } was ? was.Origin : By(new Transform3D(Hull.GlobalBasis, from)).Origin;
+            if (!Comes(host, c, start, end, out Vector3 at)) continue;
+            Hull.GlobalPosition += its ? beside.Basis * (at - end.Origin) : Hull.GlobalBasis * (end.Origin - at);
+            Meets(its ? beside : Hull.GlobalTransform, its ? null : of.Body);
             stopped = true;
         }
         return stopped;
+
+        // What the last sweep met, out of the space it was made in: by what the one that waits is of (`it`), met from the other side.
+        void Meets(Transform3D back, Body it)
+        {
+            foreach (var (met, told) in _touched)
+            {
+                N.Vector3 normal = (back.Basis * met.Normal.ToGodot()).Normalized().ToNumerics();
+                _there.Add((new Contact((back * met.Point.ToGodot()).ToNumerics(), it != null ? -normal : normal, it ?? met.Other, it != null ? Surface.Body : met.Surface, it != null ? null : met.Part), told));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Where a structure beside it is as this tick ends: one whose turn comes after its own goes on as it does. (Two that fly side by side at 18 m/s were 30 cm out of step while the one had moved
+    /// and the other not: what stood out of each struck the other's side.)
+    /// </summary>
+    static Transform3D Ends(PhysicsHost host, Body beside, float dt)
+    {
+        Transform3D at = GodotMath.TransformOf(beside);
+        if (!beside.Asleep && host.BindingOf(beside) is HullBinding still && still._went != host.World.Tick) at.Origin += beside.InParentVelocity.ToGodot() * dt;
+        return at;
+    }
+
+    /// <summary>What the last sweep of one that waits met, in the space it waits in.</summary>
+    readonly List<(Contact At, bool Told)> _touched = new();
+
+    /// <summary>
+    /// Whether anything keeps one that waits from a pose it comes to, in the space it waits in; how far it comes, and what does it (<see cref="_touched"/>). Coming on slower than the margin a tick it runs
+    /// into nothing: the engine holds it off what it presses on and says no more, and that is asked for here (two carriers closing at 1.2 m/s took what stood in each 35 cm into the other's).
+    /// </summary>
+    bool Comes(PhysicsHost host, HullCopy c, Vector3 start, Transform3D end, out Vector3 at)
+    {
+        _touched.Clear();
+        Rid node = c.Node.GetRid();
+        Vector3 motion = end.Origin - start;
+        _sweep.From = new Transform3D(end.Basis, start);
+        _sweep.Motion = motion;
+        _sweep.Margin = Hull.SafeMargin;
+        _sweep.MaxCollisions = 1;
+        _sweep.RecoveryAsCollision = false;
+        _holder.Clear();
+        if (c.Holder.IsValid) _holder.Add(c.Holder);
+        _sweep.ExcludeBodies = _holder;
+        bool hit = PhysicsServer3D.BodyTestMotion(node, _sweep, _swept);
+        Vector3 travel = _swept.GetTravel();
+        at = start + travel;
+        if (hit)
+        {
+            if (_swept.GetCollider() == null && _swept.GetColliderId() != 0) return false; // (freed this very tick)
+            Touched(0, true);
+            return true;
+        }
+        // (Held off to the side by less than the margin, it goes on the way it was going, as the engine's own move does: what lies still by a thing isn't edged off it.)
+        Vector3 way = motion.LengthSquared() > 1e-12f ? motion.Normalized() : Vector3.Zero, on = way * travel.Dot(way);
+        if ((travel - on).Length() < Hull.SafeMargin + 0.001f) travel = on;
+        if ((travel - motion).LengthSquared() < 1e-8f) return false;
+        at = start + travel;
+        _sweep.From = new Transform3D(end.Basis, at);
+        _sweep.Motion = Vector3.Zero;
+        _sweep.MaxCollisions = 4;
+        _sweep.RecoveryAsCollision = true;
+        if (PhysicsServer3D.BodyTestMotion(node, _sweep, _swept))
+            for (int k = 0; k < _swept.GetCollisionCount(); k++)
+                if (_swept.GetCollider(k) != null || _swept.GetColliderId(k) == 0) Touched(k, false);
+        return true;
+
+        void Touched(int k, bool ranInto)
+        {
+            GodotObject collider = _swept.GetCollider(k);
+            Body other = host.Touched(collider);
+            Surface surface = other != null ? Surface.Body : collider != null ? GodotQuery.SurfaceOf(collider) : GodotQuery.SurfaceOf(_swept.GetColliderRid(k));
+            object part = collider == null ? GodotQuery.PartOf(surface, _swept.GetColliderRid(k), _swept.GetColliderShape(k)) : null;
+            _touched.Add((new Contact(_swept.GetCollisionPoint(k).ToNumerics(), _swept.GetCollisionNormal(k).ToNumerics(), other, surface, part), ranInto || other != null || collider == null));
+        }
     }
 
     /// <summary>One contact per thing met: per node, or per shape of a body made on the physics server alone (the flora's: each a tree's part).</summary>
-    void Add(PhysicsHost host, KinematicCollision3D hit, int k)
+    Contact Add(PhysicsHost host, KinematicCollision3D hit, int k)
     {
         GodotObject collider = hit.GetCollider(k);
-        if (!_seen.Add(collider != null ? (collider.GetInstanceId(), -1) : (hit.GetColliderRid(k).Id, hit.GetColliderShapeIndex(k)))) return;
         Body other = host.Touched(collider);
         Surface surface = other != null ? Surface.Body : collider != null ? GodotQuery.SurfaceOf(collider) : GodotQuery.SurfaceOf(hit.GetColliderRid(k));
-        _contacts.Add(new Contact(hit.GetPosition(k).ToNumerics(), hit.GetNormal(k).ToNumerics(), other, surface,
-            collider == null ? GodotQuery.PartOf(surface, hit.GetColliderRid(k), hit.GetColliderShapeIndex(k)) : null));
+        var met = new Contact(hit.GetPosition(k).ToNumerics(), hit.GetNormal(k).ToNumerics(), other, surface,
+            collider == null ? GodotQuery.PartOf(surface, hit.GetColliderRid(k), hit.GetColliderShapeIndex(k)) : null);
+        if (_seen.Add(collider != null ? (collider.GetInstanceId(), -1) : (hit.GetColliderRid(k).Id, hit.GetColliderShapeIndex(k)))) _contacts.Add(met);
+        return met;
     }
 
     protected override void Put()
@@ -432,7 +578,7 @@ public sealed class HullBinding : BodyBinding
     /// every shape clear (resting contact) or no deeper into any one solid thing than it already was in that thing (so what it is
     /// stuck in lets it into nothing else, and it can still turn its way out), else the largest share of it that does (half, a
     /// quarter), else none. A turn cut short stops its spin there: what stopped it holds it, as the sweep holds a move. Nothing is
-    /// moved out of anything. Held by a structure, it is asked in the space outside that as well, by the node of it that waits there, as the sweep is (<see cref="Asked"/>).
+    /// moved out of anything. Held by a structure, it is asked in the space outside that as well, and in the cabin of one beside it, by the node of it that waits there, as the sweep is (<see cref="Asked"/>).
     /// (One in the world meets what a structure beside it holds by its own question: that goes into the cabins.)
     /// </summary>
     N.Quaternion SweptTurn(Body b, N.Quaternion from, N.Quaternion to)
@@ -449,7 +595,7 @@ public sealed class HullBinding : BodyBinding
         var own = new Space(Hull, Transform3D.Identity);
         if (own.World.Touches(_near, box, own.Solid, own.Self)) _spaces.Add(own);
         foreach (HullCopy c in _shapes.Copies)
-            if (c.As == Waits.Outside && Asked(c) && new Space(c.Node, HullCopies.Between(b, c), c) is var outside && outside.Overlaps(_near, box, 1).Count > 0) _spaces.Add(outside);
+            if (c.As is Waits.Outside or Waits.Across && Asked(c) && new Space(c.Node, HullCopies.Between(b, c), c) is var outside && outside.Overlaps(_near, box, 1).Count > 0) _spaces.Add(outside);
         if (_spaces.Count == 0) return to;
         Dictionary<object, float> was = null;
         foreach (float share in TurnShares)
@@ -726,7 +872,7 @@ public sealed class FreeBinding : BodyBinding
     internal override void Wait(HullCopy copy)
     {
         var rigid = (RigidBody3D)copy.Node;
-        rigid.CollisionLayer = copy.As switch { Waits.Inside => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
+        rigid.CollisionLayer = copy.As switch { Waits.Inside or Waits.Across => Layers.Copy, Waits.Outside => Layers.Beyond, _ => 0u };
         rigid.CollisionMask = copy.Asks;
         copy.Sent = null;
     }
@@ -740,20 +886,20 @@ public sealed class FreeBinding : BodyBinding
         Body b = Body;
         var rigid = (RigidBody3D)copy.Node;
         N.Vector3 middle = b.InParentCenterOfMass, velocity = b.InParentComing, turning = b.InParentTurning;
-        if (copy.As == Waits.Inside)
-        {
-            Pose hold = copy.In.InParent;
-            velocity = MathX.Unrotate(hold.Rotation, velocity - hold.PointVelocity(middle));
-            turning = MathX.Unrotate(hold.Rotation, turning - hold.AngularVelocity);
-        }
-        else
-            for (Body h = b.Frame; h != copy.In; h = h.Frame)
+        if (copy.As != Waits.Inside) // (out of its holder's cabin, and of whatever holds that one)
+            for (Body h = b.Frame, last = copy.As == Waits.Across ? copy.In.Frame : copy.In; h != last; h = h.Frame)
             {
                 Pose hold = h.InParent;
                 middle = hold.Point(middle);
                 velocity = MathX.Rotate(hold.Rotation, velocity) + hold.PointVelocity(middle);
                 turning = MathX.Rotate(hold.Rotation, turning) + hold.AngularVelocity;
             }
+        if (copy.As != Waits.Outside) // (into that of the one it waits in)
+        {
+            Pose hold = copy.In.InParent;
+            velocity = MathX.Unrotate(hold.Rotation, velocity - hold.PointVelocity(middle));
+            turning = MathX.Unrotate(hold.Rotation, turning - hold.AngularVelocity);
+        }
         Transform3D at = to * GodotMath.TransformOf(b);
         at.Origin += (to.Basis * b.InParentComing.ToGodot() - velocity.ToGodot()) * dt;
         copy.Was = at;
