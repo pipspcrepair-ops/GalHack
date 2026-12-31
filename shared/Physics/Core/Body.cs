@@ -401,6 +401,9 @@ public sealed class Body
     /// <summary>Set by the mover each tick: standing on something.</summary>
     public bool OnFloor { get; set; }
 
+    /// <summary>Where a structure touches what bears it as it lies, if its mover found it so on its last move (it went nowhere, and no one thing it was told of is a floor), in its parent's space. Null: never yet.</summary>
+    internal System.Collections.Generic.List<Vector3> Between;
+
     /// <summary>The registered body this one rested on in its last move (a contact from below), or null.</summary>
     public Body Underfoot { get; internal set; }
 

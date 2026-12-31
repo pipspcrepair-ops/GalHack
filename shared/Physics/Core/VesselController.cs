@@ -151,6 +151,9 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     // again, its lift idles as it did landed, so it comes down onto whatever is left under it instead of hanging there.
     bool _footingGone;
 
+    // It lies between these (Body.Between), none of them need be under its middle: one of them changed, it looks again whether they hold it.
+    Vector3[] _between;
+
     // Knocked awake while it stood on its gear: until a pilot asks for thrust or no foot of it touches, its legs hold it (<see cref="OnItsLegs"/>). And how it was turned, in the
     // world, where its feet stood on open ground: it comes to rest so again.
     bool _stood;
@@ -268,12 +271,22 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
     {
         if (Held || Frozen && _lookForHost && !_again) return; // (it looks on its next tick anyway)
         if (Gear is { Attached: true }) _changed = true;
-        else if ((Frozen || Settling) && region.Grow(ByItsMiddle) is var near && (near.Contains(body.WorldPosition) || near.Contains(body.WorldCenterOfMass)))
+        else if ((Frozen || Settling) && region.Grow(ByItsMiddle) is var near && (near.Contains(body.WorldPosition) || near.Contains(body.WorldCenterOfMass) || LiesBy(body, region)))
         {
             bool lay = _rest != null;
             Wake(body);
             _footingGone |= lay;
         }
+    }
+
+    /// <summary>Whether it lies between things and touches one of them there.</summary>
+    bool LiesBy(Body body, Region region)
+    {
+        if (_rest == null || _between == null) return false;
+        Region near = region.Grow(LandingGear.Touch);
+        foreach (Vector3 at in _between)
+            if (near.Contains(body.OutOfParent(at))) return true;
+        return false;
     }
 
     /// <summary>How near the middle of a craft lying on its hull a change wakes it, m.</summary>
@@ -685,7 +698,11 @@ public sealed class VesselController : IBodyController, IContactListener, IForce
         // Attached by its gear, or resting on its hull: nothing floats. A craft riding working hover
         // plates never sets down on its hull: they hold it off whatever it touches.
         Body deckUnder = world.CanHold(body.Underfoot, body) ? body.Underfoot : null;
-        if (body.OnFloor || deckUnder != null) _rest = (deckUnder, deckUnder?.FromWorld(body.WorldPosition) ?? body.WorldPosition);
+        if (body.OnFloor || deckUnder != null)
+        {
+            _rest = (deckUnder, deckUnder?.FromWorld(body.WorldPosition) ?? body.WorldPosition);
+            _between = body.Between is { Count: > 0 } ? body.Between.ToArray() : null;
+        }
         else if (_rest is var (on, at) && Vector3.DistanceSquared(on?.WorldPoint(at) ?? at, body.WorldPosition) > LandingGear.Touch * LandingGear.Touch) _rest = null;
         bool onGround = Gear is { Attached: true } || _rest != null && (Hover == null || tooHeavy);
         // Slow against whatever it is standing on: a deck can be moving.

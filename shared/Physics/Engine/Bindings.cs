@@ -227,6 +227,7 @@ public sealed class HullBinding : BodyBinding
         if (Hull.GlobalTransform != at) Hull.GlobalTransform = at;
         if (b.Asleep)
         {
+            (_stays, _askedDown) = (0, 0f);
             // At rest it isn't swept. What set it where it stands (settling onto its legs, a placement, a toss lying as it
             // landed) put it there without a sweep: the trees it was put into break, as a hull swept onto them breaks them.
             // Nothing else moves it (T1.16): an overlap is prevented, never fixed by moving the hull out of it.
@@ -313,6 +314,7 @@ public sealed class HullBinding : BodyBinding
         }
         b.InParentPosition = Hull.GlobalPosition.ToNumerics();
         b.InParentVelocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
+        if (Lies(host, b, before * dt)) (b.OnFloor, b.InParentVelocity) = (true, N.Vector3.Zero);
 
         // Its way into what it met is taken off, past how that goes itself: of two flying side by side, neither is stopped by touching the other.
         void Off(in Contact met)
@@ -320,6 +322,49 @@ public sealed class HullBinding : BodyBinding
             Vector3 along = met.Other != null ? PhysicsWorld.Going(met.Other, b, met.Point).ToGodot() : Vector3.Zero, past = velocity - along, n = met.Normal.ToGodot();
             if (past.Dot(n) < 0f) velocity = along + past.Slide(n);
         }
+    }
+
+    // Where it has stayed, for how many ticks, and how far its moves asked it down there in all, m.
+    Vector3 _stayed;
+    int _stays;
+    float _askedDown;
+
+    /// <summary>
+    /// Whether it lies there, borne by all it touches between them, whatever the slope of each: its weight has asked it down for some ticks, nobody asks for thrust, and it has gone nowhere (no further than the
+    /// margin it is held off by: between two sides it shakes that much). In a cleft no side is a floor; and at a hair over the margin a tick the sweep holds a hull off even flat ground without a word (a ship
+    /// that sank at just that lay on the bed for good, at 1.2 m/s). Only on what is the world's own or fixed to it: what lies on another craft goes by <see cref="PhysicsWorld.CanHold"/>.
+    /// </summary>
+    bool Lies(PhysicsHost host, Body b, Vector3 asked)
+    {
+        b.Between?.Clear();
+        N.Vector3 pull = host.World.GravityAt(b);
+        Vector3 at = Hull.GlobalPosition;
+        if (pull.LengthSquared() < 0.01f || at.DistanceSquaredTo(_stayed) > Hull.SafeMargin * Hull.SafeMargin)
+        {
+            (_stayed, _stays, _askedDown) = (at, 0, 0f);
+            return false;
+        }
+        Vector3 down = N.Vector3.Normalize(pull).ToGodot();
+        _stays++;
+        _askedDown += asked.Dot(down);
+        if (b.OnFloor || _stays < 10 || _askedDown < 2f * Hull.SafeMargin || b.Controller is VesselController { Flight: { Seated: true, AnyThrust: true } }) return false;
+        // (Said once, then it has to go nowhere for as long again: one of them gone, it falls.)
+        (_stayed, _stays, _askedDown) = (at, 0, 0f);
+        _rest ??= new KinematicCollision3D();
+        if (!Hull.TestMove(Hull.GlobalTransform, down * RestProbe, _rest, Hull.SafeMargin, true, 16)) return false;
+        b.Between ??= new();
+        for (int k = 0; k < _rest.GetCollisionCount(); k++)
+        {
+            Vector3 there = _rest.GetPosition(k);
+            if (host.Touched(_rest.GetCollider(k)) is { } on && (on.Motion != Motion.Fixed || on.Frame != null))
+            {
+                if (host.World.IsWithin(on, b, b.OutOfParent(there.ToNumerics()))) continue;
+                b.Between.Clear();
+                return false;
+            }
+            b.Between.Add(there.ToNumerics());
+        }
+        return b.Between.Count > 0;
     }
 
     readonly PhysicsTestMotionParameters3D _sweep = new() { MaxCollisions = 1 };
