@@ -76,20 +76,6 @@ public static class Riding
         return MathX.AxisAngle(Vector3.Normalize(Vector3.Cross(from, to)), MathF.Acos(Math.Clamp(d, -1f, 1f)));
     }
 
-    /// <summary>How a body goes past the air it is in, in the world's axes: past what carries it (<see cref="PhysicsWorld.Carried"/>), whose way it doesn't feel.</summary>
-    public static Vector3 PastTheAir(Body body)
-    {
-        Vector3 at = body.InParentPosition, goes = body.InParentVelocity;
-        Body holder = body.Frame;
-        for (Body b = body; holder != null && !PhysicsWorld.Carried(b); (b, holder) = (holder, holder.Frame))
-        {
-            Pose hold = holder.InParent;
-            at = hold.Point(at);
-            goes = hold.PointVelocity(at) + MathX.Rotate(hold.Rotation, goes);
-        }
-        return DirectionToWorld(holder, goes);
-    }
-
     /// <summary>A direction in the world, in a structure's frame (null: the world's own).</summary>
     public static Vector3 DirectionToLocal(Body structure, Vector3 worldDirection) => structure == null ? worldDirection : MathX.Unrotate(structure.WorldRotation, worldDirection);
 

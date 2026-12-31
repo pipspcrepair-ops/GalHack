@@ -82,7 +82,7 @@ public partial class EdgeTest
             for (int i = 0; i < pairs.Count; i++)
             {
                 var (_, one, twin) = pairs[i];
-                if (one.Body.Frame == ring.Body) its[i]++;
+                if (ring.Structure.Inside.Has(ring.Body.FromWorld(one.Body.WorldCenterOfMass))) its[i]++;
                 apart[i] = MathF.Max(apart[i], (Goes(one) - Goes(twin) - before[i]).Length());
             }
         }
@@ -102,7 +102,7 @@ public partial class EdgeTest
         {
             var (what, one, twin) = pairs[i];
             Check(staged && apart[i] < 0.5f, $"{what} falling among a falling wreck's blocks and touching none falls on as it did when that is struck and turns "
-                + $"({one.Body.Mass:F1} kg, {Off:F0} m from the middle of one of {mass / 1000f:F0} t that turns at {turned:F2} rad/s: {apart[i]:F2} m/s off how one beside it falls; {its[i]} of {ticks} ticks the wreck's)");
+                + $"({one.Body.Mass:F1} kg, {Off:F0} m from the middle of one of {mass / 1000f:F0} t that turns at {turned:F2} rad/s: {apart[i]:F2} m/s off how one beside it falls; {its[i]} of {ticks} ticks among them)");
         }
         foreach (var (_, one, twin) in pairs) { Zone.Remove(one); Zone.Remove(twin); }
         Zone.Remove(ring);

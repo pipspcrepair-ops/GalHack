@@ -546,13 +546,13 @@ public sealed class HullCopy
 /// <summary>Where a waiting body's space lies from the one its structure is in.</summary>
 enum Waits
 {
-    /// <summary>Neither next in nor next out: it meets nothing.</summary>
+    /// <summary>Neither next in nor further out: it meets nothing.</summary>
     Away,
 
     /// <summary>The cabin of a structure in the same space: it meets what that one holds, and they it.</summary>
     Inside,
 
-    /// <summary>The space its holder is in: it meets what is fixed there, its holder never.</summary>
+    /// <summary>The space its holder is in, or one further out: it meets what is fixed there, never what holds it.</summary>
     Outside,
 }
 

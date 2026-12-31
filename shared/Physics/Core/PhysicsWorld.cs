@@ -365,16 +365,15 @@ public sealed class PhysicsWorld
         else if (body.Support == Support.Over) holder = body.Frame;
         else
             foreach (Body s in body.Sets)
-                if (CanHold(s, body)) { holder = s; break; }
+                if (CanHold(s, body) && !Among(s, body)) { holder = s; break; }
         if (holder != body.Frame) Riding.Move(body, holder);
     }
 
     /// <summary>
-    /// Whether a body goes the way of what holds it, as all does that stands on it or flies with it. Not so a loose piece that nothing bears up in a wreck the engine tumbles: it is among that
-    /// one's blocks, no more. It keeps its own way in the space round the wreck, whatever the wreck strikes, and it is the air there that it meets.
+    /// A loose piece that nothing bears up, inside a wreck the engine tumbles, is among that one's blocks and no more: it goes its own way whatever the wreck strikes, and is stopped by the wreck
+    /// itself where they meet. (What flies has its air and all in it with it; this has not.)
     /// </summary>
-    public static bool Carried(Body body) =>
-        body.Frame is { } holder && !(holder.Motion == Motion.Free && body.Motion == Motion.Free && body.Support == Support.None && IsStructure(body));
+    static bool Among(Body wreck, Body body) => wreck.Motion == Motion.Free && body.Motion == Motion.Free && IsStructure(body);
 
     /// <summary>A structure was put down landed: whose it is, is found at once, as nothing moves it any more.</summary>
     internal void Landing(Body body)

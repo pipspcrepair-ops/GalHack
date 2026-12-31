@@ -214,14 +214,14 @@ public sealed class Body
     public Vector3 DragBox { get; set; }
 
     /// <summary>
-    /// CdA a level wind meets, m². With a <see cref="DragBox"/>, the side the box shows as it lies in the world now: a lamp blown off a
+    /// CdA a level wind meets, m². With a <see cref="DragBox"/>, the side the box shows as it lies now: a lamp blown off a
     /// wall lying flat shows its edge, not its face (its mass is a fraction of a kilogram, so the difference is whether a
     /// breeze carries it off). Otherwise <see cref="DragArea"/>.
     /// </summary>
     public float WindArea()
     {
         if (DragBox == Vector3.Zero) return DragArea;
-        Matrix4x4 r = Matrix4x4.CreateFromQuaternion(WorldRotation);
+        Matrix4x4 r = Matrix4x4.CreateFromQuaternion(InParentRotation);
         Vector3 Axis(Vector3 local) => Vector3.Abs(Vector3.Transform(local, r));
         Vector3 extent = Axis(Vector3.UnitX * DragBox.X) + Axis(Vector3.UnitY * DragBox.Y) + Axis(Vector3.UnitZ * DragBox.Z);
         return extent.Y * (extent.X + extent.Z) * 0.5f * DragCoefficient;
