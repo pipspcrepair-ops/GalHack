@@ -30,6 +30,9 @@ public partial class CarrierTest : BayTest
 {
     protected override double WatchdogMinutes => 25;
 
+    /// <summary>What it plays: <c>--part=bay,through</c>; <see cref="LeaveTest"/>, what leaves her.</summary>
+    protected virtual string Parts => "bay,through";
+
     Vessel _carrier;
     Room _room;
     /// <summary>The middles of its bay's lanes and rows, m, and how high in it a craft flies.</summary>
@@ -81,8 +84,10 @@ public partial class CarrierTest : BayTest
         GetTree().NodeRemoved += Left;
         Zone.Physics.Crossed += Went;
         Zone.Physics.Impact += Met;
-        foreach (int x in Bay(space)) yield return x;
-        foreach (int x in Through()) yield return x;
+        string[] parts = (Arg("part") ?? Parts).Split(',');
+        if (parts.Contains("bay")) foreach (int x in Bay(space)) yield return x;
+        if (parts.Contains("through")) foreach (int x in Through()) yield return x;
+        if (parts.Contains("leaves") && !space) foreach (int x in Leaves()) yield return x;
         Zone.Physics.Crossed -= Went;
         Zone.Physics.Impact -= Met;
         GetTree().NodeRemoved -= Left;
