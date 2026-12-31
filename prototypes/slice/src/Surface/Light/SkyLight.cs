@@ -127,7 +127,9 @@ public partial class SkyLight : Node
     public const float Turn = 0.14f;
     /// <summary>The same in ticks: the picture takes no field while the last still turns.</summary>
     const int Turning = 9;
-    const int GroundTexels = 96, GroundCell = 16;
+    const int GroundTexels = 192, GroundCell = 8;
+    /// <summary>How far one goes before the land under the wider view is mapped anew, m.</summary>
+    const float GroundStep = 64f;
 
     Task<(float[] Heights, float X, float Z)> _groundJob;
     /// <summary>The shaders' two textures, "sky_a" and "sky_b": the field shown and the one before it, turned from. A new field goes into the older one, and <see cref="_newest"/> says which that now is.</summary>
@@ -288,7 +290,7 @@ public partial class SkyLight : Node
         Finish();
         if (_turn < 1f) GalHack.View.Render.Global(this, "sky_turn", _turn = MathF.Min(1f, _turn + (float)delta / Turn));
         Vector3 eye = Zone.Camera?.GlobalPosition ?? Zone.Focus();
-        if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundCell * 4 || MathF.Abs(eye.Z - _groundZ) > GroundCell * 4)) StartGround(eye);
+        if (_groundJob == null && (MathF.Abs(eye.X - _groundX) > GroundStep || MathF.Abs(eye.Z - _groundZ) > GroundStep)) StartGround(eye);
         EyeOpen += ((Field?.OpenAt(eye) ?? Land(eye)) - EyeOpen) * Math.Clamp((float)delta * 4f, 0f, 1f);
     }
 
@@ -694,26 +696,30 @@ public partial class SkyLight : Node
         GalHack.View.Render.Global(this, "sky_ground_rect", ground);
     }
 
-    /// <summary>The land under the wider view, low-biased: only what is well under the ground reads as buried.</summary>
+    /// <summary>
+    /// The land under the wider view, low-biased: only what is well under the ground reads as buried. Each point has the lowest land from its neighbours on one
+    /// side to those on the other, as far as the map reads by it: between a cliff's top and its foot it would else slope, and bury the open ground at the foot.
+    /// </summary>
     void StartGround(Vector3 eye)
     {
-        float x0 = eye.X - GroundTexels * GroundCell / 2f, z0 = eye.Z - GroundTexels * GroundCell / 2f;
+        // (On whole cells, so the land reads the same by the next map as by this one.)
+        float x0 = MathF.Floor(eye.X / GroundCell - GroundTexels / 2f) * GroundCell, z0 = MathF.Floor(eye.Z / GroundCell - GroundTexels / 2f) * GroundCell;
         PlanetSurface.World.PlanetWorld w = Zone.Planet;
         _groundX = eye.X;
         _groundZ = eye.Z;
         _groundJob = Task.Run(() => GalHack.Testing.AllocMeter.Measure("sky light ground", () =>
         {
+            const int Side = GroundTexels + 2;
+            var land = new float[Side * Side];
+            for (int z = 0; z < Side; z++)
+            for (int x = 0; x < Side; x++)
+                land[z * Side + x] = w.Terrain.Natural(x0 + (x - 0.5) * GroundCell, z0 + (z - 0.5) * GroundCell);
             var heights = new float[GroundTexels * GroundTexels];
             for (int z = 0; z < GroundTexels; z++)
             for (int x = 0; x < GroundTexels; x++)
             {
-                double px = x0 + (x + 0.5) * GroundCell, pz = z0 + (z + 0.5) * GroundCell;
                 float low = float.MaxValue;
-                for (int s = 0; s < 5; s++)
-                {
-                    double ax = s == 1 ? 8 : s == 2 ? -8 : 0, az = s == 3 ? 8 : s == 4 ? -8 : 0;
-                    low = MathF.Min(low, w.Terrain.Natural(px + ax, pz + az));
-                }
+                for (int k = 0; k < 9; k++) low = MathF.Min(low, land[(z + k / 3) * Side + x + k % 3]);
                 heights[z * GroundTexels + x] = low;
             }
             return (heights, x0, z0);

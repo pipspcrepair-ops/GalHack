@@ -121,6 +121,42 @@ public partial class DarkTest : Node
         Check(Heard(land) == 1 && Shown(), $"a job for the land under it that throws is reported ({Heard(land)} time), and the next one is shown ({Shown()})");
     }
 
+    /// <summary>
+    /// Past the sky light's field a coarse map of the land says what is buried (the shader's own sum, <see cref="SkyLit"/>): no open ground is by it, a cliff's
+    /// foot either, and what is far under the land all round is.
+    /// </summary>
+    IEnumerable<int> FarLand()
+    {
+        for (int i = 0; i < 1800 && FarMap.Waits(Light); i++) yield return 0;
+        if (FarMap.Waits(Light)) { Fail("set-up: the land's heights are never done"); yield break; }
+        var far = new FarMap(Light);
+        Vector4 rect = far.Rect;
+        float Open(float x, float y, float z) => far.Open(new Vector3(x, y, z));
+        var land = _game.Zone.Planet.Terrain;
+        int spots = 0, cliffs = 0, black = 0, deep = 0, shown = 0;
+        (float Open, Vector3 At) worst = (1f, default);
+        for (float x = rect.X + 20.3f; x < rect.X + rect.Z - 20f; x += 6.7f)
+            for (float z = rect.Y + 20.3f; z < rect.Y + rect.W - 20f; z += 6.7f)
+            {
+                float y = land.Natural(x, z), least = y, most = y;
+                for (int k = 0; k < 8; k++)
+                    foreach (float off in new[] { 8f, 16f, 23f })
+                    {
+                        float near = land.Natural(x + MathF.Cos(k * MathF.Tau / 8f) * off, z + MathF.Sin(k * MathF.Tau / 8f) * off);
+                        (least, most) = (MathF.Min(least, near), off < 20f ? MathF.Max(most, near) : most);
+                    }
+                spots++;
+                if (most - y > 12f) cliffs++;
+                float open = Open(x, y + 1f, z);
+                if (open < 0.5f) black++;
+                if (open < worst.Open) worst = (open, new Vector3(x, y, z));
+                deep++;
+                if (Open(x, least - 14f, z) > 0.1f) shown++;
+            }
+        Check(black == 0 && spots > 10000, $"no open ground reads as buried by the far map of the land ({black} of {spots}, {cliffs} of them by a rise of over 12 m; {worst.Open:F2} the least, at {worst.At})");
+        Check(shown * 100 < deep, $"and what is 14 m under all the land about it does ({shown} of {deep} don't)");
+    }
+
     /// <summary>No field is left on its way: one asked for before a change comes as soon as its worker is done, late on a busy machine, and is taken for the change's own.</summary>
     IEnumerable<int> Rested(string before)
     {
@@ -824,6 +860,7 @@ public partial class DarkTest : Node
         foreach (int x in Cellars(_slope)) yield return x;
         foreach (int x in HeldUp(wall, centre)) yield return x;
         foreach (int x in Thrown(wall, centre)) yield return x;
+        foreach (int x in FarLand()) yield return x;
 
         // A dug hole updates as you dig.
         Vector3 ground = zone.Grounds.NaturalAt(outside.X - 16f, outside.Z - 16f);
