@@ -112,12 +112,21 @@ public partial class WreckFallTest
         yield return 0;
 
         // Over a cliff's edge: it strikes at the height and speed the land under its own corners gives it.
-        Structure liner = Hulk();
+        ulong roll = Rolled();
+        Structure liner = Hulk(roll);
         (Vector3 edge, float drop) = Edge(liner);
         foreach (int x in Off(edge, 300f)) yield return x;
         Playthrough.Clearing(Zone, edge, HulkReach);
         v = Loose(liner, edge + Vector3.Up * 120f, N.Quaternion.Identity);
         float falls = -v.DepthBelow(), struck = 0f;
+        if (falls < 90f)
+        {
+            // A cliff that rises that high beside the edge: clear of the highest land under it.
+            Zone.Remove(v);
+            yield return 0;
+            v = Loose(Hulk(roll), edge + Vector3.Up * (230f - falls), N.Quaternion.Identity);
+            falls = -v.DepthBelow();
+        }
         void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && struck == 0f) struck = i.Speed; }
         Zone.Physics.Impact += Struck;
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
