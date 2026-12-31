@@ -261,9 +261,16 @@ public partial class CarrierTest
             foreach (int x in GoTo(v, new N.Vector3(side + speed, level, 0f), 8f, 20f)) yield return x;
             foreach (int x in Along(6f, () => Go(v, new N.Vector3(side + speed, level, 0f), 2f))) yield return x; // (longer than a body nobody needs waits)
             _hits.Clear();
-            int most = 0;
-            foreach (int x in Along(3f + 8f / speed, () => { Go(v, new N.Vector3(-40f, level, 0f), speed); most = Math.Max(most, Within(v, _carrier)); })) yield return x;
-            var met = _hits.Where(h => h.Body == v.Body && h.Other == _carrier.Body || h.Other == v.Body && h.Body == _carrier.Body).ToList();
+            int most = 0, pressed = 0;
+            bool Theirs(ImpactInfo h) => h.Body == v.Body && h.Other == _carrier.Body || h.Other == v.Body && h.Body == _carrier.Body;
+            // (On till it has pressed against it for three seconds: how soon it is there goes by the world's pull and air.)
+            foreach (int x in Along(6f + 40f / speed, () =>
+            {
+                Go(v, new N.Vector3(-40f, level, 0f), speed);
+                most = Math.Max(most, Within(v, _carrier));
+                if (pressed > 0 || _hits.Any(Theirs)) pressed++;
+            }, () => pressed > 180)) yield return x;
+            var met = _hits.Where(Theirs).ToList();
             Check(most == 0 && met.Count > 0 && v.Body.Frame == null, $"a craft {who} is stopped by the carrier's side at {speed:F0} m/s ({(met.Count > 0 ? $"met at {met[0].Speed:F1} m/s" : "IT MET NOTHING")}; {most} of its {v.Structure.Count} blocks in the carrier's at most, held by {v.Body.Frame?.Label ?? "nobody"})");
             if (FailShots != null) Shot($"side-{speed:F0}");
             Play.Game.Controls.ReleaseAll();
