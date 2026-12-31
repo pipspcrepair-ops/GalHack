@@ -1075,6 +1075,7 @@ public sealed partial class Vessel
         });
         piece.DirtyChunks.Clear();
         Vessel wreck = SpawnWreck(Zone, piece, wreckBody);
+        wreck._under = _under; // (the land it goes on over: read anew by each of ten pieces, a big wreck's crash far from everybody took 25 ms more the tick after)
         MoveDecos(wreck);
         return wreck;
     }
