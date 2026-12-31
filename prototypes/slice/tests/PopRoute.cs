@@ -118,7 +118,7 @@ public partial class PopRoute : Node
         zone.Weather.Sim?.Snap(Weather.Model.WeatherKind.Clear);
         zone.Wildlife.Frozen = !_args.ContainsKey("live");
         _day = zone.Sky.TimeOfDay;
-        if (_args.TryGetValue("vary", out string vary)) Vary(vary); // --vary=filter=2,...: shadow settings over the player's (Edges' variants)
+        if (_args.TryGetValue("vary", out string vary)) ShadowVary.Apply(_game, vary); // --vary=filter=2,...: shadow settings over the player's (Edges' variants)
         Vector3 start = _game.Survivor.WorldFeet;
         // The way to the highest ground within 4 km.
         Vector3 way = Vector3.Forward;

@@ -32,7 +32,7 @@ namespace Slice.Tests;
 /// </summary>
 public partial class FrigateTest : FocusScene
 {
-    protected override double WatchdogMinutes => 25;
+    protected override double WatchdogMinutes => 35;
 
     sealed record Drawn(string Name, int Deck, int[] Box);
     sealed record Figures(double Empty, double Craft, double Full, double LiftEmpty, double LiftFull, double Cargo, double PowerMW, double BankMW);
@@ -143,7 +143,13 @@ public partial class FrigateTest : FocusScene
                 if (Arg("only") is not string some || some.Split(',').Contains("boards")) foreach (int x in Boards(rooms)) yield return x;
             }
             if (Arg("part") != "rooms") foreach (int x in Built()) yield return x;
-            if (Arg("part") == "proof") foreach (int x in Use()) yield return x;
+            if (Arg("part") == "proof")
+            {
+                foreach (int x in LiftPane()) yield return x;
+                foreach (int x in Crawl()) yield return x;
+                foreach (int x in Roof()) yield return x;
+                foreach (int x in Use()) yield return x;
+            }
             yield break;
         }
         foreach (int x in Air()) yield return x;
