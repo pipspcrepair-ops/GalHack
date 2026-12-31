@@ -592,15 +592,31 @@ void vertex() {
 
 // ---- Material detail ----------------------------------------------------------------------
 // Each feature darkens or lightens a shade (albedo) and tips a slope (which way the surface's
-// normal leans across the face), scaled by k: 'fine' work (rivets, grain, grit) fades out first as
-// a block shrinks on screen, 'coarse' work (seams, plates, bevels) later, so nothing shimmers far off.
+// normal leans across the face). 'fine' work (rivets, grain, grit) fades out as a block shrinks on screen. A plate's lines and bevels
+// go by 'wide', how much of the face a pixel covers along each of its axes: on a floor seen low, the lines that run away from the eye
+// stay as long as there is room for them, and those that cross it thin out into the plates' own tone, none of them stopping dead.
+
+// How much of a pixel a line fills: it lies 'reach' to each side of a joint this far away, joints 1 apart, and the pixel is 'wide' across it.
+// Many joints to a pixel give their share of it, so far plates are as dark, all over, as their lines made them near.
+float joint(float away, float reach, float wide) {
+    float soft = 1.8 * wide; // a little more than a pixel, so a thin line doesn't crawl from one to the next as the eye moves
+    float part = clamp((min(away + 0.5 * soft, reach) - max(away - 0.5 * soft, -reach)) / soft, 0.0, 1.0);
+    return mix(part, 2.0 * reach, smoothstep(0.1, 0.3, wide));
+}
+// The joints round a plate, both ways.
+float joints(vec2 f, float reach, vec2 wide) {
+    vec2 b = 0.5 - abs(f - 0.5);
+    return 1.0 - (1.0 - joint(b.x, reach, wide.x)) * (1.0 - joint(b.y, reach, wide.y));
+}
+// Whether something this size across still has room on screen, along each axis.
+vec2 room(float size, vec2 wide) { return 1.0 - smoothstep(0.3, 0.8, wide / size); }
 
 // A bevel round a plate of this size: the surface leans out towards each edge over its last w.
-void bevel(vec2 q, vec2 size, float w, float k, inout vec2 slope) {
+void bevel(vec2 q, vec2 size, float w, vec2 k, inout vec2 slope) {
     vec2 d = min(q, size - q);
     vec2 toward = vec2(q.x < size.x * 0.5 ? -1.0 : 1.0, q.y < size.y * 0.5 ? -1.0 : 1.0);
-    if (d.x < d.y) slope.x += toward.x * k * (1.0 - smoothstep(0.0, w, d.x));
-    else slope.y += toward.y * k * (1.0 - smoothstep(0.0, w, d.y));
+    if (d.x < d.y) slope.x += toward.x * k.x * (1.0 - smoothstep(0.0, w, d.x));
+    else slope.y += toward.y * k.y * (1.0 - smoothstep(0.0, w, d.y));
 }
 
 // A domed rivet or bolt at c: a dark rim, a lighter crown, leaning away from its middle.
@@ -615,25 +631,23 @@ void rivet(vec2 p, vec2 c, float r, float k, inout float shade, inout vec2 slope
 
 // ---- Platings -----------------------------------------------------------------------------
 // Each plating has its own surface, bare or under paint, told apart by the shape of its plates:
-// polymer is soft and moulded, iron small riveted plates, hardened large plates welded at the edge,
+// polymer is soft and moulded, iron small riveted plates, hardened large plates raised over their seams,
 // combat big flat plates, a key let in across each joint, concrete cast panels, precursor alloy has no seams at all. Machines'
 // own panels (metal 0) are the plain seam and screws.
 
 // A machine's panel: a seam and soft bevel round each block, its own tone, a faint brushed grain, a screw in each corner.
-void machine_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inout float shade, inout vec2 slope) {
-    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-    shade *= mix(1.0, mix(0.55, 1.0, aastep(0.016, edge)), coarse);
-    bevel(f, vec2(1.0), 0.05, 0.45 * coarse, slope);
-    shade *= 1.0 + (seed - 0.5) * 0.07 * coarse;
+void machine_detail(vec2 uv, vec2 f, float seed, float fine, float tone, vec2 wide, inout float shade, inout vec2 slope) {
+    shade *= 1.0 - 0.45 * joints(f, 0.016, wide);
+    bevel(f, vec2(1.0), 0.05, 0.45 * room(0.05, wide), slope);
+    shade *= 1.0 + (seed - 0.5) * 0.07 * tone;
     shade *= 1.0 + (noise3(vec3(uv.x * 3.0, uv.y * 110.0, seed * 17.0)) - 0.5) * 0.08 * fine;
     rivet(f, vec2(f.x < 0.5 ? 0.055 : 0.945, f.y < 0.5 ? 0.055 : 0.945), 0.014, fine, shade, slope);
 }
 
 // Polymer: one moulded piece, a soft rounded edge, a faint mould line, an ejector-pin dimple, fine stipple. No plates.
-void polymer_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inout float shade, inout vec2 slope) {
-    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-    shade *= mix(1.0, mix(0.82, 1.0, aastep(0.01, edge)), coarse);
-    bevel(f, vec2(1.0), 0.17, 0.4 * coarse, slope);
+void polymer_detail(vec2 uv, vec2 f, float seed, float fine, vec2 wide, inout float shade, inout vec2 slope) {
+    shade *= 1.0 - 0.18 * joints(f, 0.01, wide);
+    bevel(f, vec2(1.0), 0.17, 0.4 * room(0.17, wide), slope);
     vec2 h = f - 0.5;
     float pin = 1.0 - aastep(0.035, length(h));
     shade *= mix(1.0, 0.8, pin * fine);
@@ -642,28 +656,25 @@ void polymer_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inout
 }
 
 // Iron: small plates, a quarter block each, in straight rows, a rivet at each plate's corners.
-void iron_detail(vec2 uv, float seed, float fine, inout float shade, inout vec2 slope) {
-    float row = floor(uv.y * 4.0);
-    float across = uv.x * 4.0;
-    vec2 q = vec2(fract(across), fract(uv.y * 4.0));
-    float e = min(min(q.x, 1.0 - q.x), min(q.y, 1.0 - q.y)) * 0.25;
-    shade *= mix(1.0, mix(0.5, 1.0, aastep(0.005, e)), fine);
-    bevel(q, vec2(1.0), 0.16, 0.5 * fine, slope);
-    shade *= 1.0 + (hash3(vec3(floor(across), row, seed * 9.0)) - 0.5) * 0.12 * fine;
+void iron_detail(vec2 uv, float seed, float fine, vec2 wide, inout float shade, inout vec2 slope) {
+    vec2 p = uv * 4.0, q = fract(p);
+    // So many small plates read as tiles from further off, so their lines go even there, to the tone they have on the whole.
+    shade *= 1.0 - 0.5 * mix(0.078, joints(q, 0.02, wide * 4.0), fine);
+    bevel(q, vec2(1.0), 0.16, 0.5 * fine * room(0.04, wide), slope);
+    shade *= 1.0 + (hash3(vec3(floor(p), seed * 9.0)) - 0.5) * 0.12 * fine;
     rivet(q, vec2(q.x < 0.5 ? 0.17 : 0.83, q.y < 0.5 ? 0.17 : 0.83), 0.075, fine, shade, slope);
 }
 
-// Hardened: one big plate a block, its edge a rippled weld bead with a dark gap beside it, no fixings.
-void hardened_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inout float shade, inout vec2 slope) {
-    float ex = min(f.x, 1.0 - f.x), ey = min(f.y, 1.0 - f.y);
-    float e = min(ex, ey);
-    float along = ex < ey ? f.y : f.x;
-    shade *= mix(1.0, mix(0.35, 1.0, aastep(0.012, e)), coarse);
-    float bead = (1.0 - aastep(0.1, e)) * aastep(0.012, e);
-    float ripple = 0.5 + 0.5 * sin(along * 150.0 + seed * 6.0);
-    shade *= 1.0 + bead * (ripple - 0.4) * 0.8 * coarse;
-    bevel(f, vec2(1.0), 0.1, 1.3 * coarse, slope);
-    shade *= 1.0 + (hash3(vec3(floor(uv), seed * 9.0)) - 0.5) * 0.1 * coarse;
+// Hardened: one big thick plate a block, raised over a lower rim with a dark seam down its middle, no fixings.
+void hardened_detail(vec2 uv, vec2 f, float seed, float fine, float tone, vec2 wide, inout float shade, inout vec2 slope) {
+    vec2 b = 0.5 - abs(f - 0.5), to = sign(f - 0.5), lip = room(0.04, wide);
+    shade *= 1.0 - 0.65 * joints(f, 0.012, wide);
+    // The rim lies lower than the plate: a little darker, the step up to it catching the light.
+    float rim = 1.0 - aastep(0.10, min(b.x, b.y));
+    shade *= 1.0 - 0.24 * mix(0.36, rim, min(lip.x, lip.y));
+    vec2 on = smoothstep(0.085, 0.10, b) * (1.0 - smoothstep(0.10, 0.115, b)) * lip;
+    if (b.x < b.y) slope.x += to.x * on.x * 1.6; else slope.y += to.y * on.y * 1.6;
+    shade *= 1.0 + (hash3(vec3(floor(uv), seed * 9.0)) - 0.5) * 0.1 * tone;
     shade *= 1.0 + (noise3(vec3(uv * 11.0, seed * 5.0)) - 0.5) * 0.08 * fine;
 }
 
@@ -671,29 +682,29 @@ void hardened_detail(vec2 uv, vec2 f, float seed, float fine, float coarse, inou
 // side, half in each plate: somewhat darker than the plate, and with no line round it, as a closed line makes it a loose bar. It is the same
 // from either side of the joint, so a face needn't know what stands beside it: at a rim a plate keeps its whole frame, and round a corner or
 // a slope's edge the two halves meet.
-void combat_detail(vec2 f, float seed, float px, inout float shade, inout vec2 slope) {
-    float broad = 1.0 - smoothstep(0.05, 0.115, px); // seam and key: their own fade, later than 'coarse', gone when a block is 12 pixels across
-    float lips = 1.0 - smoothstep(0.012, 0.04, px);  // the lit edge beside them: sooner, as it is what would glint
+void combat_detail(vec2 f, float seed, float tone, vec2 wide, inout float shade, inout vec2 slope) {
     // Each axis: b, how far the block line is; r, below 0 in that side's key; n, below 0 in the seam or the key.
     vec2 h = f - 0.5, a = abs(h), b = 0.5 - a, r = max(b - 0.07, a.yx - 0.25), n = min(b - 0.024, r);
+    float seam = 1.0 - (1.0 - joint(b.x, 0.024, wide.x)) * (1.0 - joint(b.y, 0.024, wide.y));
+    vec2 ends = mix(clamp((0.25 - a.yx) / wide.yx + 0.5, 0.0, 1.0), vec2(0.5), smoothstep(0.1, 0.3, wide.yx)); // a key goes half way along its side
+    float key = 1.0 - (1.0 - joint(b.x, 0.07, wide.x) * ends.x) * (1.0 - joint(b.y, 0.07, wide.y) * ends.y);
     bool turned = n.y < n.x; // the nearer side's, laid along x
-    if (turned) { h = h.yx; a = a.yx; b = b.yx; r = r.yx; n = n.yx; }
+    if (turned) { h = h.yx; a = a.yx; b = b.yx; r = r.yx; n = n.yx; wide = wide.yx; }
     vec2 way = r.x < b.x - 0.024 && a.y - 0.25 > b.x - 0.07 ? vec2(0.0, -sign(h.y)) : vec2(sign(h.x), 0.0);
-    slope += (turned ? way.yx : way) * aastep(0.0, n.x) * (1.0 - smoothstep(0.022, 0.036, n.x)) * 1.3 * lips;
-    float plate = mix(0.22, mix(0.8, 1.0, smoothstep(0.0, 0.076, n.x)), aastep(0.024, b.x));
-    shade *= mix(1.0, mix(0.62, plate, aastep(0.0, r.x)), broad);
-    shade *= 1.0 + (seed - 0.5) * 0.12 * broad;
+    float across = dot(abs(way), wide);
+    slope += (turned ? way.yx : way) * aastep(0.0, n.x) * (1.0 - smoothstep(0.022, 0.036, n.x)) * 1.3 * (1.0 - smoothstep(0.009, 0.03, across));
+    float plate = mix(0.96, mix(0.8, 1.0, smoothstep(0.0, 0.076, n.x)), 1.0 - smoothstep(0.02, 0.08, across));
+    shade *= mix(mix(plate, 0.22, seam), 0.62, key);
+    shade *= 1.0 + (seed - 0.5) * 0.12 * tone;
 }
 
 // Concrete: cast panels a block square, a chamfered joint, pour lines along walls, form-tie holes, aggregate speckle over a soft mottle.
-void concrete_detail(vec2 uv, vec2 f, float wall, float fine, float coarse, inout float shade, inout vec2 slope) {
-    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-    shade *= mix(1.0, mix(0.7, 1.0, aastep(0.01, edge)), coarse);
-    bevel(f, vec2(1.0), 0.06, 0.9 * coarse, slope);
+void concrete_detail(vec2 uv, vec2 f, float wall, float fine, vec2 wide, inout float shade, inout vec2 slope) {
+    shade *= 1.0 - 0.3 * joints(f, 0.01, wide);
+    bevel(f, vec2(1.0), 0.06, 0.9 * room(0.06, wide), slope);
     shade *= 1.0 + (noise3(vec3(uv * 1.3, 4.1)) - 0.5) * 0.12;
     float lift = uv.y * 3.0 + (noise3(vec3(uv.x * 2.0, 0.0, 7.3)) - 0.5) * 0.14;
-    float pour = 1.0 - aastep(0.035, 1.0 - abs(fract(lift) - 0.5) * 2.0);
-    shade *= mix(1.0, 0.84, pour * wall * coarse);
+    shade *= 1.0 - 0.16 * wall * joint(0.5 - abs(fract(lift) - 0.5), 0.0175, wide.y * 3.0);
     vec2 h = fract(f * 2.0) - 0.5;
     float hole = 1.0 - aastep(0.026, length(h));
     shade *= mix(1.0, 0.42, hole * fine);
@@ -861,6 +872,8 @@ void fragment() {
     float px = max(length(fwidth(uv)), 1e-5);
     float fine = 1.0 - smoothstep(0.007, 0.02, px);
     float coarse = 1.0 - smoothstep(0.03, 0.08, px);
+    vec2 wide = max(vec2(length(vec2(dFdx(uv.x), dFdy(uv.x))), length(vec2(dFdx(uv.y), dFdy(uv.y)))), 1e-4); // and along each axis alone
+    float tone = 1.0 - smoothstep(0.02, 0.07, max(wide.x, wide.y)); // a plate's own tone beside the next one's
 
     // Livery patterns, continuous across neighbouring blocks; then the parts' own.
     float m = livery(pattern, uv);
@@ -896,18 +909,17 @@ void fragment() {
     float seed0 = hash3(vec3(floor(uv), floor(v_plane * 3.0 + 0.5)));
     vec3 tint = vec3(1.0);
     if (tex == 0) {
-        if (wear == 1) concrete_detail(uv, f, v_wall, fine, coarse, shade, slope);
+        if (wear == 1) concrete_detail(uv, f, v_wall, fine, wide, shade, slope);
         else if (wear == 2) alien_detail(uv, v_plane, coarse, shade, slope, tint);
-        else if (wear == 3) polymer_detail(uv, f, seed0, fine, coarse, shade, slope);
-        else if (metal == 2) hardened_detail(uv, f, seed0, fine, coarse, shade, slope);
-        else if (metal == 3) combat_detail(f, seed0, px, shade, slope);
-        else if (metal == 1) iron_detail(uv, seed0, fine, shade, slope);
-        else machine_detail(uv, f, seed0, fine, coarse, shade, slope);
+        else if (wear == 3) polymer_detail(uv, f, seed0, fine, wide, shade, slope);
+        else if (metal == 2) hardened_detail(uv, f, seed0, fine, tone, wide, shade, slope);
+        else if (metal == 3) combat_detail(f, seed0, tone, wide, shade, slope);
+        else if (metal == 1) iron_detail(uv, seed0, fine, wide, shade, slope);
+        else machine_detail(uv, f, seed0, fine, tone, wide, shade, slope);
     } else if (tex == 2) {     // plates: half-block plates with rivets
         vec2 h = fract(uv * 2.0);
-        float e2 = min(min(h.x, 1.0 - h.x), min(h.y, 1.0 - h.y));
-        shade *= mix(1.0, mix(0.55, 1.0, aastep(0.03, e2)), coarse);
-        bevel(h, vec2(1.0), 0.07, 0.45 * coarse, slope);
+        shade *= 1.0 - 0.45 * joints(h, 0.03, wide * 2.0);
+        bevel(h, vec2(1.0), 0.07, 0.45 * room(0.035, wide), slope);
         rivet(h, vec2(h.x < 0.5 ? 0.13 : 0.87, h.y < 0.5 ? 0.13 : 0.87), 0.045, fine, shade, slope);
     } else if (carpet == 1) {
         carpet_detail(uv, max(length(dFdx(uv)), length(dFdy(uv))), shade, slope);
@@ -919,14 +931,15 @@ void fragment() {
         vec2 q = vec2(max(abs(c.x) - 0.24, 0.0), c.y);
         float out_of = length(q);
         float bar = 1.0 - aastep(0.10, out_of);
-        shade *= 1.0 + (0.10 * bar - 0.16 * (aastep(0.10, out_of) - aastep(0.15, out_of))) * coarse;
+        shade *= 1.0 + (0.10 * bar - 0.16 * (aastep(0.10, out_of) - aastep(0.15, out_of))) * (1.0 - smoothstep(0.02, 0.055, max(wide.x, wide.y)));
         vec2 lean = bar * smoothstep(0.03, 0.10, out_of) * normalize(vec2(sign(c.x) * q.x, c.y) + 1e-5);
         if (mod(cell.x + cell.y, 2.0) > 0.5) lean = lean.yx;
         slope += lean * 0.5 * fine;
     } else if (tex == 3) {     // ribbed: vertical corrugation
-        shade *= 0.8 + 0.2 * smoothstep(0.1, 0.9, abs(fract(uv.x * 4.0) - 0.5) * 2.0);
-        slope.x += sin(uv.x * 25.1327) * 0.35 * coarse;
-        shade *= mix(0.5, 1.0, aastep(0.022, edge));
+        float ribs = room(0.12, wide).x;
+        shade *= 0.9 + 0.2 * (smoothstep(0.1, 0.9, abs(fract(uv.x * 4.0) - 0.5) * 2.0) - 0.5) * ribs;
+        slope.x += sin(uv.x * 25.1327) * 0.35 * ribs;
+        shade *= 1.0 - 0.5 * joints(f, 0.022, wide);
     }
     // A coat over the plating: the plates' relief shades it. A dark coat lets a little of the plating's tone through (a lift
     // that seams cut into), and the bevels catch the light, so the plates read at any colour.

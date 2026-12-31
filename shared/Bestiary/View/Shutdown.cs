@@ -50,6 +50,9 @@ public static class Shutdown
     /// <summary>The engine goes: the tree is held from then on, whatever else was quieting it (a game making way for another).</summary>
     static bool _closing;
 
+    /// <summary>The engine goes next: what runs on threads of its own, and is no node's, ends itself (once, as the quit begins).</summary>
+    public static event Action Closes;
+
     /// <summary>What runs on another thread or waits its turn to, said for a log; null with nothing.</summary>
     static string Working()
     {
@@ -127,6 +130,7 @@ public static class Shutdown
         Backstop.Arm(exitCode);
         // Held first of all, so nothing new begins: a start found on a worker would still land, and its whole world be made and waited for.
         _closing = tree.Paused = true;
+        Closes?.Invoke();
         await Quiet(anyNode, true);
         tree.Paused = true; // (the frame the engine quits in runs nothing more on what was released)
         Backstop.Stage("quit asked of the engine");
