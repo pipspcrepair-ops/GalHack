@@ -96,12 +96,14 @@ public partial class BlockFreezeTest : FocusScene
         string only = Arg("only");
         if (only != null) list.RemoveAll(l => l.Name != "warm-up" && !l.Name.EndsWith(only));
         var typical = new Dictionary<string, double>();
+        var loaded = new HashSet<string>(); // (those with a figure taken with other programs about)
         foreach (var (name, make, half, rooms) in list)
         {
             if (half > 0f) foreach (int x in Site(half)) yield return x;
             else foreach (int x in Come(_game.Bunker.Outside)) yield return x;
             Vessel v = make();
             _clicks = Rolls.Of($"edits on {name}");
+            int before = _loaded, missed = _misses;
             _within = null;
             if (name is "a base of panelled rooms" or "a craft of its own plan")
             {
@@ -127,7 +129,7 @@ public partial class BlockFreezeTest : FocusScene
             foreach (string act in new[] { "place", "place", "place", "take", "take", "take", "break", "break", "break" }.Concat(name == "warm-up" ? new[] { "arm", "arm" } : Array.Empty<string>()))
             {
                 if (!worst.TryGetValue(act, out List<double> of)) worst[act] = of = new List<double>();
-                foreach (int x in Judged($"{act} a block on {name}", () => Do(v, act), of, ready: Whole)) yield return x;
+                foreach (int x in Judged($"{act} a block on {name}", () => Do(v, act), of, ready: Whole, judged: name != "warm-up")) yield return x;
             }
             string says = string.Join(", ", worst.Select(w => $"{w.Key} {string.Join("/", w.Value.Select(ms => ms.ToString("F1")))}"));
             string over = Over();
@@ -142,16 +144,20 @@ public partial class BlockFreezeTest : FocusScene
             foreach (int x in Judged($"click fast on {name}", () => Do(v, "place"), run, clicks: 16, then: i => Do(v, i % 8 < 4 ? "place" : "take"))) yield return x;
             List<double> all = worst.Values.SelectMany(w => w).OrderBy(ms => ms).ToList();
             typical[name] = all.ElementAtOrDefault(all.Count / 2);
-            Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says}{over})");
-            Check(run.Count == 1 && run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms{Over()})");
+            if (_loaded > before || _misses > missed) loaded.Add(name);
+            if (_misses == missed) Check(all.Count > 0 && all[^1] < Frame, $"a block placed, taken or broken on {name} of {v.Structure.BlockCount} blocks never holds a frame {Frame:F1} ms (worst frames {says}{over})");
+            if (run.Count == 1) Check(run[0] < Frame, $"nor do blocks placed and taken on {name} as fast as hands click (worst frame {run.FirstOrDefault():F1} ms{Over()})");
             if (half > 0f) _game.Zone.Remove(v);
             foreach (int x in Still(20)) yield return x;
         }
         if (only != null) yield break;
+        // (Figures taken with other programs about can't be set one against another: a miss, never a pass.)
         foreach (string what in new[] { "base", "ship" })
-            Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
+            if (loaded.Contains($"a {what}") || loaded.Contains($"a big {what}")) Fail($"SET-UP MISS: other programs were about, so no telling what an edit costs a {what} 6 times the size ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
+            else Check(typical[$"a big {what}"] < typical[$"a {what}"] + 4, $"an edit costs a {what} 6 times the size no more ({typical[$"a {what}"]:F1} ms, {typical[$"a big {what}"]:F1} ms)");
         var (packed, plain) = (typical["a base packed with devices"], typical["the same in plain blocks"]);
-        Check(packed < plain + 4, $"an edit beside devices costs what it does with plain blocks in their place ({packed:F1} ms, {plain:F1} ms)");
+        if (loaded.Contains("a base packed with devices") || loaded.Contains("the same in plain blocks")) Fail($"SET-UP MISS: other programs were about, so no telling what an edit beside devices costs against plain blocks ({packed:F1} ms, {plain:F1} ms)");
+        else Check(packed < plain + 4, $"an edit beside devices costs what it does with plain blocks in their place ({packed:F1} ms, {plain:F1} ms)");
     }
 
     /// <summary>A block put down against each door there is, every size in every style: the chunk it is in is drawn again, that door's frame and all.</summary>
@@ -391,9 +397,16 @@ public partial class BlockFreezeTest : FocusScene
         if (calm < 120) Fail("set-up: the world never stopped building round the site");
     }
 
-    /// <summary>One edit (or <paramref name="clicks"/> of them, each next from <paramref name="then"/>), its worst frame from the click until it has settled; <paramref name="ready"/> first; made again while what it timed was spoilt (<see cref="Meter.Spoilt"/>), and the end of the run if it always was.</summary>
-    IEnumerable<int> Judged(string what, Func<Action> edit, List<double> of, int clicks = 1, Func<int, Action> then = null, Func<IEnumerable<int>> ready = null)
+    /// <summary>
+    /// One edit (or <paramref name="clicks"/> of them, each next from <paramref name="then"/>), its worst frame from the click until it has settled; <paramref name="ready"/> first. The first try in calm
+    /// decides it, fast or slow; one the runtime's compiling made slow is made again. With other programs about (<see cref="Meter.Spoilt"/>) a slow frame may be theirs, but they only ever add to one:
+    /// once the test has waited its <see cref="Patience"/> for them, a try that held the frame counts, unless one of this edit's has not. After that only a try in calm can tell, and none is a miss: a hitch
+    /// of the game's own that comes one time in three is never put down to them till a lucky try. Each of those is printed, held or not. (<paramref name="judged"/> false: run for its code to be compiled, no more.)
+    /// </summary>
+    IEnumerable<int> Judged(string what, Func<Action> edit, List<double> of, int clicks = 1, Func<int, Action> then = null, Func<IEnumerable<int>> ready = null, bool judged = true)
     {
+        string why = null;
+        int slow = 0, held = 0;
         for (int t = 0; t < 16; t++)
         {
             if (ready != null) foreach (int x in ready()) yield return x;
@@ -410,17 +423,51 @@ public partial class BlockFreezeTest : FocusScene
             }
             foreach (int x in Still(Settled)) yield return x;
             double ms = _meter.Close();
-            if (ms >= Frame || _meter.Names) GD.Print($"  ({what}: {(_meter.Names ? $"{ms:F1} ms; " : "")}{_meter.Says}{(_meter.Spoilt is string why ? "; again, " + why : "")})");
-            if (_meter.Spoilt == null)
+            why = _meter.Spoilt;
+            bool others = why?.StartsWith("other programs") == true;
+            if (ms >= Frame || _meter.Names) GD.Print($"  ({what}: {(_meter.Names ? $"{ms:F1} ms; " : "")}{_meter.Says}{(why != null ? "; again, " + why : "")})");
+            else if (others) GD.Print($"  ({what}: {ms:F1} ms at the most, {why})");
+            if (others && ms >= Frame) slow++;
+            else if (others) held++;
+            bool counts = others && ms < Frame && slow == 0 && _waited >= Patience;
+            if (why == null || counts || others && !judged)
             {
+                if (counts) _loaded++;
                 of.Add(ms);
                 if (ms >= Frame) _over.Add(_meter.Most);
                 yield break;
             }
             foreach (int x in Still(120)) yield return x;
+            if (others) foreach (int x in Alone()) yield return x;
         }
-        throw new InvalidOperationException($"set-up: never a clean try to {what}: {_meter.Spoilt}");
+        _misses++; // (said once, here: the run fails by it, and what else there is to tell is still told)
+        Fail($"SET-UP MISS: never a clean try to {what}: {why}{(slow > 0 ? $" ({slow} tries over the frame and {held} under it with other programs about, and none in calm to say whose that is)" : "")}");
     }
+
+    /// <summary>
+    /// A try was spoilt: waits till other programs have left the machine be for three seconds together, <see cref="Patience"/> in all the test at most.
+    /// </summary>
+    IEnumerable<int> Alone()
+    {
+        double before = _waited;
+        for (int calm = 0; calm < 3 && _waited < Patience;)
+        {
+            double had = Meter.OtherPrograms();
+            long since = Stopwatch.GetTimestamp();
+            foreach (int x in Still(60)) yield return x;
+            double took = Stopwatch.GetElapsedTime(since).TotalSeconds;
+            _waited += took;
+            calm = Meter.OtherPrograms() - had < Others * took ? calm + 1 : 0;
+        }
+        if (_waited - before > 5) GD.Print($"  (waited {_waited - before:F0} s for other programs to leave the machine be, {_waited:F0} in all)");
+    }
+
+    /// <summary>How long the test waits for other programs in all, s.</summary>
+    const double Patience = 60;
+    double _waited;
+
+    /// <summary>Tries counted with other programs about, and edits no try could tell of.</summary>
+    int _loaded, _misses;
 
     /// <summary>What took the most of each frame over the limit since the last time it was asked, for a check's own words: a known failure is known by what it was.</summary>
     string Over()
@@ -654,7 +701,7 @@ public partial class BlockFreezeTest : FocusScene
     sealed partial class Meter : Node
     {
         ulong _at;
-        double _worst, _others, _elseAt, _ownAt, _jitAt, _jitElseAt, _heldAt;
+        double _worst, _others, _ours, _elseAt, _ownAt, _jitAt, _jitElseAt, _heldAt;
         (int Young, int Middle, int Full) _collections;
         long _opened, _frameAt;
         FrameProbe _probe;
@@ -670,12 +717,12 @@ public partial class BlockFreezeTest : FocusScene
         public void Open()
         {
             Split?.MarkNew(); // (what was set down since)
-            (_worst, _others, Spoilt, _opened) = (0, Elsewhere(out _), null, Stopwatch.GetTimestamp());
+            (_worst, _others, Spoilt, _opened) = (0, Elsewhere(out _ours), null, Stopwatch.GetTimestamp());
         }
         public double Close()
         {
-            double others = (Elsewhere(out _) - _others) / Stopwatch.GetElapsedTime(_opened).TotalSeconds;
-            if (others >= Others) Spoilt = $"other programs took {others:F1} cores";
+            double took = Stopwatch.GetElapsedTime(_opened).TotalSeconds, others = (Elsewhere(out double ours) - _others) / took;
+            if (others >= Others) Spoilt = $"other programs took {others:F1} cores ({(ours - _ours) / took:F1} the game's own)";
             return _worst;
         }
 
@@ -699,6 +746,9 @@ public partial class BlockFreezeTest : FocusScene
         static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         static extern bool QueryProcessCycleTime(nint process, out ulong cycles);
+
+        /// <summary>CPU time every other program has had so far, s.</summary>
+        public static double OtherPrograms() => Elsewhere(out _);
 
         /// <summary>CPU time every other program has had so far, s (the kernel's time counts the idle), and all the game's threads.</summary>
         static double Elsewhere(out double own)
