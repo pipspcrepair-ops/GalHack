@@ -167,6 +167,7 @@ public partial class Game : Node3D
         PlanetSurface.Skies.StarSystem.TemperateYearDays = Slice.Orbit.OrbitRules.Shared.Globe.TemperateYearDays;
         PlanetSurface.Skies.StarSystem.StarSkyScale = Slice.Orbit.OrbitRules.Shared.Globe.StarSkyScale;
         ResourceMount.Mount();
+        AheadOfTime.Begin();
         ProcessPhysicsPriority = -20; // input before the physics host (-10) steps
         // The world stops with the escape menu open, whatever runs it (a test's or the screenshots' node runs on through a pause).
         ProcessMode = ProcessModeEnum.Pausable;
@@ -321,6 +322,7 @@ public partial class Game : Node3D
         GalHack.Crew.Lead();
         AddChild(Gc = new GcPacer { Name = "GC pacer", Room = () => Pacer.Room });
         SoundGuard.Of(GetTree());
+        GD.Print(CompiledOnce.Holds ? "code: a method with a loop is compiled once, in full" : $"code: a method with a loop is compiled {CompiledOnce.Times} times, some in the middle of a tick (tools/env.ps1 sets otherwise)");
         // Placed every frame from interpolated transforms, so it is not interpolated itself. The view's: outside every world.
         Camera = new Camera3D { Name = "Camera", Fov = 75f, Near = 0.05f, Far = 12000f, Current = true, PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
         AddChild(Camera);
