@@ -366,7 +366,7 @@ public static class Attacks
         Vector4 part = c.Rig.Striker(c);
         // ...at their skin, on the side it comes from, so it drives up to them and not through.
         Vector3 back = WildSim.Flat(c.Position - aim);
-        c.StrikeAt = aim + Vector3.Up * Math.Clamp(part.Y - aim.Y, 0.5f, c.AttackTarget.Crouched ? 0.9f : 1.3f)
+        c.StrikeAt = aim + Vector3.Up * Math.Clamp(part.Y - aim.Y, 0.5f, LowBody.Struck.At(c.AttackTarget.Low))
                      + (back.LengthSquared() > 1e-4f && c.AttackTarget is not CreatureTarget ? back.Normalized() * BodyRadius : Vector3.Zero);
         switch (c.Move)
         {
@@ -499,7 +499,7 @@ public static class Attacks
     /// </summary>
     public static bool Reaches(WildSim w, Creature c, ITarget t, Vector3 part)
     {
-        Vector3 mark = t is CreatureTarget prey ? Interpenetration.Middle(prey.Creature) : t.Position + Vector3.Up * ((t.Crouched ? Strikes.CrouchHeight : BodyHeight) * 0.5f);
+        Vector3 mark = t is CreatureTarget prey ? Interpenetration.Middle(prey.Creature) : t.Position + Vector3.Up * (LowBody.Blow.At(t.Low) * 0.5f);
         if (c.Space != null && !(SpaceMath.Clear(c.Space, Interpenetration.Middle(c), part) && SpaceMath.Clear(c.Space, part, mark))) return false;
         return w.SightLine == null || c.NoRays || w.SightLine(part, mark);
     }

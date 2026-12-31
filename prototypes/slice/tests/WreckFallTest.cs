@@ -26,6 +26,7 @@ namespace Slice.Tests;
 /// And a crate knocked loose, a wreck of one block, falls as far as from a shelf or a hand and is none the worse, however it bounces and rolls.
 /// A derelict's biggest piece falls far off without holding up the world's tick, and small pieces that come to rest on it sleep; one let go over a cliff's edge strikes as
 /// its lowest corner meets the land, and one over a place's roof meets the roof (--part=big, or roof alone; --part=one is all of the above).
+/// What a blow breaks off a hull goes a few pieces a tick, seen all the while (--part=apart).
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/WreckFallTest.tscn [-Extra '--part=big','--shots=folder']
 /// </summary>
 public partial class WreckFallTest : Node
@@ -45,6 +46,7 @@ public partial class WreckFallTest : Node
     {
         Backstop.Limit(20);
         ProcessPhysicsPriority = 100;
+        ProcessPriority = 1000;
         _run = Scenario().GetEnumerator();
     }
 
@@ -80,6 +82,7 @@ public partial class WreckFallTest : Node
         Harness.Spare(_game, "the subject is the wreck, not the body");
         if (Part("one")) foreach (int x in One()) yield return x;
         if (Part("big")) foreach (int x in Big()) yield return x;
+        if (Part("apart")) foreach (int x in Apart()) yield return x;
         if (Part("wood")) foreach (int x in InAWood()) yield return x;
         if (Part("wood") || Asked("part")?.Split('+').Contains("across") == true) foreach (int x in AcrossTheEdge()) yield return x;
         if (Part("held")) foreach (int x in Held()) yield return x;

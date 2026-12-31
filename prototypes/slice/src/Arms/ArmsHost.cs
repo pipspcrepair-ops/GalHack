@@ -139,10 +139,10 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// Where a sleeper's shots leave: just ahead of their eye, low and right; the local sleeper's from the gun drawn in their hands
     /// when it shows (the view's), so a round leaves the barrel seen.
     /// </summary>
-    public Vector3 Muzzle(Sleeper by) => by == Game.Local ? Game.Hands?.BarrelTip ?? Game.Tool.Muzzle() : SleeperTool.MuzzleOf(by.Body);
+    public Vector3 Muzzle(Sleeper by) => by == Game.Local ? Game.Hands?.BarrelTip ?? SleeperTool.MuzzleOf(by.Body) : SleeperTool.MuzzleOf(by.Body);
 
-    /// <summary>What a sleeper's flash follows: the local sleeper's held barrel tip (the view's hands), else nothing.</summary>
-    Func<Vector3?> HeldBy(Sleeper by) => by == Game.Local ? Game.Tool.HeldMuzzle : null;
+    /// <summary>What a sleeper's flash follows: the barrel's tip as it is drawn (<see cref="Slice.Game.Game.SeenMuzzle"/>).</summary>
+    Func<Vector3?> HeldBy(Sleeper by) => () => Game.SeenMuzzle(by);
 
     /// <summary>The point a sleeper's crosshair is on (a shot from their muzzle flies to it).</summary>
     public Vector3 AimPoint(Sleeper by, float range = 300f)
@@ -157,6 +157,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Survivor sv = by.Body;
         Vector3 look = sv.WorldLook();
         Vector3 muzzle = Muzzle(by);
+        // Seen from outside, the flash and the rounds are drawn from their figure's own gun, which kicks; the rounds leave from the sim's.
+        HeldModel seen = Game.Hands?.BarrelTip != null && by == Game.Local ? null : CharacterModel.HeldOf(Game.FigureOf(by));
+        Vector3? drawn = seen?.Muzzle;
         Vector3 aim = AimPoint(by);
         Vector3 to = aim - muzzle;
         Vector3 dir = to.Length() > 1.5f && to.Normalized().Dot(look) > 0.6f ? to.Normalized() : look;
@@ -166,9 +169,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Slice.Game.SoundCues.Cue(muzzle, 1f); // a shot is a significant sound, as a vessel gun's is (ShotFx.Fire): the sound direction marker marks it
         if (d.Cone != null)
         {
-            for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread);
+            for (int k = 0; k < shots; k++) ConeTick(d, muzzle, dir, by, by.Spread, drawn);
             Sounds.Hold(d, muzzle);
-            if (Fired % 6 < shots) Flashes.Muzzle(d.Feel, muzzle, dir, default, 1f, HeldBy(by));
+            if (Fired % 6 < shots) Flashes.Muzzle(d.Feel, drawn ?? muzzle, dir, default, 1f, HeldBy(by));
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, by);
             return;
         }
@@ -182,11 +185,13 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 Vector3 v = Jitter(dir, spread + wide, by.Spread) * speed;
                 if (d.Delivery == Delivery.Placed) v += sv.WorldUp() * 2.5f; // an underarm throw arcs up
-                Pool.Spawn(d, by.Id, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
+                int slot = Pool.Spawn(d, by.Id, muzzle.ToNumerics(), v.ToNumerics(), damage, pierce);
+                if (slot >= 0 && drawn is { } from) Fx.DrawnFrom(slot, from);
             }
         if (d.Backblast != null) Backblast(d, muzzle, dir, by);
         Color tint = GunModel.ColourOf(d.Tracer.Colour);
-        Flashes.Muzzle(d.Feel, muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
+        Flashes.Muzzle(d.Feel, drawn ?? muzzle, dir, tint, 1f + stage * 0.3f, HeldBy(by));
+        if (seen?.Gun != null) GunModel.Kick(seen.Gun, d);
         if (by == Game.Local) Game.Hands?.Recoil(GunFeel.Get(d.Feel), d.Shake * (1f + stage * 0.35f)); // (the view's kick)
         Sounds.Play(d, VoiceKind.Report, muzzle, (0.96f + 0.08f * _rng.Float()) * (1f - stage * 0.06f));
         Zone.Wildlife.Noise(muzzle, d.Noise * (1f + stage * 0.25f), dir, by);
@@ -220,7 +225,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         Vector3? drawn = model != null && IsInstanceValid(model.Muzzle) && model.Muzzle.IsVisibleInTree() ? model.Muzzle.GlobalPosition : null;
         if (d.Cone != null)
         {
-            ConeTick(d, muzzle, dir, shooter, rounds);
+            ConeTick(d, muzzle, dir, shooter, rounds, drawn);
             Zone.Wildlife.Noise(muzzle, d.Noise, dir, shooter);
             return;
         }
@@ -317,9 +322,9 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
     /// <summary>
     /// One tick of a cone fired by a source: everything living inside its wedge but the source, in reach and not behind a wall,
     /// takes the tick's damage and a burn timer, and a creature runs from it. Blocks take only what the row says (a flame:
-    /// nothing on stone or steel). A few short licks of flame show it, harmless themselves.
+    /// nothing on stone or steel). A few short licks of flame show it, harmless themselves, from the nozzle <paramref name="drawn"/> (if one is) onto the wedge by where each ends.
     /// </summary>
-    void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source, Rng spread)
+    void ConeTick(WeaponDef d, Vector3 origin, Vector3 dir, object source, Rng spread, Vector3? drawn)
     {
         ConePart cone = d.Cone;
         ulong by = SurfaceZone.IdOf(source);
@@ -369,7 +374,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             Sleeper s = Game.Sleepers[si];
             if (s == source || s.Suit.Dead || s.Body.Zone != Zone) continue;
-            Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
+            Vector3 chest = s.Body.WorldOn(1.1f);
             if (ShotPool.InCone(o, nd, cos, cone.Range, chest.ToNumerics()) && !SolidBetween(origin, chest)) HurtSleeper(s, new HitInfo(d.Damage, d.Class, d.Tags, by), origin);
         }
         // The look: short licks of flame thrown along the wedge.
@@ -381,6 +386,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             {
                 Pool.Shots[slot].Visual = true;
                 Pool.Shots[slot].Life = d.Life * (0.8f + 0.4f * spread.Float());
+                if (drawn is { } nozzle) Fx.DrawnFrom(slot, nozzle, Sweep(o, o + v.ToNumerics() * Pool.Shots[slot].Life, source, by, 0f, out ShotHit end) ? end.Distance : v.Length() * Pool.Shots[slot].Life);
             }
         }
     }
@@ -659,8 +665,8 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
             Sleeper s = Game.Sleepers[si];
             Survivor b = s.Body;
             if (s == ignore || s.Id == source && age <= 0.12f || s.Suit.Dead || b.Seated != null || b.Zone != Zone) continue;
-            Vector3 p = b.WorldFeet + b.WorldUp() * 0.3f, q = b.WorldEye();
-            if (!SegmentNear(a, a + dir * reach, p, q, out float t, out float dist) || dist > 0.36f || t * reach >= distance) continue;
+            Vector3 p = b.WorldFeet + b.WorldUp() * 0.3f, q = b.WorldMet();
+            if (!SegmentNear(a, a + dir * reach, p, q, out float t, out float dist) || dist > Survivor.MetRound || t * reach >= distance) continue;
             distance = t * reach;
             met = s;
         }
@@ -1042,7 +1048,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
         {
             Sleeper sl = Game.Sleepers[si];
-            Vector3 middle = sl.Body.WorldFeet + sl.Body.WorldUp() * 1f;
+            Vector3 middle = sl.Body.WorldOn(1f);
             float pd = p.DistanceTo(middle);
             if (sl.Body.Zone == Zone && pd < r) HurtSleeper(sl, new HitInfo(blast.Damage * reaches.Share(middle.ToNumerics()), DamageClass.Explosive, s.Def.Tags | HarmTags.Force, s.Source), p);
         }
@@ -1170,7 +1176,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         for (int si = 0; si < Game.Sleepers.Count; si++) // by index: no enumerator boxed
         {
             Sleeper s = Game.Sleepers[si];
-            if (!s.Suit.Dead && s.Body.Zone == Zone && SegmentNear(p, p, s.Body.WorldFeet, s.Body.WorldEye(), out _, out float pd) && pd < radius) return true;
+            if (!s.Suit.Dead && s.Body.Zone == Zone && SegmentNear(p, p, s.Body.WorldFeet, s.Body.WorldMet(), out _, out float pd) && pd < radius) return true;
         }
         foreach (Vessel v in Zone.Vessels)
         {
@@ -1208,7 +1214,7 @@ public partial class ArmsHost : Node3D, IShotWorld, IAfflicted
         {
             Sleeper s = Game.Sleepers[si];
             if (Array.IndexOf(done, s, 0, count) >= 0 || s.Suit.Dead || s.Body.Zone != Zone) continue;
-            Vector3 chest = s.Body.WorldFeet + s.Body.WorldUp() * 1.1f;
+            Vector3 chest = s.Body.WorldOn(1.1f);
             float d = p.DistanceTo(chest);
             if (d < best && !SolidBetween(p, chest)) { best = d; target = s; bestAt = chest; }
         }

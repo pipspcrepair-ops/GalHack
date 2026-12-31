@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace GalHack.Physics;
 
@@ -109,6 +110,7 @@ public static class StructureCollision
     /// Returns boxes as [min, max) in cell coordinates within the chunk. Deterministic: same
     /// cells, same boxes, in the same order.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (compiled once, while loading: a loop first run long in play is compiled again there, in the tick that waits for it)
     public static List<(int x0, int y0, int z0, int x1, int y1, int z1)> MergeBoxes(bool[] solid)
     {
         const int S = ChunkSize;
@@ -166,6 +168,7 @@ public static class StructureCollision
     }
 
     /// <summary>FNV-1a over a chunk's colliders: equal colliders give equal hashes. A door's are the same open or shut.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static ulong Hash(ChunkColliders c)
     {
         ulong h = 14695981039346656037ul;

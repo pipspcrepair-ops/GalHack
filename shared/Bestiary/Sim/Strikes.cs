@@ -29,9 +29,6 @@ public struct QuakeEvent
 /// </summary>
 public static class Strikes
 {
-    /// <summary>A crouching person's height, m.</summary>
-    public const float CrouchHeight = 1.2f;
-
     public static bool CanStomp(Species s, StrikeRules r) =>
         Walker(s) && s.Body.LegStyle == LegStyle.Upright && s.Body.Size >= r.StompSize && s.Body.LegThickness >= r.StompLegs * s.Body.LegLength;
 
@@ -114,7 +111,7 @@ public static class Strikes
 
     /// <summary>The middle line of a person's body: feet to head, inset by its radius.</summary>
     public static (Vector3 from, Vector3 to) Axis(ITarget t) =>
-        (t.Position + Vector3.Up * Attacks.BodyRadius, t.Position + Vector3.Up * ((t.Crouched ? CrouchHeight : Attacks.BodyHeight) - Attacks.BodyRadius));
+        (t.Position + Vector3.Up * Attacks.BodyRadius, t.Position + Vector3.Up * (LowBody.Blow.At(t.Low) - Attacks.BodyRadius));
 
     /// <summary>How far a sphere of radius r moved from a to b passes from the victim's body (a person's capsule, or a creature's own hit spheres).</summary>
     public static float Gap(Vector3 a, Vector3 b, float r, ITarget t)

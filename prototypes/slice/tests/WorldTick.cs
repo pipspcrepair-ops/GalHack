@@ -41,10 +41,10 @@ sealed partial class WorldTick
     /// <summary>How many there have been: within one, which it is.</summary>
     public int Count => _ms.Count;
 
-    /// <summary>What some of them took together, ms, taken out of the rest.</summary>
-    public double Take(IReadOnlyCollection<int> ticks)
+    /// <summary>What some of them took, each, ms, taken out of the rest.</summary>
+    public List<double> Take(IReadOnlyCollection<int> ticks)
     {
-        double took = ticks.Sum(t => _ms[t]);
+        List<double> took = ticks.Select(t => _ms[t]).ToList();
         foreach (int t in ticks.OrderDescending())
         {
             _ms.RemoveAt(t);

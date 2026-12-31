@@ -16,28 +16,48 @@ namespace Slice.Vessels;
 public sealed partial class Vessel
 {
     /// <summary>What its body collides with, chunk by chunk: the very shapes the engine was given, or is about to be (<see cref="Collides"/>).</summary>
-    readonly Dictionary<ChunkKey, ChunkColliders> _hull = new();
+    readonly Dictionary<ChunkKey, HullPart> _hull = new();
 
-    /// <summary>Their corners, structure frame, each once; null when a chunk has changed since.</summary>
-    N.Vector3[] _corners;
+    /// <summary>
+    /// One chunk of that, with the box round it, structure frame, and its corners, each once: those are worked out when first asked for, and kept till that chunk changes. A freighter
+    /// has tens of thousands, a blow changes a few chunks of its sixty, and only what is near the ground is asked.
+    /// </summary>
+    sealed class HullPart
+    {
+        public readonly ChunkColliders Of;
+        public readonly N.Vector3 Low = new(float.PositiveInfinity), High = new(float.NegativeInfinity);
+        N.Vector3[] _corners;
+
+        public HullPart(ChunkColliders of)
+        {
+            Of = of;
+            foreach (BoxCollider box in of.Boxes.Concat(of.Doors.Select(d => d.Shut))) (Low, High) = (N.Vector3.Min(Low, box.Center - box.Size * 0.5f), N.Vector3.Max(High, box.Center + box.Size * 0.5f));
+            foreach (HullCollider hull in of.Hulls)
+                foreach (N.Vector3 p in hull.Points) (Low, High) = (N.Vector3.Min(Low, p), N.Vector3.Max(High, p));
+        }
+
+        public N.Vector3[] Corners => _corners ??= StructureBridge.Corners(new[] { Of }).Distinct().ToArray();
+    }
 
     /// <summary>Some chunks' collision, as made for its body, noted as what it now collides with.</summary>
     List<ChunkColliders> Collides(List<ChunkColliders> chunks)
     {
         foreach (ChunkColliders c in chunks)
             if (c.IsEmpty) _hull.Remove(c.Chunk);
-            else _hull[c.Chunk] = c;
-        _corners = null;
+            else _hull[c.Chunk] = new HullPart(c);
         return chunks;
     }
 
-    N.Vector3[] Corners => _corners ??= StructureBridge.Corners(_hull.Values).Distinct().ToArray(); // (neighbours share theirs)
-
     /// <summary>The corners, in the world, of what the body collides with.</summary>
-    public IEnumerable<Vector3> ShapeCorners() => Corners.Select(ToWorld);
+    public IEnumerable<Vector3> ShapeCorners() => _hull.Values.SelectMany(p => p.Corners).Distinct().Select(ToWorld); // (neighbours share theirs)
 
     /// <summary>Loose, the wind meets the box round all it collides with, as it lies (<see cref="Body.WindArea"/>).</summary>
-    void MeetWind() => Body.DragBox = Corners.Length == 0 ? N.Vector3.Zero : Corners.Aggregate(N.Vector3.Max) - Corners.Aggregate(N.Vector3.Min);
+    void MeetWind()
+    {
+        N.Vector3 low = new(float.PositiveInfinity), high = new(float.NegativeInfinity);
+        foreach (HullPart p in _hull.Values) (low, high) = (N.Vector3.Min(low, p.Low), N.Vector3.Max(high, p.High));
+        Body.DragBox = high.X < low.X ? N.Vector3.Zero : high - low;
+    }
 
     /// <summary>The plants and boulders its own blocks lie in, being looked up by a worker, and which of the ground round it was solid as it came to rest.</summary>
     TickJob<List<(long Plant, N.Vector3 Root, float Top)>> _among;
@@ -84,8 +104,9 @@ public sealed partial class Vessel
             N.Vector3 middle = (min + max) * 0.5f, half = N.Vector3.Max((max - min) * 0.5f - new N.Vector3(Leans), N.Vector3.Zero);
             parts.Add(((middle - half).ToGodot(), (middle + half).ToGodot()));
         }
-        foreach (ChunkColliders c in _hull.Values)
+        foreach (HullPart part in _hull.Values)
         {
+            ChunkColliders c = part.Of;
             foreach (BoxCollider box in c.Boxes) Part(box.Center - box.Size * 0.5f, box.Center + box.Size * 0.5f);
             foreach (HullCollider hull in c.Hulls) Part(hull.Points.Aggregate(N.Vector3.Min), hull.Points.Aggregate(N.Vector3.Max));
         }
@@ -141,32 +162,62 @@ public sealed partial class Vessel
     /// <param name="unsolid">Only of its corners over land that has no collision (<see cref="PlanetSurface.Terrain.TerrainStreamer.CollidesAt"/>): the engine holds up the rest.</param>
     public float DepthBelow(float within, ref int ahead, bool unsolid = false)
     {
-        N.Vector3[] corners = Corners;
-        if (corners.Length == 0 || Zone.Grounds.Of(Body.WorldPosition.ToGodot()) is not { } ground) return float.MinValue;
-        if (_at.Length < corners.Length) (_at, _in) = (new N.Vector3[corners.Length], new int[corners.Length]);
+        N.Vector3 at = Body.WorldPosition;
+        if (_hull.Count == 0 || Zone.Grounds.Of(at.ToGodot()) is not { } ground) return float.MinValue;
+        N.Quaternion way = Body.WorldRotation;
+        N.Vector3 x = N.Vector3.Transform(N.Vector3.UnitX, way), y = N.Vector3.Transform(N.Vector3.UnitY, way), z = N.Vector3.Transform(N.Vector3.UnitZ, way);
+        N.Vector3 World(N.Vector3 p) => at + N.Vector3.Transform(p, way); // (Body.WorldPoint's own sum: another one is a millimetre off 10 km out)
+        // The box round each part of it first: one that is clear over all the land under it has no corner that need be looked at, and of a big hull that is nearly all of it.
         N.Vector3 lo = new(float.MaxValue), hi = new(float.MinValue);
-        for (int i = 0; i < corners.Length; i++)
+        _parts.Clear();
+        foreach (HullPart part in _hull.Values)
         {
-            N.Vector3 p = _at[i] = Body.WorldPoint(corners[i]);
-            (lo, hi) = (N.Vector3.Min(lo, p), N.Vector3.Max(hi, p));
+            N.Vector3 middle = World((part.Low + part.High) * 0.5f), half = (part.High - part.Low) * 0.5f;
+            half = N.Vector3.Abs(x) * half.X + N.Vector3.Abs(y) * half.Y + N.Vector3.Abs(z) * half.Z + new N.Vector3(0.01f); // (rounding: no corner stands out of it)
+            _parts.Add((part, middle - half, middle + half));
+            (lo, hi) = (N.Vector3.Min(lo, middle - half), N.Vector3.Max(hi, middle + half));
         }
+        if (_parts.Count == 0) return float.MinValue;
         Ground.Bound high = _under = ground.Over(lo.X, lo.Z, hi.X, hi.Z, _under);
+        // Far up yet, over land nobody has read: some of that is read now, and none of its corners is asked for.
+        int none = 0;
+        bool unread = false;
+        foreach (var (_, low, top) in _parts)
+            if (unread = high.ReadSome(low.X, low.Z, top.X, top.Z, ref none)) break;
+        if (unread && lo.Y - ground.Rough(lo.X, lo.Z, hi.X, hi.Z) > within)
+        {
+            foreach (var (_, low, top) in _parts) high.ReadSome(low.X, low.Z, top.X, top.Z, ref ahead);
+            return float.MinValue;
+        }
+        // What it comes down on in the next moments is made ahead: made as it strikes, each chunk of the land held that tick for a millisecond.
+        int make = MadeATick;
+        bool soon = false;
+        foreach (var (_, low, top) in _parts)
+        {
+            if (!high.Reaches(low.X, low.Z, top.X, top.Z, low.Y - MathF.Max(within * SoonTicks, Near))) continue;
+            ground.Ahead(high, low.X, low.Z, top.X, top.Z, ref make);
+            soon = true;
+        }
+        if (soon && Body.InParentCenterOfMass is var mid) ground.Ahead(high, mid.X, mid.Z, mid.X, mid.Z, ref make); // (where a blow of the ground is taken)
+        int count = 0;
+        foreach (var (part, low, top) in _parts)
+        {
+            if (!high.Reaches(low.X, low.Z, top.X, top.Z, low.Y - within)) continue;
+            if (_at.Length < count + part.Corners.Length)
+            {
+                Array.Resize(ref _at, Math.Max(_at.Length * 2, count + part.Corners.Length));
+                Array.Resize(ref _in, _at.Length);
+            }
+            foreach (N.Vector3 c in part.Corners) _at[count++] = World(c);
+        }
+        if (count == 0) return float.MinValue;
         // How low it comes over each square.
         Span<float> lowest = high.Squares <= 1024 ? stackalloc float[high.Squares] : new float[high.Squares];
         lowest.Fill(float.PositiveInfinity);
-        for (int i = 0; i < corners.Length; i++)
+        for (int i = 0; i < count; i++)
         {
             int square = _in[i] = high.Square(_at[i].X, _at[i].Z);
             lowest[square] = MathF.Min(lowest[square], _at[i].Y);
-        }
-        int unread = -1;
-        for (int i = 0; i < lowest.Length && unread < 0; i++)
-            if (lowest[i] < float.PositiveInfinity && !high.Read(i)) unread = i;
-        if (unread >= 0 && lo.Y - ground.Rough(lo.X, lo.Z, hi.X, hi.Z) > within)
-        {
-            for (; unread < lowest.Length && ahead > 0; unread++)
-                if (lowest[unread] < float.PositiveInfinity && !high.Read(unread)) (_, ahead) = (high.Most(unread), ahead - 1);
-            return float.MinValue;
         }
         // From here on, how low a corner over each has to be for the land to reach it.
         bool any = false;
@@ -178,7 +229,7 @@ public sealed partial class Vessel
         }
         _may.Clear();
         if (any)
-            for (int i = 0; i < corners.Length; i++)
+            for (int i = 0; i < count; i++)
                 if (_at[i].Y <= lowest[_in[i]] && high.At(_at[i].X, _at[i].Z) - _at[i].Y is var may && may >= -within && !(unsolid && Zone.Streamer.CollidesAt(_at[i].ToGodot()))) _may.Add((may, i));
         _may.Sort(static (a, b) => b.Depth.CompareTo(a.Depth));
         float deepest = float.MinValue;
@@ -190,6 +241,12 @@ public sealed partial class Vessel
         return deepest;
     }
 
+    /// <summary>The land under what of it comes down within so many ticks at its speed is made ahead, and so many of its chunks a tick.</summary>
+    const int SoonTicks = 30, MadeATick = 4;
+
+    /// <summary>And of what is this near, m, however slow it falls: it has just been let go, or struck and is on its way again.</summary>
+    const float Near = 2f;
+
     /// <summary>The land it falls over or lies on, as far as it has been read: nobody else keeps it far from everybody, and a big hull's takes a tenth of a second to read again.</summary>
     Ground.Bound _under;
 
@@ -200,4 +257,5 @@ public sealed partial class Vessel
     static N.Vector3[] _at = Array.Empty<N.Vector3>();
     static int[] _in = Array.Empty<int>();
     static readonly List<(float Depth, int Corner)> _may = new();
+    static readonly List<(HullPart Of, N.Vector3 Low, N.Vector3 High)> _parts = new();
 }

@@ -305,7 +305,7 @@ public partial class CarrierTest
         foreach (int x in Along(2f, () => Toward(v, stay, 3f))) yield return x;
         _crossed.Clear();
         RemoveResult r = Building.Remove(v.Structure, neck, null);
-        List<Vessel> off = r.Status == RemoveStatus.Removed ? r.Wrecks.Select(v.Sever).ToList() : new();
+        List<Vessel> off = r.Status == RemoveStatus.Removed ? r.Wrecks.Select(w => v.Sever(w)).ToList() : new();
         v.ApplyEdits();
         if (off.Count != 1)
         {

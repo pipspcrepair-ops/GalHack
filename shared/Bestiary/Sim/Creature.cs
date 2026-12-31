@@ -33,8 +33,38 @@ public interface ITarget
     float Lamp => 0f;
     /// <summary>Low to the ground (a player holding crouch): quieter to the ear, and a smaller target to the eye.</summary>
     bool Crouched => false;
+    /// <summary>How far down into a crouch their body is now, 0 standing to 1: <see cref="LowBody"/>'s heights are read by it.</summary>
+    float Low => Crouched ? 1f : 0f;
     /// <summary>A weapon in their hands: aimed (<see cref="Forward"/> on someone) it is a threat people read.</summary>
     bool Drawn => false;
+}
+
+/// <summary>One height on a sleeper's body, m over the feet, standing and crouched: between the two it glides, by how far down they are.</summary>
+public readonly record struct Stature(float Standing, float Crouched)
+{
+    public float At(float low) => low <= 0f ? Standing : low >= 1f ? Crouched : Mathf.Lerp(Standing, Crouched, low);
+}
+
+/// <summary>
+/// How a sleeper's body stands as they get down and up again, all in one place: what walls stop, the eye, and what shots, blows, grips and
+/// creatures' eyes meet. All of it goes by the one <see cref="ITarget.Low"/>, so that no part of them is down before another. A lower state, or
+/// one with a shape of its own instead of a height, belongs here too.
+/// </summary>
+public static class LowBody
+{
+    public const float Standing = 1.8f, Crouched = 1.1f, StandingEye = 1.6f, CrouchedEye = 0.95f;
+
+    /// <summary>What walls stop, and where the eye is.</summary>
+    public static readonly Stature Body = new(Standing, Crouched), Eye = new(StandingEye, CrouchedEye);
+
+    /// <summary>Where the line up the body ends that a shot meets it by (as thick as the game makes it), and up to where a blow does.</summary>
+    public static readonly Stature Shot = Eye, Blow = new(Attacks.BodyHeight, 1.2f);
+
+    /// <summary>The head that is seized; where they are sighted (low cover hides a crouched one); how high on them a strike lands at the most.</summary>
+    public static readonly Stature Seized = new(Seizing.StandingHead, 1.05f), Sighted = new(1.4f, 0.95f), Struck = new(1.3f, 0.9f);
+
+    /// <summary>The point that is this high on them standing: crouched, the same share of the way up their body, so always within it.</summary>
+    public static float On(float standing, float low) => new Stature(standing, standing * (Crouched / Standing)).At(low);
 }
 
 /// <summary>A target the tests (and the screenshot staging) can place by hand.</summary>

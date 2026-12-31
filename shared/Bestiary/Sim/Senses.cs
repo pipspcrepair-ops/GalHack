@@ -55,8 +55,6 @@ public static class Senses
     public const float NoticeOutside = 0.45f, NoticeInside = 1.1f;
     /// <summary>Awareness at which it pricks up and looks, though it hasn't placed you yet.</summary>
     public const float Curious = 0.35f;
-    /// <summary>How high above its feet a crouched target is sighted, m: low cover hides it.</summary>
-    public const float CrouchedHead = 0.95f;
     /// <summary>How far a good nose reaches in still air, as a share of its perception.</summary>
     public const float ScentReach = 0.5f;
 
@@ -203,7 +201,7 @@ public static class Senses
         float echo = p.Echo ? hearing * 0.7f : 0f;
         float nose = ScentRange(w, c, t, scent);
         if (d > sight && d > ear && d > echo && d > nose) return 0f; // nothing to work out: what keeps an unaware creature cheap
-        Vector3 head = t.Position + Vector3.Up * (t.Crouched ? CrouchedHead : 1.4f); // crouched, there is less of you to see
+        Vector3 head = t.Position + Vector3.Up * LowBody.Sighted.At(t.Low); // crouched, there is less of you to see
         bool clear = false, looked = false;
         if (d <= sight)
         {

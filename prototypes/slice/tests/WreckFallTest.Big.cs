@@ -26,10 +26,12 @@ public partial class WreckFallTest
 {
     /// <summary>
     /// The most the world's own tick may take while a big wreck falls, the first look at the land under it with it, ms: twice what it was measured to (29 Dec, 3.9 to 5.4: a square of the land read,
-    /// its own collision built a chunk a tick, and at the end the engine's putting it down for good). Not the tick it strikes in: what a crash breaks off a hull that big takes a tenth of a second, on
-    /// ground that collides too.
+    /// its own collision built a chunk a tick, and at the end the engine's putting it down for good). Not those it strikes and comes apart in (<see cref="MostStrike"/>).
     /// </summary>
     const double MostTick = 10;
+
+    /// <summary>The most one tick of its strike may take, ms, and of those it comes apart in after it (<see cref="Vessel.Part"/>): a frame at 60 a second (DESIGN.md, the frame budget). In one tick it was 108 to 140.</summary>
+    const double MostStrike = 16.7;
 
     /// <summary>And the middle one of its ticks, ms: a slow walk of the hull shows in every one of them, and in the worst no more than that (measured 0.3 to 0.5; 62 with every corner looked at each tick).</summary>
     const double MostMiddle = 1;
@@ -56,19 +58,31 @@ public partial class WreckFallTest
         Vessel v = Loose(plan, pad + Vector3.Up * 150f, MathX.Yaw(Turned)); // (its decks level: something is set down on them after)
         int blocks = v.Structure.Count;
         ticks.Clear();
-        var crash = new HashSet<int>();
-        void Crash(ImpactInfo i) { if (i.Body == v.Body && i.Other == null) crash.Add(ticks.Count); }
+        var crash = new SortedSet<int>(); // (the tick of each blow, and those what it broke off goes in)
+        int blows = 0;
+        void Crash(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && crash.Add(ticks.Count)) blows++; }
         Zone.Physics.Impact += Crash;
-        for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
-        yield return 0;
+        for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++)
+        {
+            yield return 0;
+            if (v.Parting) crash.Add(ticks.Count);
+        }
+        for (int t = 0; t < 10; t++)
+        {
+            yield return 0;
+            if (v.Parting) crash.Add(ticks.Count);
+        }
         Zone.Physics.Impact -= Crash;
-        double crashed = ticks.Take(crash);
-        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}; the crash itself {crashed:F1}";
+        int broke = Zone.Vessels.Count(o => o != v && o.Structure.Name.StartsWith(v.Structure.Name + " wreck "));
+        List<double> strike = ticks.Take(crash);
+        string fell = $"{squares} squares of land forgotten first: {ticks.Told(MostTick)}";
         double worst = ticks.Worst, middle = ticks.Middle;
         bool held = Zone.Held.Contains(v.Body);
         float clear = -v.DepthBelow();
         GD.Print($"  (the world's own tick, nothing falling: {quiet}; while it fell: {fell})");
         Check(held && crash.Count > 0 && MathF.Abs(clear) < 0.1f && worst < MostTick && middle < MostMiddle, $"a wreck of {blocks} blocks falling 150 m with nobody near takes the world's own tick no more than {MostTick:F0} ms, and the middle one of them {MostMiddle:F0}, the first look at the land under it with it ({fell}; it lies {clear:F2} m over the ground, held {held})");
+
+        Check(blows > 0 && broke > 0 && strike.All(ms => ms < MostStrike), $"and none it strikes or comes apart in takes more than a frame, {MostStrike} ms ({blows} blows; {string.Join(" ", strike.Select(ms => $"{ms:F1}"))} ms; {broke} pieces off it, {v.Structure.Count} blocks left)");
 
         // Small pieces come to rest on it as it lies held.
         var pieces = new List<Vessel>();
@@ -98,12 +112,21 @@ public partial class WreckFallTest
         yield return 0;
 
         // Over a cliff's edge: it strikes at the height and speed the land under its own corners gives it.
-        Structure liner = Hulk();
+        ulong roll = Rolled();
+        Structure liner = Hulk(roll);
         (Vector3 edge, float drop) = Edge(liner);
         foreach (int x in Off(edge, 300f)) yield return x;
         Playthrough.Clearing(Zone, edge, HulkReach);
         v = Loose(liner, edge + Vector3.Up * 120f, N.Quaternion.Identity);
         float falls = -v.DepthBelow(), struck = 0f;
+        if (falls < 90f)
+        {
+            // A cliff that rises that high beside the edge: clear of the highest land under it.
+            Zone.Remove(v);
+            yield return 0;
+            v = Loose(Hulk(roll), edge + Vector3.Up * (230f - falls), N.Quaternion.Identity);
+            falls = -v.DepthBelow();
+        }
         void Struck(ImpactInfo i) { if (i.Body == v.Body && i.Other == null && struck == 0f) struck = i.Speed; }
         Zone.Physics.Impact += Struck;
         for (int t = 0; t < 60 * 30 && !Zone.Held.Contains(v.Body); t++) yield return 0;
@@ -228,17 +251,21 @@ public partial class WreckFallTest
         var piece = new Structure(Zone.Data.Catalogue) { Name = "Hull Piece" };
         for (int x = 0; x < 4; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 4; z++) piece.Set(new Int3(x, y, z), Building.Make(piece, Zone.Data.Catalogue.Type("iron-plated")));
         Vessel v = Loose(piece, at + new Vector3(-1.5f, High, -1.5f) * new Vector3(piece.Grid.CellSize, 1f, piece.Grid.CellSize), N.Quaternion.Identity);
-        float falls = v.ShapeCorners().Min(c => c.Y) - at.Y, struck = 0f, high = 0f;
+        float falls = v.ShapeCorners().Min(c => c.Y) - at.Y, struck = 0f, high = 0f, slant = 0f;
+        int tick = 0, first = -1;
+        // (The engine may take over a tick to stop it: each says what the blow has come to by then, and a sixth of a second later it is another.)
         void Struck(ImpactInfo i)
         {
-            if (i.Body != v.Body || struck > 0f) return;
-            (struck, high) = (i.Speed, i.Point.Y - at.Y); // (where the two met: its own corners are read somewhere in the half metre it falls in that tick)
+            if (i.Body != v.Body || first >= 0 && tick - first > 10) return;
+            if (first < 0) (first, high) = (tick, i.Point.Y - at.Y); // (where the two met: its own corners are read somewhere in the half metre it falls in that tick)
+            if (i.Speed > struck) (struck, slant) = (i.Speed, Mathf.RadToDeg(MathF.Acos(Math.Clamp(i.Normal.Y, -1f, 1f))));
         }
         Zone.Physics.Impact += Struck;
         int rest = -1;
         for (int t = 0, slow = 0; t < 60 * 25 && rest < 0; t++)
         {
             yield return 0;
+            tick++;
             slow = v.Body.InParentVelocity.Length() < 0.1f ? slow + 1 : 0;
             if (slow > 60) rest = t;
         }
@@ -247,22 +274,28 @@ public partial class WreckFallTest
         float lies = v.ShapeCorners().Min(c => c.Y) - at.Y, land = -v.DepthBelow(), due = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * falls);
         GD.Print($"  (on {under}, {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m over the ground: struck at {struck:F1} m/s for {due:F1}, {high:F2} m over the roof; still after {rest / 60f:F1} s, its lowest corner {lies:F2} m over the roof and {land:F2} over the land, {(v.Body.Asleep ? "asleep" : "AWAKE")}, held {Zone.Held.Contains(v.Body)})");
         Check(MathF.Abs(struck - due) < 0.1f * due && MathF.Abs(high) < 0.6f,
-            $"one dropped on a place's roof with nobody near strikes the roof, as fast as a fall that far makes it, and not the ground under it ({under}: struck at {struck:F1} m/s for {due:F1}, {high:F2} m over the roof, which is {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m up)");
+            $"one dropped on a place's roof with nobody near strikes the roof, as fast as a fall that far makes it, and not the ground under it ({under}: struck at {struck:F1} m/s for {due:F1}, on a face {slant:F0} degrees off level, {high:F2} m over the roof, which is {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m up)");
         Zone.Remove(v);
         yield return 0;
     }
 
-    /// <summary>The sleeper stood so far from a spot, on dry ground, and no ground solid at the spot.</summary>
+    /// <summary>The sleeper stood so far from a spot or further (an island may have sea for kilometres round it), on dry ground, and no ground solid at the spot.</summary>
     IEnumerable<int> Off(Vector3 at, float off)
     {
         Vector3? stand = null;
-        for (int k = 0; k < 24 && stand == null; k++)
+        // (rings 100 m apart, a spot every 100 m round each, out to half the world across: past that the world has come round again)
+        float most = (float)Math.Min(Zone.Planet.Width, Zone.Planet.Height) * 0.5f;
+        for (float r = off; r < most && stand == null; r += 100f)
         {
-            Vector3 p = at + Vector3.Back.Rotated(Vector3.Up, k * MathF.Tau / 24f) * off;
-            p = Zone.Grounds.NaturalAt(p.X, p.Z);
-            if (Zone.Water?.LiquidAt(p.X, p.Z, out _) != true) stand = p;
+            int round = Mathf.CeilToInt(MathF.Tau * r / 100f);
+            for (int k = 0; k < round && stand == null; k++)
+            {
+                Vector3 p = at + Vector3.Back.Rotated(Vector3.Up, k * MathF.Tau / round) * r;
+                p = Zone.Grounds.NaturalAt(p.X, p.Z);
+                if (Zone.Water?.LiquidAt(p.X, p.Z, out _) != true) stand = p;
+            }
         }
-        if (stand is not { } from) throw new InvalidOperationException($"SET-UP MISS: no dry ground {off:F0} m from {at}");
+        if (stand is not { } from) throw new InvalidOperationException($"SET-UP MISS: no dry ground from {off:F0} m to {most:F0} m from {at}");
         _game.Survivor.PlaceOutside((from + Vector3.Up * 0.3f).ToNumerics());
         foreach (int x in _drive.UntilSettled(30)) yield return x;
         for (int t = 0; t < 60 * 30 && Zone.Streamer.CollidesAt(at); t++) yield return 0;
