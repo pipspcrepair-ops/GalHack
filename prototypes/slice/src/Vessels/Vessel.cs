@@ -1113,6 +1113,7 @@ public sealed partial class Vessel
         if (going is var (way, turning)) (wreckBody.InParentVelocity, wreckBody.InParentAngularVelocity) = (way, turning);
         piece.DirtyChunks.Clear();
         Vessel wreck = SpawnWreck(Zone, piece, wreckBody, id);
+        wreck._under = _under; // (the land it goes on over: read anew by each of ten pieces, a big wreck's crash far from everybody took 25 ms more the tick after)
         MoveDecos(wreck);
         return wreck;
     }

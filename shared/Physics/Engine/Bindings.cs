@@ -95,8 +95,7 @@ public abstract class BodyBinding
 
     /// <summary>What stands in another space, where its structure is in the one this waits in: put there as the tick ends.</summary>
     /// <param name="to">from the axes of the space its body is in to those of the space it waits in</param>
-    /// <param name="past">how the one goes past the other: the structure between the two, and whether it is the one this waits in</param>
-    internal virtual void PutThere(HullCopy copy, Transform3D to, Body past, float dt) { }
+    internal virtual void PutThere(HullCopy copy, Transform3D to, float dt) { }
 
     /// <summary>
     /// The body was carried this tick (a landed vessel riding its host): put the node there,
@@ -176,7 +175,7 @@ public sealed class HullBinding : BodyBinding
         PhysicsServer3D.BodySetMode(copy.Node.GetRid(), PhysicsServer3D.BodyMode.Static); // (till it has its place)
     }
 
-    internal override void PutThere(HullCopy copy, Transform3D to, Body past, float dt)
+    internal override void PutThere(HullCopy copy, Transform3D to, float dt)
     {
         Transform3D at = to * GodotMath.TransformOf(Body);
         if (copy.Was == at) return;
@@ -320,7 +319,15 @@ public sealed class HullBinding : BodyBinding
     /// flown low doesn't have the hills raked through what stands on it. (Nothing else keeps a held craft out of what its carrier flies it past, no more than what is parked on it: the carrier's own hull is swept, not what stands out over its edge.)
     /// </summary>
     bool Asked(HullCopy c) => c.Meets && c.Whole && c.As != Waits.Away
-        && (c.As != Waits.Outside || Body.Frame.InParentVelocity.LengthSquared() < PhysicsWorld.Still * PhysicsWorld.Still);
+        && (c.As != Waits.Outside || Lies(c));
+
+    /// <summary>Whether all that holds it, out to the space one waits in, goes nowhere.</summary>
+    bool Lies(HullCopy c)
+    {
+        for (Body h = Body.Frame; h != c.In; h = h.Frame)
+            if (h.InParentVelocity.LengthSquared() >= PhysicsWorld.Still * PhysicsWorld.Still) return false;
+        return true;
+    }
 
     /// <summary>
     /// The way it came on its own sweep, swept again by each node of it that waits where something could stop it (<see cref="HullCopies"/>): what another structure holds, in that one's
@@ -728,22 +735,25 @@ public sealed class FreeBinding : BodyBinding
     /// One that waits goes into the engine's step as the wreck does, as seen from the space it is in: what it meets there pushes it as it would the wreck, and what that changed is
     /// the wreck's as the next tick begins (<see cref="Sync"/>). (The wreck itself has still to move this tick, and what it is seen from has moved: so it starts a tick's way back.)
     /// </summary>
-    internal override void PutThere(HullCopy copy, Transform3D to, Body past, float dt)
+    internal override void PutThere(HullCopy copy, Transform3D to, float dt)
     {
         Body b = Body;
         var rigid = (RigidBody3D)copy.Node;
-        N.Vector3 middle = b.InParentCenterOfMass, velocity, turning;
-        Pose hold = past.InParent;
+        N.Vector3 middle = b.InParentCenterOfMass, velocity = b.InParentComing, turning = b.InParentTurning;
         if (copy.As == Waits.Inside)
         {
-            velocity = MathX.Unrotate(hold.Rotation, b.InParentComing - hold.PointVelocity(middle));
-            turning = MathX.Unrotate(hold.Rotation, b.InParentTurning - hold.AngularVelocity);
+            Pose hold = copy.In.InParent;
+            velocity = MathX.Unrotate(hold.Rotation, velocity - hold.PointVelocity(middle));
+            turning = MathX.Unrotate(hold.Rotation, turning - hold.AngularVelocity);
         }
         else
-        {
-            velocity = MathX.Rotate(hold.Rotation, b.InParentComing) + hold.PointVelocity(hold.Point(middle));
-            turning = MathX.Rotate(hold.Rotation, b.InParentTurning) + hold.AngularVelocity;
-        }
+            for (Body h = b.Frame; h != copy.In; h = h.Frame)
+            {
+                Pose hold = h.InParent;
+                middle = hold.Point(middle);
+                velocity = MathX.Rotate(hold.Rotation, velocity) + hold.PointVelocity(middle);
+                turning = MathX.Rotate(hold.Rotation, turning) + hold.AngularVelocity;
+            }
         Transform3D at = to * GodotMath.TransformOf(b);
         at.Origin += (to.Basis * b.InParentComing.ToGodot() - velocity.ToGodot()) * dt;
         copy.Was = at;

@@ -114,8 +114,8 @@ public sealed class WeatherBridge : IForceProvider
         {
             get
             {
-                // Players register at their feet; the force module wants the middle of the body.
-                N.Vector3 p = _body.WorldPosition + _body.WorldUp * (_body.Kind == BodyKind.Player ? 0.9f : 0f);
+                // The force module wants the middle of the body: players register at their feet, a piece of a wreck where the middle of its ship was.
+                N.Vector3 p = _body.WorldCenterOfMass + _body.WorldUp * (_body.Kind == BodyKind.Player ? 0.9f : 0f);
                 return new GVector3(p.X, p.Y, p.Z);
             }
         }
@@ -124,7 +124,8 @@ public sealed class WeatherBridge : IForceProvider
         /// The velocity the air acts against. Riders on a hull: relative to the hull. Flown
         /// vessels: none, unless a tornado has hold of them. Their handling model's top speed
         /// already is their air resistance, so still air must not slow them (the four numbers stay
-        /// true); they feel the wind's own push, ½ρ·CdA·|w|·w, and a tornado's full grip.
+        /// true); they feel the wind's own push, ½ρ·CdA·|w|·w, and a tornado's full grip. It is its middle's: where a spinning piece of a wreck
+        /// has its origin, tens of metres off, goes round it faster than anything flies.
         /// </summary>
         public GVector3 Velocity
         {
@@ -133,9 +134,12 @@ public sealed class WeatherBridge : IForceProvider
                 if (_body.Kind == BodyKind.Vessel && _body.Motion == GalHack.Physics.Motion.Kinematic
                     && _bridge.Forces.PhaseOf(this) != VortexPhase.Caught && _body.Tossed <= 0f)
                     return GVector3.Zero;
-                return Riding.DirectionToWorld(_body.Frame, _body.InParentVelocity).ToGodot();
+                return Riding.DirectionToWorld(_body.Frame, Middle).ToGodot();
             }
         }
+
+        /// <summary>How its middle goes, in the space it is in.</summary>
+        N.Vector3 Middle => _body.InParentPointVelocity(_body.InParentCenterOfMass);
 
         // The world itself drops weather on sheltered bodies, tornado pulls and flings included.
         public void ApplyForce(GVector3 force)
@@ -158,7 +162,7 @@ public sealed class WeatherBridge : IForceProvider
         {
             if (_body.Motion != GalHack.Physics.Motion.Free || _body.Water.InWater) return false;
             if (_bridge.Forces.PhaseOf(this) == VortexPhase.Caught) return false;
-            bool still = _body.Asleep || (_body.InParentVelocity.Length() < 0.1f && _body.InParentAngularVelocity.Length() < 0.2f);
+            bool still = _body.Asleep || (Middle.Length() < 0.1f && _body.InParentAngularVelocity.Length() < 0.2f);
             if (!still) return false;
             float weight = _body.Mass * _bridge._world.GravityAt(_body).Length();
             return force.Length() < FreeBinding.Friction * weight;
