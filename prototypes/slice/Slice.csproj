@@ -10,6 +10,8 @@
     <!-- A method with a loop is compiled once, in full, never again in the middle of a tick (src/Game/CompiledOnce.cs). For a build made to be
          given out, which reads this; what is played or tested from source has it from tools/env.ps1. -->
     <TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>
+    <!-- For src/Game/AheadOfTime.cs alone: the tables of the game's own code are given as a pointer. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <!--
     The slice is glue. Everything it plays is compiled in from where it lives, never copied:
