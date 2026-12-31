@@ -310,12 +310,13 @@ public sealed class HullBinding : BodyBinding
                     Body other = host.Touched(under);
                     _contacts.Add(new Contact(_rest.GetPosition().ToNumerics(), _rest.GetNormal().ToNumerics(), other,
                         other != null ? Surface.Body : GodotQuery.SurfaceOf(under)));
+                    if (other is { Motion: Motion.Free }) Off(_contacts[0]); // (as for one the sweep met: the blow between two is reckoned from there. Left in, it was taken off twice, and she read twice the speed)
                 }
             }
         }
         for (int k = 0; k < _contacts.Count; k++)
             if (_contacts[k] is { Other: { Motion: Motion.Free, Kind: not (BodyKind.Player or BodyKind.Creature) } loose } on && host.BindingOf(loose) is FreeBinding lies
-                && lies.Held(host, Riding.DirectionToLocal(loose.Frame, Riding.DirectionToWorld(b.Frame, -on.Normal)).ToGodot(), Hull.GetRid())) _contacts[k] = on with { Borne = true };
+                && lies.Held(host, Riding.DirectionToLocal(loose.Frame, Riding.DirectionToWorld(b.Frame, -on.Normal)).ToGodot(), Hull.GetRid(), out Body behind)) _contacts[k] = on with { Borne = true, Behind = behind };
         b.InParentPosition = Hull.GlobalPosition.ToNumerics();
         b.InParentVelocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
         if (Lies(host, b, before * dt)) (b.OnFloor, b.InParentVelocity) = (true, N.Vector3.Zero);
@@ -364,7 +365,7 @@ public sealed class HullBinding : BodyBinding
             if (on != null && (on.Motion != Motion.Fixed || on.Frame != null))
             {
                 if (on.Kind is BodyKind.Player or BodyKind.Creature || host.World.IsWithin(on, b, b.OutOfParent(there.ToNumerics()))) continue;
-                if (on.Motion != Motion.Free || PhysicsWorld.Going(on, b, there.ToNumerics()).LengthSquared() > PhysicsWorld.LiesStill * PhysicsWorld.LiesStill)
+                if (on.Motion != Motion.Free || !PhysicsWorld.LiesStill(on, b, there.ToNumerics()))
                 {
                     b.Between.Clear();
                     return false;
@@ -942,10 +943,11 @@ public sealed class FreeBinding : BodyBinding
 
     /// <summary>
     /// Whether it can give no way to what pushes it <paramref name="way"/> (a unit vector, in the space it is in): right behind it is the ground, a structure that isn't loose, or another loose one that
-    /// can't either. What it would only slide along holds nothing.
+    /// can't either; <paramref name="holds"/> is what holds them all in the end (null: the ground). What it would only slide along holds nothing.
     /// </summary>
-    internal bool Held(PhysicsHost host, Vector3 way, Rid by, int behind = 0)
+    internal bool Held(PhysicsHost host, Vector3 way, Rid by, out Body holds, int behind = 0)
     {
+        holds = null;
         _press ??= new() { Margin = 0.01f, MaxCollisions = 8, RecoveryAsCollision = true };
         _pressed ??= new();
         _press.From = Rigid.GlobalTransform;
@@ -957,8 +959,12 @@ public sealed class FreeBinding : BodyBinding
             GodotObject collider = _pressed.GetCollider(k);
             if (_pressed.GetCollisionNormal(k).Dot(way) > -0.5f || collider == null && _pressed.GetColliderId(k) != 0) continue; // (freed this very tick)
             Body on = host.Touched(collider);
-            if (on == null || PhysicsWorld.IsStructure(on) && on.Motion != Motion.Free) return true;
-            if (on.Motion == Motion.Free && on.Kind is not (BodyKind.Player or BodyKind.Creature) && behind < 4 && host.BindingOf(on) is FreeBinding next && next.Held(host, way, Rigid.GetRid(), behind + 1)) return true;
+            if (on == null || PhysicsWorld.IsStructure(on) && on.Motion != Motion.Free)
+            {
+                holds = on;
+                return true;
+            }
+            if (on.Motion == Motion.Free && on.Kind is not (BodyKind.Player or BodyKind.Creature) && behind < 4 && host.BindingOf(on) is FreeBinding next && next.Held(host, way, Rigid.GetRid(), out holds, behind + 1)) return true;
         }
         return false;
     }

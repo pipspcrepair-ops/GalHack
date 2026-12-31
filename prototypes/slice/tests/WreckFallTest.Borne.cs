@@ -36,7 +36,7 @@ public partial class WreckFallTest
         for (int t = 0; t < 600 && v.PendingShapes > 0; t++) yield return 0;
         v.Power.ChargeMJ = 0; // STAGING: no fuel and no charge, so its engines hold nothing up
         LandingGear gear = v.Controller.Gear;
-        float cell = plan.Grid.CellSize, legs = Enumerable.Range(0, gear.Count).Max(i => gear.Leg(i).Length - gear.Leg(i).Hip.Y), belly = -plan.Bounds().min.Y * cell;
+        float cell = plan.Grid.CellSize, legs = Enumerable.Range(0, gear.Count).Max(i => gear.Leg(i).Length - gear.Leg(i).Hip.Y), belly = v.Body.WorldPosition.Y - v.ShapeCorners().Min(c => c.Y);
         var (lo, hi) = plan.Bounds();
         var middle = new N.Vector3((lo.X + hi.X + 1) * 0.5f * cell, 0f, (lo.Z + hi.Z + 1) * 0.5f * cell);
         int tall = Math.Max(2, (int)MathF.Ceiling((legs - belly) / cell) + 1); // (its feet hang clear of the ground)

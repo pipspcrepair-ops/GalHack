@@ -209,15 +209,46 @@ public partial class PhysicsTest
                 yield return 0;
                 float goes = post.Body.WorldVelocity.Length() + post.Body.InParentAngularVelocity.Length() * 3f;
                 if (landed == 0) (fastest, took) = (MathF.Max(fastest, goes), i);
-                if (ship.Vessel.Frozen && goes > 0.5f) early++;
+                if (ship.Vessel.Frozen && goes > 0.5f && ship.Vessel.Gear is not { Attached: true, StandingOn: null }) early++; // (on its own feet on the ground it may be landed, whatever the post does)
                 rose = MathF.Max(rose, ship.Body.WorldPosition.Y - last);
                 last = ship.Body.WorldPosition.Y;
             }
             float lean = N.Vector3.Transform(N.Vector3.UnitY, post.Body.WorldRotation).Y;
             if (lean > 0.3f) Fail($"SET-UP MISS: the post didn't topple under the craft ({fastest:F1} m/s, {lean:F2} upright)");
             Check(ship.Vessel.Frozen && early == 0 && rose < 0.05f,
-                $"a craft let fall on a post that topples comes down with it and is landed once that lies still, not before ({took} ticks, the post up to {fastest:F1} m/s till then, landed {landed} times, {early} ticks landed on it while it went; up "
+                $"a craft let fall on a post that topples comes down with it and is landed once that lies still, not before ({took} ticks, the post up to {fastest:F1} m/s till then, landed {landed} times, {early} ticks landed on it while it went, on its own feet {ship.Vessel.Gear.Attached}; up "
                 + $"{rose * 100f:F1} cm in a tick at most, hurt {ship.Body.Damage:F2}; its belly {ship.Body.WorldPosition.Y - belly - spot.Y:F2} m over the ground)");
+            w.Remove(ship);
+            w.Remove(post);
+            for (int i = 0; i < 5; i++) yield return 0;
+        }
+
+        // On a post that lies there, one end of it springing up at the craft as it comes: no more of that goes into the craft than so light a thing can give it, past what the ground throws it back.
+        {
+            Ship post = w.SpawnVessel(Plates(6, 0), spot + N.Vector3.UnitY * 0.55f, 0f, landed: false);
+            post.Body.InParentRotation = N.Quaternion.CreateFromAxisAngle(N.Vector3.UnitZ, MathF.PI / 2f);
+            post.Binding.Teleport();
+            w.Physics.MakeWreck(post.Body);
+            for (int i = 0; i < 120; i++) yield return 0;
+            ship = Over(post.Body.WorldPosition.Y + 0.5f + belly, 0.35f, powered: false);
+            const float Falls = 8f, Springs = 5f;
+            ship.Body.InParentVelocity = -N.Vector3.UnitY * Falls;
+            // (about its other end, which stays on the ground)
+            post.Body.PendingSpin = N.Vector3.UnitZ * (Springs / 6f);
+            w.Physics.AddImpulse(post.Body, N.Vector3.UnitY * (post.Body.Mass * Springs / 2f), ForceKind.Other);
+            float back = float.MinValue, rose = 0f, last = ship.Body.WorldPosition.Y, hurt = 0f, ends = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                yield return 0;
+                ends = MathF.Max(ends, post.Body.WorldVelocity.Y + post.Body.InParentAngularVelocity.Length() * 3f);
+                (back, rose) = (MathF.Max(back, ship.Body.WorldVelocity.Y), MathF.Max(rose, ship.Body.WorldPosition.Y - last));
+                (last, hurt) = (ship.Body.WorldPosition.Y, ship.Body.Damage);
+            }
+            float ground = w.Physics.Rules.Contacts.Restitution * Falls, own = (1f + w.Physics.Rules.Contacts.Restitution) * post.Body.Mass / ship.Body.Mass * (Falls + Springs);
+            if (ends < Springs / 2f) Fail($"SET-UP MISS: the post's end doesn't spring up at the craft ({ends:F1} m/s)");
+            Check(back < ground + own + 0.3f && rose < 0.05f,
+                $"a craft that comes down on a piece springing up at it is thrown up no faster than the ground and the piece's own weight throw it, without a jump ({Falls:F0} m/s down on the end of a {post.Body.Mass:F0} kg post that goes up at {ends:F1} m/s: "
+                + $"{back:F2} m/s up after it, the ground gives {ground:F2} and the post {own:F2}; up {rose * 100f:F1} cm in a tick at most, hurt {hurt:F2})");
             w.Remove(ship);
             w.Remove(post);
             for (int i = 0; i < 5; i++) yield return 0;
