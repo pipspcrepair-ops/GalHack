@@ -17,7 +17,7 @@ public partial class EdgeTest
 {
     /// <summary>
     /// A heap of three: a beam let down across a lump that lies on a slab, further over one side than the other. It is the lump's, and the lump the slab's, and as it tips over the lump's edge its end
-    /// comes down on the ground, which stops it there as if nothing held it. (Each has studs or a layer of them, so many shapes that it is asked what bears it up: HullCopies.Few.)
+    /// comes down on the ground, which stops it there as if nothing held it. (Each has studs or a layer of them: a big piece, with a body made beforehand in each space it comes to, HullCopies.Few.)
     /// </summary>
     IEnumerable<int> Heap()
     {

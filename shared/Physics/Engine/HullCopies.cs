@@ -155,11 +155,14 @@ public sealed class HullCopies
         }
     }
 
-    /// <summary>One in the same space as a structure that can hold others: whether it will be in there, or meet what is.</summary>
+    /// <summary>
+    /// One in the same space as a structure that can hold others: whether it will be in there, or meet what is. By one that may take it up it asks what bears it up (<see cref="BodyBinding.Near"/>),
+    /// however few its shapes are: what lies on a wreck is that one's, and a small piece told of nothing lay on it as nobody's.
+    /// </summary>
     void Beside(Thing t, Thing holder)
     {
-        bool goes = (t.Craft || t.Binding.Shapes.ShapeCount > Few) && (t.Moves || holder.Moves) && _host.World.CanHold(holder.Body, t.Body);
-        if (!goes && holder.Held.Count == 0) return;
+        bool held = (t.Moves || holder.Moves) && _host.World.CanHold(holder.Body, t.Body), goes = held && (t.Craft || t.Binding.Shapes.ShapeCount > Few);
+        if (!goes && holder.Held.Count == 0 && (!held || t.Binding.Near)) return;
         Vector3 past = t.Velocity - holder.Velocity;
         float far = t.Radius + holder.Radius + past.Length() * Ahead + _host.World.Rules.Riding.Edge;
         if (t.Middle.DistanceSquaredTo(holder.Middle) > far * far) return;
@@ -169,8 +172,9 @@ public sealed class HullCopies
         bool meets = false;
         foreach (Thing c in holder.Held)
             meets |= (t.Moves || holder.Moves || c.Moves) && Swept(box, way - c.Velocity * Ahead).Intersects((c.At * c.Box).Grow(0.5f));
-        goes = goes && Swept(box, way).Intersects(holder.Box.Grow(_host.World.Rules.Riding.Edge));
-        t.Binding.Near |= goes;
+        held = held && Swept(box, way).Intersects(holder.Box.Grow(_host.World.Rules.Riding.Edge));
+        t.Binding.Near |= held;
+        goes &= held;
         if (goes || meets) Want(t, holder.Body, meets, now: meets && box.Intersects(holder.Box));
     }
 
