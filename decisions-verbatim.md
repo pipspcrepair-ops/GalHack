@@ -1029,3 +1029,4 @@ The owner's own answers of 4 Dec 2026, kept whole so nothing is lost. The short,
 - To the designer (31 Dec), asked "Do you want a way to set an interior style all at once: for a whole ship, room by room, or is by hand fine?": "Yes, room by room"
 - To the designer (31 Dec), a question after the room styles: "How does it work for exterior styles? we selected it from the core structure manager right?"
 - To the designer (31 Dec), told exterior looks are picked in the core's menu: "Don't you recall our conversation about exterior styles??? It included styles including plating and wear"
+- To the designer (31 Dec), on the 21 December exterior looks: "yeah that's it. Are we having this exterior style applied to our frigate with wear?"; then, asked "Should our frigate come with one of these worn looks as standard: yes, draw it, or keep it clean?": "Yes pleas"
