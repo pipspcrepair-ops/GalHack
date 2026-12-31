@@ -556,6 +556,7 @@ public class FrameTarget : ITarget
     public void Release() => _left ??= _world() - _origin();
     public float ThreatScale => _inner.ThreatScale;
     public bool Crouched => _inner.Crouched;
+    public float Low => _inner.Low;
 }
 
 /// <summary>One of a place's people seen from its creatures' frame: hunted, seized and turned as they would be out in the open.</summary>

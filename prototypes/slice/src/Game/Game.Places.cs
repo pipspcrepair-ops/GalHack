@@ -69,7 +69,7 @@ public partial class Game
         float radius = blast.Radius;
         foreach (Slice.Player.Sleeper s in Sleepers)
         {
-            Vector3 middle = s.Body.WorldFeet + Vector3.Up * 0.9f;
+            Vector3 middle = s.Body.WorldOn(0.9f);
             if (s.Body.Zone == world && blast.At(middle.ToNumerics()) is > 0f and var comes) s.Hurt(comes * BlastOnSurvivor, SurvivalVitals.Model.DamageKind.Hit, at);
         }
         var caught = new List<Wildlife.Creature>();

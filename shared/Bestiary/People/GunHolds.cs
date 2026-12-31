@@ -26,6 +26,20 @@ public static class GunHolds
     /// <summary>How far a long gun lies under the rig's line, m on a body of the usual size: the rig closes the right hand a hand's breadth under that line, and this puts the grip in it.</summary>
     public const float Low = 0.045f;
 
+    /// <summary>
+    /// The heavy hand drills, 0.95 m long and stout (owner, 30 Dec): the rear handle 5.5 cm ahead of the back plate, a rail along the left side
+    /// from 0.05 of the length to 0.46. No item has it yet.
+    /// </summary>
+    public const string HeavyDrill = "heavy-drill";
+
+    /// <summary>
+    /// What is carried in two hands at the hip, by its name (<see cref="HoldKind.Hip"/>), as it is seen on a body: the left hand's rail runs <c>Wide</c> out to
+    /// the left and <c>Lift</c> over the grip's top, from <c>Near</c> to <c>Far</c> along. (Apart from <see cref="Of"/>: the hands before the eye have today's drills in one.)
+    /// </summary>
+    public static GunHold AtHip(string name) => name == HeavyDrill
+        ? new(HandWay.Grip, HandWay.Grip, Wide: 1.97f, Near: -0.09f, Far: 3.72f, Lift: 0.61f, At: "rail")
+        : new(HandWay.Grip, HandWay.Grip, Wide: 0.55f, Near: 0.6f, Far: 1.6f, Lift: 0.5f, At: "casing");
+
     public static GunHold Of(string id) => id switch
     {
         "line-rifle" => new(HandWay.Grip, HandWay.Under, 2.5f, 0.33f, 0.22f, 0.34f),

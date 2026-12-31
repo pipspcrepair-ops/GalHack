@@ -150,12 +150,12 @@ public partial class Hands : Node3D
         model.Root.Visible = false;
         _rig.AddChild(model.Root);
         foreach (Node n in Walk(model.Root))
-            if (n is MeshInstance3D m) m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            if (n is MeshInstance3D m) (m.CastShadow, m.Layers) = (GeometryInstance3D.ShadowCastingSetting.Off, 1u << (Layer - 1));
         if (GunHands.Has(model.Drawing))
         {
             MeshInstance3D hands = GunHands.Build(model.Drawing);
             hands.Transform = model.Root.Transform;
-            hands.Visible = false;
+            (hands.Visible, hands.Layers) = (false, 1u << (Layer - 1));
             _rig.AddChild(hands);
             _onGun[model] = hands;
         }
@@ -179,7 +179,7 @@ public partial class Hands : Node3D
 
     void Add(Mesh mesh, Material material, Vector3 at, Vector3 degrees)
     {
-        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, RotationDegrees = degrees, Visible = false }; // (shown with a model it holds: Present)
+        var part = new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, RotationDegrees = degrees, Visible = false, Layers = 1u << (Layer - 1) }; // (shown with a model it holds: Present)
         _rig.AddChild(part);
         _bare.Add(part);
     }
@@ -188,7 +188,7 @@ public partial class Hands : Node3D
     {
         float dt = (float)delta;
         var g = Game;
-        if (g?.Tool != null && g.Tool.HeldMuzzle == null) g.Tool.HeldMuzzle = () => BarrelTip;
+        if (g?.Tool != null && g.Tool.HeldMuzzle == null) g.Tool.HeldMuzzle = () => Game.SeenMuzzle(Game.Local);
         if (g?.Tool != null && !_shakeHeard)
         {
             _shakeHeard = true;
@@ -226,9 +226,7 @@ public partial class Hands : Node3D
             _tint = default;
         }
         Present(_shown, true);
-        Color tint = hand == HandKind.Scanner ? (g.ScanWait > 0 ? new Color("ffb703") : new Color("2ec4b6"))
-            : hand == HandKind.Plater ? new Color("2ec4b6") : hand == HandKind.Painter ? GalHack.Structures.Presentation.ChunkMesher.Rgb(g.Builder.Coat.IsLamp ? g.Builder.Coat.Lamp.Value.Color : g.Builder.Coat.Base) : hand != HandKind.Tool ? new Color("ffb703")
-            : g.Tool.Mode == ToolMode.Repair ? ShotFx.RepairGreen : ShotFx.LightningBlue;
+        Color tint = g.LampOf(hand);
         if (tint != _tint)
         {
             _tint = tint;
@@ -259,7 +257,14 @@ public partial class Hands : Node3D
     // ---- The drills at work ------------------------------------------------------------------------
 
     /// <summary>How long the mining drill takes out to what it drills and back, s, and how fast its head goes on after rock that has gone from before it, a second; how fast each drill's head turns, radians a second, and how long it takes to come up to that and to stop.</summary>
-    const float OutSeconds = 0.12f, FollowRate = 22f, DrillTurns = 15f, WheelTurns = 11f, TurnSeconds = 0.2f;
+    const float OutSeconds = 0.12f, FollowRate = 22f, DrillTurns = 15f, WheelTurns = 11f;
+    public const float TurnSeconds = 0.2f;
+
+    /// <summary>How fast a drill's head turns at work, radians a second.</summary>
+    public static float HeadTurns(string tool) => tool == ToolDrawings.PlasmaDrill ? WheelTurns : DrillTurns;
+
+    /// <summary>The render layer (1-based) of the hands before the eye, their own: a mirror shows the sleeper's figure and not these.</summary>
+    public const int Layer = 4;
 
     /// <summary>
     /// Held things are drawn small and close to the eye. As the drill goes out to its work it takes on its own size, and the arm with it, which is what they have there; at work nearer
@@ -282,7 +287,7 @@ public partial class Hands : Node3D
     void Drill(SleeperTool tool, bool works, float dt)
     {
         bool plasma = tool?.ItemId == ToolDrawings.PlasmaDrill;
-        _turnRate = Mathf.MoveToward(_turnRate, works ? plasma ? WheelTurns : DrillTurns : 0f, dt * DrillTurns / TurnSeconds);
+        _turnRate = Mathf.MoveToward(_turnRate, works ? HeadTurns(tool.ItemId) : 0f, dt * DrillTurns / TurnSeconds);
         if (_turnRate > 0f) _shown.Spin(_turned = (_turned + _turnRate * dt) % (MathF.Tau * 10f)); // (ten turns: the cones' 1.7 to one come round whole)
         Vector3 contact = default, normal = default;
         bool on = works && !plasma && tool.Met is not null && HeldTool.RimReady; // (till its rim is worked out it drills from the hand: never laid on the rock by a guess)
