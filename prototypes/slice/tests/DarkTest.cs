@@ -121,6 +121,42 @@ public partial class DarkTest : Node
         Check(Heard(land) == 1 && Shown(), $"a job for the land under it that throws is reported ({Heard(land)} time), and the next one is shown ({Shown()})");
     }
 
+    /// <summary>
+    /// Past the sky light's field a coarse map of the land says what is buried (the shader's own sum, <see cref="SkyLit"/>): no open ground is by it, a cliff's
+    /// foot either, and what is far under the land all round is.
+    /// </summary>
+    IEnumerable<int> FarLand()
+    {
+        for (int i = 0; i < 1800 && FarMap.Waits(Light); i++) yield return 0;
+        if (FarMap.Waits(Light)) { Fail("set-up: the land's heights are never done"); yield break; }
+        var far = new FarMap(Light);
+        Vector4 rect = far.Rect;
+        float Open(float x, float y, float z) => far.Open(new Vector3(x, y, z));
+        var land = _game.Zone.Planet.Terrain;
+        int spots = 0, cliffs = 0, black = 0, deep = 0, shown = 0;
+        (float Open, Vector3 At) worst = (1f, default);
+        for (float x = rect.X + 20.3f; x < rect.X + rect.Z - 20f; x += 6.7f)
+            for (float z = rect.Y + 20.3f; z < rect.Y + rect.W - 20f; z += 6.7f)
+            {
+                float y = land.Natural(x, z), least = y, most = y;
+                for (int k = 0; k < 8; k++)
+                    foreach (float off in new[] { 8f, 16f, 23f })
+                    {
+                        float near = land.Natural(x + MathF.Cos(k * MathF.Tau / 8f) * off, z + MathF.Sin(k * MathF.Tau / 8f) * off);
+                        (least, most) = (MathF.Min(least, near), off < 20f ? MathF.Max(most, near) : most);
+                    }
+                spots++;
+                if (most - y > 12f) cliffs++;
+                float open = Open(x, y + 1f, z);
+                if (open < 0.5f) black++;
+                if (open < worst.Open) worst = (open, new Vector3(x, y, z));
+                deep++;
+                if (Open(x, least - 14f, z) > 0.1f) shown++;
+            }
+        Check(black == 0 && spots > 10000, $"no open ground reads as buried by the far map of the land ({black} of {spots}, {cliffs} of them by a rise of over 12 m; {worst.Open:F2} the least, at {worst.At})");
+        Check(shown * 100 < deep, $"and what is 14 m under all the land about it does ({shown} of {deep} don't)");
+    }
+
     /// <summary>No field is left on its way: one asked for before a change comes as soon as its worker is done, late on a busy machine, and is taken for the change's own.</summary>
     IEnumerable<int> Rested(string before)
     {
@@ -419,7 +455,8 @@ public partial class DarkTest : Node
         SurfaceZone zone = _game.Zone;
         Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Foot\"\ngrid 1m\nmode base\ngravity off\nblock -7..7 0..3 0 iron-plated\nblock 7 4 0 core\n", zone.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"SET-UP MISS: the wall's blueprint doesn't load: {string.Join("; ", errors)}");
-        int seen = 0, dark = 0, metreDark = 0, newDark = 0, steps = 0, metreSteps = 0, metres = 0, black = 0, faces = 0, faceBlack = 0, faceSteps = 0, overRock = 0, cells = 0, cellsOff = 0, cellsAbove = 0;
+        int seen = 0, dark = 0, metreDark = 0, newDark = 0, steps = 0, metreSteps = 0, metres = 0, black = 0, faces = 0, faceBlack = 0, faceSteps = 0, overRock = 0, cells = 0, cellsOff = 0, cellsAbove = 0, asked = 0, unseen = 0;
+        float least = 1f;
         (int Feet, float Turned, float Up) best = default;
         float most = 0f, open = 1f;
         // The steepest ground near that a wall can stand on: along it the foot meets the light's metres at every height.
@@ -488,6 +525,21 @@ public partial class DarkTest : Node
                 for (float x = -7.4f; x <= 7.4f; x += 0.08f) Walk(i => (x, (0.52f + i * 0.01f) * side), 109);
                 for (float z = 0.52f; z <= 1.6f; z += 0.04f) Walk(i => (-7.4f + i * 0.01f, z * side), 1481);
             }
+            // What creatures' sight is told of the air there, from the ground up: all of it is out in the open.
+            for (float x = -7.4f; x <= 7.4f; x += 0.1f)
+                foreach (float side in new[] { -1f, 1f })
+                    for (float z = 0.52f; z <= 1.6f; z += 0.06f)
+                    {
+                        Vector3 at = wall.ToWorld(new System.Numerics.Vector3(x, 0f, z * side));
+                        float ground = zone.Grounds.Face(at.X, at.Z);
+                        foreach (float up1 in new[] { 0.02f, 0.1f, 0.25f, 0.5f, 0.9f, 1.4f })
+                        {
+                            float told1 = Light.Openness(at with { Y = ground + up1 });
+                            asked++;
+                            if (told1 < 0.1f) unseen++;
+                            least = MathF.Min(least, told1);
+                        }
+                    }
             // The wall's own faces along the foot, from the ground as it is drawn up, in its own light: a metre whose middle is in the ground can be all there is
             // half a metre out from one, with the ground lower at the face itself.
             StructureSky own = Light.Field.Insides.Find(q => q.Of == wall).Sky ?? throw new InvalidOperationException("SET-UP MISS: the light's field hasn't the wall in it");
@@ -523,6 +575,7 @@ public partial class DarkTest : Node
         }
         Check(black == 0 && metres > 1000, $"no metre of air open to the sky by a wall is black in the light ({black} of {metres}): where a structure has none of its own air it leaves the world's light as it is");
         if (open < 0.3f) throw new InvalidOperationException($"SET-UP MISS: the ground four metres off the wall isn't lit ({open:F2} the least)");
+        Check(unseen == 0 && asked > 1000, $"and creatures' sight reads no spot of the air by a wall's foot, out in the open, as dark ({unseen} of {asked}, {least:F2} the least)");
         // (Ten: how many there are to go by, whatever the rule says of them, so a tenth of them is one. A world with fewer proves nothing.)
         if (metreDark < 10) throw new InvalidOperationException($"SET-UP MISS: no wall stood where its foot is dark a metre out ({metreDark} of {seen} spots, {steepest:F1} m of slope in ten)");
         Check(newDark == 0, $"no spot of the ground along a wall's foot is black that isn't by the air a metre out alone ({newDark} of {seen})");
@@ -550,8 +603,8 @@ public partial class DarkTest : Node
         SurfaceZone zone = _game.Zone;
         Structure s = Blueprint.Load("schema galhack.blueprint\nversion 1\nname \"Cellar\"\ngrid 1m\nmode base\ngravity off\nblock -4..4 4 -4..4 iron-plated\nblock -4..4 -5..3 -4 iron-plated\nblock -4..4 -5..3 4 iron-plated\nblock -4 -5..3 -3..3 iron-plated\nblock 4 -5..3 -3..3 iron-plated\nblock 4 5 4 core\n", zone.Data.Catalogue, out List<string> errors);
         if (s == null) throw new InvalidOperationException($"SET-UP MISS: the cellar's blueprint doesn't load: {string.Join("; ", errors)}");
-        int faces = 0, overRock = 0, turns = 0;
-        float most = 0f;
+        int faces = 0, overRock = 0, turns = 0, asked = 0;
+        float most = 0f, seen = 0f;
         foreach (var (turned, up) in new[] { (0f, 0.4f), (23f, 0.1f), (45f, 0.6f), (68f, 0.35f) })
         {
             foreach (int x in Set(s, slope, turned, up)) yield return x;
@@ -569,6 +622,14 @@ public partial class DarkTest : Node
                         faces++;
                         if (own.Stops(p - out1 * 0.5f)) overRock++;
                         most = MathF.Max(most, own.Facing(p, -out1));
+                        // (And the air before it, as creatures' sight is told of it.)
+                        foreach (float off in new[] { 0.02f, 0.2f, 0.45f })
+                        {
+                            Vector3 air = cellar.ToWorld((p - out1 * off).ToNumerics());
+                            if (air.Y < zone.Grounds.Face(air.X, air.Z) + 0.005f) continue;
+                            asked++;
+                            seen = MathF.Max(seen, Light.Openness(air));
+                        }
                     }
                 }
             zone.Remove(cellar);
@@ -576,6 +637,7 @@ public partial class DarkTest : Node
         }
         GD.Print($"  for the record, {overRock} of the {faces} spots of the cellars' walls have a metre of rock before them");
         Check(most < NearZero && faces > 1000, $"a sealed room whose floor is uneven ground is black to the foot of its walls inside, {turns} let into a slope at any turn ({most:F4} at the most of {faces} spots)");
+        Check(seen < NearZero && asked > 1000, $"and creatures' sight reads the air by those walls as dark ({seen:F4} at the most of {asked} spots)");
     }
 
     /// <summary>
@@ -798,6 +860,7 @@ public partial class DarkTest : Node
         foreach (int x in Cellars(_slope)) yield return x;
         foreach (int x in HeldUp(wall, centre)) yield return x;
         foreach (int x in Thrown(wall, centre)) yield return x;
+        foreach (int x in FarLand()) yield return x;
 
         // A dug hole updates as you dig.
         Vector3 ground = zone.Grounds.NaturalAt(outside.X - 16f, outside.Z - 16f);

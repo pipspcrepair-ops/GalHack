@@ -158,6 +158,7 @@ public sealed partial class Staging
             "fauna" => FaunaView(),
             "peopleperf" => PeoplePerf(),
             "dark" => Dark(),
+            "cliffdark" => CliffDark(),
             "daylight" => DaylightView(),
             "monsoon" => MonsoonCost(),
             "funnel" => FunnelShot(),
