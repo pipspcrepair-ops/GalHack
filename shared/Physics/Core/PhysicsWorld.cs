@@ -308,7 +308,8 @@ public sealed class PhysicsWorld
     Vector3 WaterForce(Body b, float dt)
     {
         float fraction = b.Water.Fraction;
-        Vector3 v = b.Frame != null ? Riding.DirectionToLocal(b.Frame, b.WorldVelocity) : b.Motion == Motion.Free ? b.InParentPointVelocity(b.InParentCenterOfMass) : b.InParentVelocity;
+        Vector3 v = b.Motion == Motion.Free ? b.WorldPointVelocity(b.WorldCenterOfMass) : b.WorldVelocity;
+        if (b.Frame != null) v = Riding.DirectionToLocal(b.Frame, v);
         return WaterForces.Buoyancy(b.Mass, b.Density, fraction, GravityAt(b), Rules.Water)
                + WaterForces.Drag(b.Mass, b.DragArea, v, fraction, Rules.Water, dt);
     }
@@ -365,9 +366,15 @@ public sealed class PhysicsWorld
         else if (body.Support == Support.Over) holder = body.Frame;
         else
             foreach (Body s in body.Sets)
-                if (CanHold(s, body)) { holder = s; break; }
+                if (CanHold(s, body) && !Among(s, body)) { holder = s; break; }
         if (holder != body.Frame) Riding.Move(body, holder);
     }
+
+    /// <summary>
+    /// A loose piece that nothing bears up, inside a wreck the engine tumbles, is among that one's blocks and no more: it goes its own way whatever the wreck strikes, and is stopped by the wreck
+    /// itself where they meet. (What flies has its air and all in it with it; this has not.)
+    /// </summary>
+    static bool Among(Body wreck, Body body) => wreck.Motion == Motion.Free && body.Motion == Motion.Free && IsStructure(body);
 
     /// <summary>A structure was put down landed: whose it is, is found at once, as nothing moves it any more.</summary>
     internal void Landing(Body body)
