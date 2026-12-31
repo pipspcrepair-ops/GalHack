@@ -17,13 +17,16 @@ namespace Slice.Tests;
 /// What is done for the first time in play finds its code compiled (T4.10, <see cref="AheadOfTime"/>): the first dig with a drill, the first crater, the first tree felled, each menu page's first
 /// opening and a visiting ship's arrival, each done twice, with every method the runtime compiles heard of. Next to none of the game's own may be compiled on the thread its ticks run on. What each
 /// first and second time costs is printed, with what was still compiled in its worst tick (generics of .NET's own).
+/// In a window the trees are looked at as they fall, with no wait for the screen, and the longest frame by the clock is printed too: what the graphics card has to make ready for a first tree is in
+/// that one alone. <c>--cold=1</c>: the falling tree's shader is one the card's own cache has never met (clear the game's cache in its user folder as well).
 /// <c>--as-net=1</c>, with DOTNET_TC_QuickJitForLoops=1 set before: nothing compiled ahead, as .NET comes, to set beside it. <c>--quiet-names=1</c>: only the times, the runtime not listened to.
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/FirstTimesTest.tscn
 /// </summary>
 public partial class FirstTimesTest : FocusScene
 {
     protected override double WatchdogMinutes => 15;
-    readonly record struct T(string What, double Ms, double Jit, int Methods, double Gc, DateTime At);
+    readonly record struct T(string What, double Ms, double Jit, int Methods, double Gc, DateTime At, double Wall = 0);
+    static bool Seen => DisplayServer.GetName() != "headless";
     readonly List<T> _all = new();
     string _what = "start";
     JitNames _names;
@@ -34,12 +37,14 @@ public partial class FirstTimesTest : FocusScene
     protected override IEnumerable<int> Scenario()
     {
         if (Arg("quiet-names") == null) (_names, _thread) = (new JitNames(), JitNames.GetCurrentThreadId());
+        long clock = Stopwatch.GetTimestamp();
         ulong c = FrameProbe.Cycles(); var j = JitInfo.GetCompilationTime(true); long m = JitInfo.GetCompiledMethodCount(true); var g = GC.GetTotalPauseDuration();
         foreach (int x in Body())
         {
             yield return x;
             ulong c2 = FrameProbe.Cycles(); var j2 = JitInfo.GetCompilationTime(true); long m2 = JitInfo.GetCompiledMethodCount(true); var g2 = GC.GetTotalPauseDuration();
-            _all.Add(new(_what, (c2 - c) / FrameProbe.CyclesPerMs, (j2 - j).TotalMilliseconds, (int)(m2 - m), (g2 - g).TotalMilliseconds, DateTime.UtcNow));
+            _all.Add(new(_what, (c2 - c) / FrameProbe.CyclesPerMs, (j2 - j).TotalMilliseconds, (int)(m2 - m), (g2 - g).TotalMilliseconds, DateTime.UtcNow, Stopwatch.GetElapsedTime(clock).TotalMilliseconds));
+            clock = Stopwatch.GetTimestamp();
             (c, j, m, g) = (c2, j2, m2, g2);
         }
         foreach (var part in _all.GroupBy(t => t.What).Where(p => p.Key != "start" && !p.Key.StartsWith("-")))
@@ -47,6 +52,7 @@ public partial class FirstTimesTest : FocusScene
             var ts = part.ToList();
             T w = ts.MaxBy(t => t.Ms);
             GD.Print($"FIRST {part.Key,-26} worst {w.Ms,6:F1} ms (compiling {w.Jit,5:F1} of it, {w.Methods,3} methods; collector {w.Gc:F1})  in all compiling {ts.Sum(t => t.Jit),6:F1} ms, {ts.Sum(t => t.Methods),4} methods, over 16.7 ms {ts.Count(t => t.Ms > 16.7)} of {ts.Count}, the next worst {string.Join(" ", ts.OrderByDescending(t => t.Ms).Skip(1).Take(4).Select(t => $"{t.Ms:F0}({t.Jit:F0})"))}");
+            if (Seen) GD.Print($"      {part.Key,-26} longest frames by the clock {string.Join(", ", ts.OrderByDescending(t => t.Wall).Take(3).Select(t => $"{t.Wall:F1} (its {ts.IndexOf(t) + 1}., {t.Ms:F1} of it the main thread's)"))} ms, the middle one {ts.OrderBy(t => t.Wall).ElementAt(ts.Count / 2).Wall:F1}");
             if (_names == null) continue;
             int i = _all.IndexOf(w);
             foreach (var made in _names.Between(_thread, _all[Math.Max(0, i - 1)].At, w.At).Take(6)) GD.Print($"        {made.Ms,6:F1} ms tier {made.Tier}  {made.Name}");
@@ -65,7 +71,15 @@ public partial class FirstTimesTest : FocusScene
     {
         // (--as-net=1, with DOTNET_TC_QuickJitForLoops=1: .NET as it comes, nothing compiled ahead, to set beside it.)
         if (Arg("as-net") != null) typeof(AheadOfTime).GetField("_begun", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, true);
+        if (Arg("cold") != null)
+        {
+            Shader falling = FallingTree.Shader;
+            string once = falling.Code.Replace("void fragment() {", FormattableString.Invariant($"void fragment() {{\n\tfloat once = {Stopwatch.GetTimestamp() % 100000000}.0;"));
+            GD.Print($"FIRST cold: the falling tree's shader {(once == falling.Code ? "NOT changed" : "is one never met")}");
+            falling.Code = once;
+        }
         foreach (int x in Begin()) yield return x;
+        if (Seen) DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Game.Game game = Play.Game;
         Driver drive = Play.Drive;
         GD.Print($"FIRST loading: playing {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalSeconds:F1} s after the program began; {JitInfo.GetCompiledMethodCount()} methods compiled, {JitInfo.GetCompilationTime().TotalSeconds:F1} s on all threads; private {Process.GetCurrentProcess().PrivateMemorySize64 / 1048576} MB; loops once: {System.Environment.GetEnvironmentVariable("DOTNET_TC_QuickJitForLoops") ?? "unset"}");
@@ -119,6 +133,7 @@ public partial class FirstTimesTest : FocusScene
         var trees = game.Zone.Streamer.FloraNear(flat, 250f).Where(p => p.Scale >= 0.6f && game.Zone.PlantMax(p) >= 20f).OrderBy(p => p.Root.DistanceTo(flat)).Take(2).ToList();
         for (int i = 0; i < trees.Count; i++)
         {
+            if (Seen) foreach (int x in Watched(drive.LookAt(trees[i].Root + Vector3.Up * 3f, 60))) yield return x;
             _what = i == 0 ? "first tree felled" : "second tree felled";
             game.Zone.Fell(trees[i], Vector3.Right);
             foreach (int x in Watched(drive.Wait(120))) yield return x;

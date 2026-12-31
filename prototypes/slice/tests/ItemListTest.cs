@@ -25,6 +25,8 @@ namespace Slice.Tests;
 /// list, a container, tech, blueprints, the shape and device tables and the deco gallery, each opened, scrolled and filtered, has every
 /// picture it asks for the first time it draws.
 /// -- --shots=DIR (windowed) saves the first frame a full storage, the blocks and the shapes draw.
+/// -- --times=1 prints the longest tick of each list's first opening (T4.10, "A list's page opens without a hitch"), its thread's own time;
+/// --library=DIR with that folder's blueprints as the saved ones.
 /// </summary>
 public partial class ItemListTest : FocusScene
 {
@@ -46,6 +48,14 @@ public partial class ItemListTest : FocusScene
         Quiet(_game);
         foreach (int x in StandAt(_game, Play.FlatSpot(_game.Start, 40f, Rolled.Next(6), span: 10f))) yield return x;
         Vessel v = SetUp();
+        if (Arg("library") is string library)
+        {
+            var kept = _game.Menu.Root.Blueprints.Library;
+            kept.UseFolder(library);
+            GD.Print($"TIMES the library: {kept.Starters.Count} starters and {kept.Yours.Count} saved, {kept.All.Sum(e => e.Blocks)} blocks in all, the biggest {kept.All.Max(e => e.Blocks)}");
+        }
+        while (Arg("times") != null && !AheadOfTime.Done) yield return 0;
+        foreach (int x in Drive.Wait(60)) yield return x;
         foreach (int x in Tour(v)) yield return x;
         Check(_opened.Count >= 12 && _late.Count == 0, $"every list opens, scrolls and filters with every picture there the first time it draws ({_opened.Count} lists{(_late.Count == 0 ? "" : "; not: " + string.Join("; ", _late))})");
         _game.QueueFree();
@@ -149,8 +159,22 @@ public partial class ItemListTest : FocusScene
     IEnumerable<int> Judged(string list, IEnumerable<int> open, string shot = null)
     {
         int missed = ItemIcons.Shared.Missed;
-        foreach (int x in open) yield return x;
+        bool timed = Arg("times") != null && !_opened.Contains(list);
+        ulong c = PlanetSurface.FrameProbe.Cycles();
+        TimeSpan jit = System.Runtime.JitInfo.GetCompilationTime(true), gc = GC.GetTotalPauseDuration();
+        (double Ms, double Jit, double Gc) worst = default;
+        void Tick()
+        {
+            (ulong c2, TimeSpan jit2, TimeSpan gc2) = (PlanetSurface.FrameProbe.Cycles(), System.Runtime.JitInfo.GetCompilationTime(true), GC.GetTotalPauseDuration());
+            double ms = (c2 - c) / PlanetSurface.FrameProbe.CyclesPerMs;
+            if (ms > worst.Ms) worst = (ms, (jit2 - jit).TotalMilliseconds, (gc2 - gc).TotalMilliseconds);
+            (c, jit, gc) = (c2, jit2, gc2);
+        }
+        foreach (int x in open) { yield return x; Tick(); }
         yield return 0; // (drawn)
+        Tick();
+        for (int i = 0; timed && i < 10; i++) { yield return 0; Tick(); }
+        if (timed) GD.Print($"TIMES {list,-42} {worst.Ms,6:F1} ms ({worst.Jit:F1} of it compiling, {worst.Gc:F1} the collector){(worst.Ms > 1000.0 / 60 ? "  OVER" : "")}");
         if (Arg("shots") is string dir && shot != null) GetViewport().GetTexture().GetImage().SavePng($"{dir}/{shot}.png");
         foreach (int x in Drive.Wait(5)) yield return x;
         _opened.Add(list);
