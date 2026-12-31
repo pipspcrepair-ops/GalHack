@@ -408,11 +408,12 @@ public partial class EdgeTest : FocusScene
                 {
                     float lowest = feet.Min(f => f.Y); // (its legless foot: only what comes that low meets the ground)
                     float High(bool past = true) => feet.Select(f => (F: f, P: over_ + f)).Where(f => Past(f.P) == past).Max(f => Met(f.P) - (f.F.Y - lowest));
-                    // (the ground the deck stands in taken out first, or it stands over the deck's top where the land rises)
+                    // (the ground the deck stands in taken out first, or it stands over the deck's top where the land rises; and a metre round what hangs low over it, or the edge of the hole is in that)
+                    bool Low(Vector3 c) => feet.Any(f => f.Y - lowest < 1f && !Past(over_ + f) && new Vector2(c.X - over_.X - f.X, c.Z - over_.Z - f.Z).Length() < 1.5f);
                     var hole = new List<TInt3>();
-                    for (int x = -half - 3; x <= half + 3; x++)
-                        for (int z = -half - 3; z <= half + 3; z++)
-                            if (new Vector3(Mathf.Floor(at.X) + x + 0.5f, 0f, Mathf.Floor(at.Z) + z + 0.5f) is var c && (c - at).Dot(way) < half + 0.5f)
+                    for (int x = -half - 4; x <= half + 4; x++)
+                        for (int z = -half - 4; z <= half + 4; z++)
+                            if (new Vector3(Mathf.Floor(at.X) + x + 0.5f, 0f, Mathf.Floor(at.Z) + z + 0.5f) is var c && ((c - at).Dot(way) < half + 0.5f || Low(c)))
                                 for (int y = Mathf.FloorToInt(at.Y) - 4; y <= Mathf.FloorToInt(at.Y) + 6; y++) hole.Add(new TInt3(Mathf.FloorToInt(c.X), y, Mathf.FloorToInt(c.Z)));
                     Zone.Edits.DigCells(hole);
                     foreach (int x in Play.Drive.Wait(90)) yield return x;
@@ -435,6 +436,7 @@ public partial class EdgeTest : FocusScene
                 v.Controller.Wake(v.Body);
                 v.Binding.Teleport();
                 bool began = v.Body.Frame == deck.Body;
+                float put = Overlap.InGround(Zone, v);
                 int still = 0, ticks = 0, hold = 0;
                 N.Vector3 was = v.Body.WorldPosition, went = v.Body.WorldVelocity;
                 float jump = 0f; // how much further than it was going it was moved in one tick, m
@@ -474,6 +476,7 @@ public partial class EdgeTest : FocusScene
                 if (!(onDeck ? byDeck : byGround)) wrong.Add("nothing bears it up");
                 if (v.Body.Frame != (onDeck ? deck.Body : null)) wrong.Add("it is not held by what bears it up");
                 if (!Before && began != held) wrong.Add("SET-UP MISS: not held as it was to be");
+                if (put >= 0.01f) wrong.Add($"SET-UP MISS: it was put {put * 100f:F1} cm into the ground");
                 if (wrong.Count > 0) said = $"WRONG, {string.Join(", ", wrong)}: {said}";
                 GD.Print($"  ({said})");
                 if (FailShots != null) // (in a window: a picture of it as it lies, along the deck's edge)
