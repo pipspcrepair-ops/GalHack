@@ -251,17 +251,21 @@ public partial class WreckFallTest
         var piece = new Structure(Zone.Data.Catalogue) { Name = "Hull Piece" };
         for (int x = 0; x < 4; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 4; z++) piece.Set(new Int3(x, y, z), Building.Make(piece, Zone.Data.Catalogue.Type("iron-plated")));
         Vessel v = Loose(piece, at + new Vector3(-1.5f, High, -1.5f) * new Vector3(piece.Grid.CellSize, 1f, piece.Grid.CellSize), N.Quaternion.Identity);
-        float falls = v.ShapeCorners().Min(c => c.Y) - at.Y, struck = 0f, high = 0f;
+        float falls = v.ShapeCorners().Min(c => c.Y) - at.Y, struck = 0f, high = 0f, slant = 0f;
+        int tick = 0, first = -1;
+        // (The engine may take over a tick to stop it: each says what the blow has come to by then, and a sixth of a second later it is another.)
         void Struck(ImpactInfo i)
         {
-            if (i.Body != v.Body || struck > 0f) return;
-            (struck, high) = (i.Speed, i.Point.Y - at.Y); // (where the two met: its own corners are read somewhere in the half metre it falls in that tick)
+            if (i.Body != v.Body || first >= 0 && tick - first > 10) return;
+            if (first < 0) (first, high) = (tick, i.Point.Y - at.Y); // (where the two met: its own corners are read somewhere in the half metre it falls in that tick)
+            if (i.Speed > struck) (struck, slant) = (i.Speed, Mathf.RadToDeg(MathF.Acos(Math.Clamp(i.Normal.Y, -1f, 1f))));
         }
         Zone.Physics.Impact += Struck;
         int rest = -1;
         for (int t = 0, slow = 0; t < 60 * 25 && rest < 0; t++)
         {
             yield return 0;
+            tick++;
             slow = v.Body.InParentVelocity.Length() < 0.1f ? slow + 1 : 0;
             if (slow > 60) rest = t;
         }
@@ -270,7 +274,7 @@ public partial class WreckFallTest
         float lies = v.ShapeCorners().Min(c => c.Y) - at.Y, land = -v.DepthBelow(), due = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * falls);
         GD.Print($"  (on {under}, {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m over the ground: struck at {struck:F1} m/s for {due:F1}, {high:F2} m over the roof; still after {rest / 60f:F1} s, its lowest corner {lies:F2} m over the roof and {land:F2} over the land, {(v.Body.Asleep ? "asleep" : "AWAKE")}, held {Zone.Held.Contains(v.Body)})");
         Check(MathF.Abs(struck - due) < 0.1f * due && MathF.Abs(high) < 0.6f,
-            $"one dropped on a place's roof with nobody near strikes the roof, as fast as a fall that far makes it, and not the ground under it ({under}: struck at {struck:F1} m/s for {due:F1}, {high:F2} m over the roof, which is {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m up)");
+            $"one dropped on a place's roof with nobody near strikes the roof, as fast as a fall that far makes it, and not the ground under it ({under}: struck at {struck:F1} m/s for {due:F1}, on a face {slant:F0} degrees off level, {high:F2} m over the roof, which is {at.Y - Zone.Grounds.Face(at.X, at.Z):F1} m up)");
         Zone.Remove(v);
         yield return 0;
     }
