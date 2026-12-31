@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace GalHack.Structures;
 
@@ -119,17 +120,24 @@ public static class Damage
         }
     }
 
+    /// <summary>The block nearest a point, the first of any as near; chunks farther off than one found are passed over whole.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] // (compiled once, while loading: a loop first run long in play is compiled again there, in the tick that waits for it)
     static Int3 NearestBlock(Structure s, Vector3 point)
     {
         Int3 c = Int3.Round(point);
         if (s.Has(c)) return c;
         Int3 best = default;
         float closest = float.MaxValue;
-        foreach (var (p, _) in s.Cells())
+        foreach (var (key, chunk) in s.Chunks)
         {
-            float d = Vector3.DistanceSquared(p.ToVector3(), point);
-            if (d < closest)
+            Int3 origin = Structure.ChunkOrigin(key);
+            Vector3 low = origin.ToVector3();
+            if (Vector3.DistanceSquared(Vector3.Clamp(point, low, low + new Vector3(Chunk.Mask)), point) > closest) continue;
+            foreach (ushort i in chunk.Filled)
             {
+                Int3 p = origin + Chunk.At(i);
+                float d = Vector3.DistanceSquared(p.ToVector3(), point);
+                if (d >= closest) continue;
                 closest = d;
                 best = p;
             }

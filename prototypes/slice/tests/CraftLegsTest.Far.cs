@@ -298,7 +298,7 @@ public partial class CraftLegsTest
         float off = 380f;
         foreach (bool power in new[] { true, false })
         {
-            var fell = new List<(float Struck, float Free, float Harm, float Worth, int Lost, bool Rests)>();
+            var fell = new List<(float Struck, float Harm, float Worth, int Lost, bool Rests, List<float> Down)>();
             foreach (bool near in new[] { true, false })
             {
                 Structure plan = Stock("Shuttle");
@@ -322,14 +322,19 @@ public partial class CraftLegsTest
                 foreach (float down in new[] { 1f, 5f })
                     for (float x = -reach; x <= reach; x += 2f)
                         for (float z = -reach; z <= reach; z += 2f) Zone.Edits.Blast(mid + new N3(x, -down, z), 4f);
+                var depths = new List<float>(); // how far it is down, tick by tick, till a foot meets what is left
+                bool meets = false;
                 for (int t = 0, still = 0; t < 900 && still < 180; t++)
                 {
                     yield return 0;
+                    float fallen = from - v.Body.WorldPosition.Y;
+                    meets |= struck > 0f || fallen > 0.5f && v.Controller?.Gear is { } gear && Enumerable.Range(0, gear.Count).Any(gear.Touching);
+                    if (!meets) depths.Add(fallen);
                     still = v.Controller is { Frozen: true } ? still + 1 : 0;
                 }
                 Zone.Physics.Impact -= Struck;
                 float free = MathF.Sqrt(2f * Zone.Physics.Zone.Strength * fall), worth = Impacts.Damage(mass, struck, Zone.Physics.Rules.Contacts, v.Body.Kind);
-                fell.Add((struck, free, v.Body.Damage - harm, worth, blocks - v.Structure.BlockCount, v.Controller is { Frozen: true } && Over(v) < Clear));
+                fell.Add((struck, v.Body.Damage - harm, worth, blocks - v.Structure.BlockCount, v.Controller is { Frozen: true } && Over(v) < Clear, depths));
                 GD.Print($"  (the Shuttle, its power {(power ? "on" : "off")}, {(near ? "the sleeper beside the hole" : "nobody near")}: struck at {struck:F1} m/s after {fall:F1} m ({free:F1} for a stone), {v.Body.Damage - harm:F2} hull points ({worth:F2} by the one rule) and {blocks - v.Structure.BlockCount} blocks lost, {Lies(v, from)}, {Over(v):F2} m over what is left)");
                 Zone.Remove(v);
                 foreach (int x in Play.Drive.Wait(10)) yield return x;
@@ -337,9 +342,15 @@ public partial class CraftLegsTest
             if (fell.Count < 2) continue;
             cases++;
             var (a, b) = (fell[0], fell[1]);
-            // (No two pits are as deep to the metre: each is measured by its own.)
-            if (!a.Rests || !b.Rests || a.Struck < 8f || b.Struck < 8f || MathF.Abs(a.Struck / a.Free - b.Struck / b.Free) > 0.05f || MathF.Abs(a.Harm / a.Worth - b.Harm / b.Worth) > 0.15f)
-                wrong.Add($"its power {(power ? "on" : "off")}, struck at {a.Struck:F1} m/s for {a.Harm:F2} hull points and {a.Lost} blocks with somebody there and {b.Struck:F1}, {b.Harm:F2} and {b.Lost} with nobody{(a.Rests && b.Rests ? "" : $", and is at rest on the ground {(a.Rests ? "only with somebody there" : b.Rests ? "only with nobody there" : "with neither")}")}");
+            // (No two pits are alike: one's floor meets a foot a tick or two sooner, and the flight assist brakes from there on. So the falls are held together till a foot meets the floor,
+            // and are a stone's; each blow then does the harm its own speed is worth.)
+            int both = Math.Min(a.Down.Count, b.Down.Count);
+            float apart = Enumerable.Range(0, both).Select(n => MathF.Abs(a.Down[n] - b.Down[n])).DefaultIfEmpty(float.NaN).Max();
+            float OfAStone(List<float> d) => d.Count < 2 ? 0f : (d[^1] - d[^2]) * Engine.PhysicsTicksPerSecond / MathF.Sqrt(2f * Zone.Physics.Zone.Strength * d[^1]);
+            float slow = MathF.Min(OfAStone(a.Down), OfAStone(b.Down));
+            GD.Print($"  (its power {(power ? "on" : "off")}: {both} ticks and {(both > 0 ? a.Down[both - 1] : 0f):F2} m of both falls before a foot met what is left, {apart * 100f:F2} cm apart at the most, at {slow:F3} of a stone's speed by then)");
+            if (!a.Rests || !b.Rests || a.Struck < 8f || b.Struck < 8f || both < 45 || !(apart < 0.02f) || MathF.Abs(slow - 1f) > 0.03f || MathF.Abs(a.Harm / a.Worth - 1f) > 0.15f || MathF.Abs(b.Harm / b.Worth - 1f) > 0.15f)
+                wrong.Add($"its power {(power ? "on" : "off")}, {apart * 100f:F1} cm apart in {both} ticks of the fall, {slow:F2} of a stone's speed, struck at {a.Struck:F1} m/s for {a.Harm:F2} hull points ({a.Worth:F2} by the one rule) and {a.Lost} blocks with somebody there and {b.Struck:F1}, {b.Harm:F2} ({b.Worth:F2}) and {b.Lost} with nobody{(a.Rests && b.Rests ? "" : $", and is at rest on the ground {(a.Rests ? "only with somebody there" : b.Rests ? "only with nobody there" : "with neither")}")}");
         }
         Check(cases > 0 && wrong.Count == 0, $"the ground blown out from under a craft, it falls onto what is left and is harmed as much with nobody near as with somebody there ({cases} so{string.Concat(wrong.Select(w => "; not: " + w))})");
     }

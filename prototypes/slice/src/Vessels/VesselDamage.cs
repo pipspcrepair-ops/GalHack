@@ -185,7 +185,7 @@ public sealed class VesselDamage : ILocatedDamageSink
         bool broke = _broke || S.Version != version; // (a device broken by its shield going down, or by these)
         _broke = false;
         if (report.Destroyed.Count > 0) Lost(report);
-        else if (broke) _v.ApplyEdits();
+        else if (broke || _v.Parting) _v.ApplyEdits();
         else
         {
             // Nothing changed shape: redraw the worn chunks, and leave colliders, mass and sleepers alone.
@@ -208,11 +208,11 @@ public sealed class VesselDamage : ILocatedDamageSink
         if (_v.IsBase)
             foreach (var (p, _) in report.Destroyed) _v.ReleaseGround(p);
 
-        if (S.Count > 0)
-            foreach (Structure piece in Connectivity.SplitOff(S)) _v.Sever(piece);
-        _v.ApplyEdits();
+        if (S.Count > 0) _v.BreakOff(Connectivity.SplitOff(S));
+        bool dead = S.Core == null && _v.Body.Kind == BodyKind.Vessel && !_v.IsBase;
+        if (dead || !_v.Parting) _v.ApplyEdits(); // (else the next tick does it: the blow has this one)
         if (S.Count == 0) _v.Zone.Remove(_v);
-        else if (S.Core == null && _v.Body.Kind == BodyKind.Vessel && !_v.IsBase) _v.Zone.Physics.MakeWreck(_v.Body); // no core, no power
+        else if (dead) _v.Zone.Physics.MakeWreck(_v.Body); // no core, no power
     }
 
     // ---- Repair -------------------------------------------------------------------------------
@@ -254,7 +254,7 @@ public sealed class VesselDamage : ILocatedDamageSink
     /// <summary>A block's hit points went up: its look follows, and a broken device that came to full (a change of <see cref="Structure.Version"/>) works again.</summary>
     void Mended(int version)
     {
-        if (S.Version != version) _v.ApplyEdits();
+        if (S.Version != version || _v.Parting) _v.ApplyEdits();
         else
         {
             _v.View.Queue(S.DirtyChunks);

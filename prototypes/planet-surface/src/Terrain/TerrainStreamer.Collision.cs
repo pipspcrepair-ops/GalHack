@@ -90,6 +90,7 @@ public partial class TerrainStreamer
         public readonly HashSet<int> Redo = new();
         public override bool Apply() { Streamer.Arrive(this); return true; }
         public override void Failed() => Streamer.Lost(this);
+        protected internal override void CallOff() => Work?.CallOff();
         public override Rect2? Ground => SquareOf(Cx, Cz);
         public override string ToString() => $"column {BuiltX},{BuiltZ}";
     }
@@ -194,7 +195,7 @@ public partial class TerrainStreamer
                 }
                 if (_coming.Remove(key, out ColumnArrival a))
                 {
-                    if (copy == null) a.Dropped = true;
+                    if (copy == null) Arrivals.Drop(a);
                     else
                     {
                         (a.Cx, a.Cz) = copy.Value;

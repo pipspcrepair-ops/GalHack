@@ -11,7 +11,7 @@ namespace GalHack.Physics.Engine;
 /// one is, that answers for it (<see cref="PhysicsHost.BodyOf"/>).
 /// <list type="bullet">
 /// <item><b>In the cabin of a structure beside it</b>: it meets what that one holds, and they meet it. Every touch between two structures across that line is had there, and nowhere else.</item>
-/// <item><b>In the space outside its holder's</b>: it meets what nothing moves there (the ground, trees, places, a base; in the cabin of what holds its holder, that one's walls). Only what lies loose there meets it, and rests against it.</item>
+/// <item><b>In the space outside its holder's, and in each further out</b>: it meets what nothing moves there (the ground, trees, places, a base; in the cabin of what holds its holder, that one's walls). Only what lies loose there meets it, and rests against it.</item>
 /// </list>
 /// A hull is swept by it as well as by its own (<see cref="HullBinding"/>); one the engine moves is pushed by what its copy meets (<see cref="FreeBinding"/>).
 ///
@@ -56,6 +56,7 @@ public sealed class HullCopies
         _host = host;
         host.World.Unregistered += Without;
         host.World.Registered += _ => _wait = 0; // (something let down against a craft is by it at once)
+        host.World.Crossed += (b, _) => { if (PhysicsWorld.IsStructure(b) && b.Motion != Motion.Fixed) _wait = 0; }; // (what a structure takes up over the ground has the ground under it in the very step that comes)
     }
 
     /// <summary>How many wait now, and how many went or were made in the last tick.</summary>
@@ -85,7 +86,7 @@ public sealed class HullCopies
                 Count++;
                 shapes.Make(c, StructureShapes.PerTick);
                 Tell(b, c);
-                if (c.As != Waits.Away && c.Whole) b.PutThere(c, Between(b.Body, c), c.As == Waits.Inside ? c.In : b.Body.Frame, dt);
+                if (c.As != Waits.Away && c.Whole) b.PutThere(c, Between(b.Body, c), dt);
             }
         }
     }
@@ -93,15 +94,31 @@ public sealed class HullCopies
     // ---- Where one waits ------------------------------------------------------------------------
 
     static Waits Is(Body body, HullCopy copy) =>
-        copy.In != null && copy.In.Frame == body.Frame ? Waits.Inside : body.Frame != null && copy.In == body.Frame.Frame ? Waits.Outside : Waits.Away;
+        copy.In != null && copy.In.Frame == body.Frame ? Waits.Inside : body.Frame != null && (copy.In == null || body.Frame.IsIn(copy.In)) ? Waits.Outside : Waits.Away;
 
     /// <summary>From the axes of the space a structure is in to those of the one its copy waits in.</summary>
     internal static Transform3D Between(Body body, HullCopy copy) => copy.As switch
     {
         Waits.Inside => GodotMath.TransformOf(copy.In).AffineInverse(),
-        Waits.Outside => GodotMath.TransformOf(body.Frame),
+        Waits.Outside => Out(body.Frame, copy.In),
         _ => Transform3D.Identity,
     };
+
+    /// <summary>From a structure's own axes to those of a space it is in, however far out.</summary>
+    static Transform3D Out(Body from, Body to)
+    {
+        Transform3D at = GodotMath.TransformOf(from);
+        for (Body h = from.Frame; h != to; h = h.Frame) at = GodotMath.TransformOf(h) * at;
+        return at;
+    }
+
+    /// <summary>What of all that holds a body stands in the space this one waits in, outside: the two never meet there.</summary>
+    static Body Holding(Body body, HullCopy copy)
+    {
+        Body h = body.Frame;
+        while (h.Frame != copy.In) h = h.Frame;
+        return h;
+    }
 
     /// <summary>It is told what it meets there, as that changes: its structure crossed, or what holds it has another body.</summary>
     void Tell(BodyBinding b, HullCopy c)
@@ -113,7 +130,7 @@ public sealed class HullCopies
             c.Node.ForceUpdateTransform(); // (the tree tells the engine where a node is as the frame ends, one just made or moved: told now, or it would undo what is put after)
             b.Wait(c);
         }
-        c.Pass(now == Waits.Outside && _host.BindingOf(b.Body.Frame)?.Collider is { } o ? o.GetRid() : default);
+        c.Pass(now == Waits.Outside && _host.BindingOf(Holding(b.Body, c))?.Collider is { } o ? o.GetRid() : default);
     }
 
     // ---- Who needs one ----------------------------------------------------------------------------
@@ -138,11 +155,14 @@ public sealed class HullCopies
         }
     }
 
-    /// <summary>One in the same space as a structure that can hold others: whether it will be in there, or meet what is.</summary>
+    /// <summary>
+    /// One in the same space as a structure that can hold others: whether it will be in there, or meet what is. By one that may take it up it asks what bears it up (<see cref="BodyBinding.Near"/>),
+    /// however few its shapes are: what lies on a wreck is that one's, and a small piece told of nothing lay on it as nobody's.
+    /// </summary>
     void Beside(Thing t, Thing holder)
     {
-        bool goes = (t.Craft || t.Binding.Shapes.ShapeCount > Few) && (t.Moves || holder.Moves) && _host.World.CanHold(holder.Body, t.Body);
-        if (!goes && holder.Held.Count == 0) return;
+        bool held = (t.Moves || holder.Moves) && _host.World.CanHold(holder.Body, t.Body), goes = held && (t.Craft || t.Binding.Shapes.ShapeCount > Few);
+        if (!goes && holder.Held.Count == 0 && (!held || t.Binding.Near)) return;
         Vector3 past = t.Velocity - holder.Velocity;
         float far = t.Radius + holder.Radius + past.Length() * Ahead + _host.World.Rules.Riding.Edge;
         if (t.Middle.DistanceSquaredTo(holder.Middle) > far * far) return;
@@ -152,22 +172,36 @@ public sealed class HullCopies
         bool meets = false;
         foreach (Thing c in holder.Held)
             meets |= (t.Moves || holder.Moves || c.Moves) && Swept(box, way - c.Velocity * Ahead).Intersects((c.At * c.Box).Grow(0.5f));
-        goes = goes && Swept(box, way).Intersects(holder.Box.Grow(_host.World.Rules.Riding.Edge));
-        t.Binding.Near |= goes;
+        held = held && Swept(box, way).Intersects(holder.Box.Grow(_host.World.Rules.Riding.Edge));
+        t.Binding.Near |= held;
+        goes &= held;
         if (goes || meets) Want(t, holder.Body, meets, now: meets && box.Intersects(holder.Box));
     }
 
-    /// <summary>One held by a structure: whether it will come out of it, or stands out of it already.</summary>
+    /// <summary>
+    /// One held by a structure: whether it will come out of it, or stands out of it already. The same of whatever holds that one, as far out as anything does: a piece that lies across another, which
+    /// lies on a third, has its end on the ground all the same.
+    /// </summary>
     void Leaving(Thing t, Thing holder)
     {
         t.Binding.Near = true;
-        Aabb box = t.At * t.Box, way = Swept(box, t.Velocity * Ahead).Grow(t.Turning * t.Radius * Ahead); // (a long nose turned is out over the edge before its middle goes anywhere)
-        bool leaves = !holder.Box.Encloses(way), now = !holder.Box.Encloses(box);
-        // (Its holder's bounds are no wall: the ground comes up between a base's wings, under its panel and over its buried roof.)
-        if (!leaves && t.Moves) (leaves, now) = (Stands(way.Grow(0.5f), holder), Stands(box.Grow(0.5f), holder));
-        if (!t.Moves) leaves = t.Body.Motion == Motion.Free && t.Binding.Shapes.Copies.Any(c => c.In == holder.Body.Frame); // (what the engine moves lies on it, asleep)
-        float soon = LooseBy(t, holder);
-        if (leaves || t.Seated || soon < float.PositiveInfinity) Want(t, holder.Body.Frame, leaves, now: leaves && now, soon);
+        Transform3D at = t.At;
+        Vector3 goes = t.Velocity;
+        float turning = t.Turning;
+        for (Thing of = holder; of != null; of = of.Body.Frame is { } next ? _thing.GetValueOrDefault(next) : null)
+        {
+            Aabb box = at * t.Box, way = Swept(box, goes * Ahead).Grow(turning * t.Radius * Ahead); // (a long nose turned is out over the edge before its middle goes anywhere)
+            bool leaves = !of.Box.Encloses(way), now = !of.Box.Encloses(box);
+            // (Its holder's bounds are no wall: the ground comes up between a base's wings, under its panel and over its buried roof.)
+            if (!leaves && t.Moves) (leaves, now) = (Stands(way.Grow(0.5f), of), Stands(box.Grow(0.5f), of));
+            if (!t.Moves) leaves = t.Body.Motion == Motion.Free && t.Binding.Shapes.Copies.Any(c => c.In == of.Body.Frame); // (what the engine moves lies on it, asleep)
+            at = of.At * at;
+            float soon = LooseBy(t, at, of);
+            if (leaves || t.Seated || soon < float.PositiveInfinity) Want(t, of.Body.Frame, leaves, now: leaves && now, soon);
+            // As the next one out sees it.
+            goes = of.At.Basis * goes + (of.Moves ? of.Body.InParentPointVelocity((at * t.Box.GetCenter()).ToNumerics()).ToGodot() : Vector3.Zero);
+            turning += of.Turning;
+        }
     }
 
     /// <summary>Whether anything nothing moves stands in a box of a structure's cabin, in the space outside it.</summary>
@@ -187,11 +221,11 @@ public sealed class HullCopies
     const float Big = 1f, Sooner = 5f;
 
     /// <summary>The soonest that something the engine moves, and no structure can hold yet (T2.7: loose things follow in their own piece), could be at it from the space outside, s; never, with none near it.</summary>
-    float LooseBy(Thing t, Thing holder)
+    float LooseBy(Thing t, Transform3D at, Thing holder)
     {
         float soonest = float.PositiveInfinity;
         if (_host.SpaceIn(holder.Body.Frame) is not { } space || !space.IsInsideTree()) return soonest;
-        Transform3D at = holder.At * t.At, back = at.AffineInverse();
+        Transform3D back = at.AffineInverse();
         _by.Size = t.Box.Size + Vector3.One * (2f * By);
         foreach (Godot.Collections.Dictionary hit in WorldQuery.Of(space).OverlapsHere(_by, at * new Transform3D(Basis.Identity, t.Box.GetCenter()), Mask.Loose, 32))
         {

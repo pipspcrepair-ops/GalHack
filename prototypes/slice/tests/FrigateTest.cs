@@ -117,7 +117,7 @@ public partial class FrigateTest : FocusScene
         }
         if (Arg("part") == "walk")
         {
-            foreach (int x in Arg("case") == "rooms" ? RoomWalk() : HoldWalk()) yield return x;
+            foreach (int x in Arg("case") == "rooms" ? RoomWalk() : Arg("case") == "bay" ? BayWalk() : HoldWalk()) yield return x;
             yield break;
         }
         if (Arg("part") == "use")
