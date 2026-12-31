@@ -45,6 +45,12 @@ public sealed class Strike
     /// <summary>Radiation at ground zero, RAD: the crater and its ring raise the suit's reading, falling to nothing at the dead ring's edge (0: none).</summary>
     public float Rad;
 
+    /// <summary>
+    /// How much of its crater's burnt floor and the thrown spoil round it the years have left, 0 to 1: all of it while the dead ground
+    /// reaches past the spoil (half a radius beyond the rim), then less as the land comes back over it, none once it all has.
+    /// </summary>
+    public float Burnt => Crater <= 0f ? 0f : Math.Clamp(Faded / (Crater * 1.5f), 0f, 1f);
+
     /// <summary>A crater in the ground (not an airburst, not on the water).</summary>
     public bool Bowl => !Air && !Naval && Depth > 0f;
 

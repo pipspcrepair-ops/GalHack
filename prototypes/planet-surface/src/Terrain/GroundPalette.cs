@@ -32,8 +32,8 @@ public sealed class GroundPalette
     /// </summary>
     public readonly List<(double X, double Z, float Dead, float Fade)> DeadZones = new();
 
-    /// <summary>The blasts' craters (ground zero in world metres, radius, bowl depth and rim height, metres): the map draws them as the ground has them.</summary>
-    public readonly List<(double X, double Z, float Radius, float Depth, float Rim)> Craters = new();
+    /// <summary>The blasts' craters (ground zero in world metres, radius, bowl depth and rim height, metres; how much of the burnt floor and spoil is left, 0 to 1): the map draws them as the ground has them.</summary>
+    public readonly List<(double X, double Z, float Radius, float Depth, float Rim, float Burnt)> Craters = new();
 
     /// <summary>
     /// Draws the blasts onto a map image of this world (RGB8, <paramref name="width"/> by <paramref name="height"/>
@@ -69,7 +69,7 @@ public sealed class GroundPalette
         const float Relief = 2.6f;
         float lx = -1f, ly = -1f, lz = 1.1f, ll = MathF.Sqrt(lx * lx + ly * ly + lz * lz);
         (lx, ly, lz) = (lx / ll, ly / ll, lz / ll);
-        foreach (var (gx, gz, r, depth, rim) in Craters)
+        foreach (var (gx, gz, r, depth, rim, _) in Craters)
             Each(gx, gz, r * 1.5, (k, dx, dz) =>
             {
                 double d = Math.Sqrt(dx * dx + dz * dz);
@@ -172,24 +172,26 @@ public sealed class GroundPalette
 
     /// <summary>
     /// Soil a blast has been over: burnt to ash in its dead zone (by <paramref name="ash"/> at most), and in a
-    /// crater a dark fused floor, a little glassy, with the paler thrown spoil of its rim round it.
+    /// crater a dark fused floor, a little glassy, with the paler thrown spoil of its rim round it. As the years take the
+    /// dead ground back, the floor and the spoil fade with it, all over at once: never cut off where the dead ground ends.
     /// </summary>
     Rgb Scorched(Rgb soil, double x, double z, float ash, out float dead)
     {
         dead = Deadness(x, z);
-        if (dead <= 0f) return soil;
-        float l = soil.R * 0.3f + soil.G * 0.59f + soil.B * 0.11f;
-        Rgb c = Rgb.Lerp(soil, new Rgb(l * 0.78f + 0.06f, l * 0.74f + 0.055f, l * 0.7f + 0.05f), dead * ash);
         int[] near = _craterCells != null ? Near(_craterCells, x, z) : null;
         int count = near?.Length ?? Craters.Count;
+        if (dead <= 0f && count == 0) return soil;
+        float l = soil.R * 0.3f + soil.G * 0.59f + soil.B * 0.11f;
+        Rgb c = Rgb.Lerp(soil, new Rgb(l * 0.78f + 0.06f, l * 0.74f + 0.055f, l * 0.7f + 0.05f), dead * ash);
         for (int k = 0; k < count; k++)
         {
-            var (gx, gz, r, _, _) = Craters[near != null ? near[k] : k];
+            var (gx, gz, r, _, _, burnt) = Craters[near != null ? near[k] : k];
+            if (burnt <= 0f) continue;
             double dx = Mathx.WrapDelta(x - gx, Map.WidthMeters), dz = Mathx.WrapDelta(z - gz, Map.HeightMeters);
             if (Math.Abs(dx) > r * 1.6 || Math.Abs(dz) > r * 1.6) continue;
             float d = (float)Math.Sqrt(dx * dx + dz * dz) / r;
-            if (d < 1f) c = Rgb.Lerp(c, new Rgb(0.16f, 0.15f, 0.14f), 0.7f * (1f - d * d * d));
-            else if (d < 1.5f) c = Rgb.Lerp(c, new Rgb(l * 0.6f + 0.22f, l * 0.58f + 0.2f, l * 0.55f + 0.18f), 0.45f * (1f - Math.Abs(d - 1.15f) / 0.35f));
+            if (d < 1f) c = Rgb.Lerp(c, new Rgb(0.16f, 0.15f, 0.14f), 0.7f * burnt * (1f - d * d * d));
+            else if (d < 1.5f) c = Rgb.Lerp(c, new Rgb(l * 0.6f + 0.22f, l * 0.58f + 0.2f, l * 0.55f + 0.18f), 0.45f * burnt * (1f - Math.Abs(d - 1.15f) / 0.35f));
         }
         return c;
     }

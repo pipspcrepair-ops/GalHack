@@ -191,6 +191,7 @@ public sealed partial class Staging
             "city" => CityView(),
             "incidental" => IncidentalView(),
             "strike" => StrikeView(),
+            "burnt" => BurntView(),
             "craters" => CraterViews(),
             "horizon" => HorizonView(),
             "loadrun" => LoadRun(),
