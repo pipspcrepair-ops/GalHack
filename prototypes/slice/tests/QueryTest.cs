@@ -95,13 +95,10 @@ public partial class QueryTest : Node
         _game.Zone.Weather.Bridge.Calm = true;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")})");
         string part = _args.GetValueOrDefault("part"); // (one alone: --part=deep)
-        if (part == null)
-        {
-            foreach (int x in UseInTheBunker()) yield return x;
-            foreach (int x in OneSight()) yield return x;
-        }
-        if (part is null or "deep") foreach (int x in Deep()) yield return x;
+        if (part == null) foreach (int x in UseInTheBunker()) yield return x;
+        if (part is null or "deep") foreach (int x in Deep()) yield return x; // (it ends among some place's blocks: the next part goes to its town itself)
         if (part != null) yield break;
+        foreach (int x in OneSight()) yield return x;
         foreach (int x in Aboard()) yield return x;
         foreach (int x in UseInOrbit()) yield return x;
     }
