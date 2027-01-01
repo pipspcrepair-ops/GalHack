@@ -65,7 +65,7 @@ public partial class SkyTraffic : Node
     List<PoiSite> _settled, _looks, _stops;
     StandIn _standIn;
     Rng _rng;
-    bool _settledOnCollision, _night;
+    bool _settledOnCollision, _night, _drawn;
     int _tick;
     Vector3 _start;
 
@@ -124,7 +124,7 @@ public partial class SkyTraffic : Node
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;
-        if (Ship == null) { Coming(); what = "spawn"; }
+        if (Ship == null) { Coming(); what = "coming"; }
         else
         {
             what = Ship.Phase.ToString();
@@ -134,13 +134,15 @@ public partial class SkyTraffic : Node
         LastTickMs = Clock() - start;
         // A collection that fell in its tick is the whole game's garbage, not its own work: it is told apart (tests).
         LastTickCollected = GC.CollectionCount(0) != gcs;
-        if (!LastTickCollected && LastTickMs > WorstMs && Ship != null && what != "spawn") (WorstMs, WorstWhat) = (LastTickMs, $"{what} to {Ship.Phase}, searching {SearchWorstMs:F1} ms at most");
+        if (!LastTickCollected && LastTickMs > WorstMs) (WorstMs, WorstWhat) = (LastTickMs, $"{what}{(Ship == null ? "" : $" to {Ship.Phase}")}, searching {SearchWorstMs:F1} ms at most");
     }
 
     // ---- The ship ---------------------------------------------------------------------------------------------
 
-    /// <summary>Its ship on the way in: what it is, whose place it stands by, and the spot being looked for there. Null before its roll.</summary>
-    (Structure Craft, CraftRole Role, PoiSite Home, SpotSearch Spot)? _coming;
+    /// <summary>
+    /// Its ship on the way in: what it is, whose place it stands by, what standing it up takes, worked out on a worker, and then the spot being looked for there. Null before its roll.
+    /// </summary>
+    (Structure Craft, CraftRole Role, PoiSite Home, TickJob<Readied> Made, SpotSearch Spot)? _coming;
 
     /// <summary>Whose place its ship comes in to, from its roll on (tests).</summary>
     public PoiSite Home => _coming?.Home;
@@ -148,14 +150,29 @@ public partial class SkyTraffic : Node
     /// <summary>The search for where it comes in to land (tests).</summary>
     internal SpotSearch Came => _coming?.Spot;
 
-    /// <summary>The world's roll, once, then its ship's spot looked for as any flight's is, a little each tick, and the ship on its way in to it.</summary>
+    /// <summary>The world's roll, once, then its ship readied, its spot looked for as any flight's is, a little each tick, and the ship on its way in to it.</summary>
     void Coming()
     {
         if (_coming is not { } c) Roll();
+        else if (c.Spot == null)
+        {
+            // (The search reads the craft too: not while the worker is at it.)
+            if (!c.Made.There(Zone.Tick)) return;
+            if (c.Made.Task.IsFaulted)
+            {
+                Zone.Fault("readying a visiting ship", c.Made.Task.Exception);
+                (Rolled, Missing) = (true, "it couldn't be readied");
+                return;
+            }
+            _standIn = new StandIn { Name = "StandIn", Visible = false };
+            AddChild(_standIn);
+            _standIn.Build(c.Craft);
+            _coming = c with { Spot = Search(c.Home, c.Craft, null, 0, ComingLead - RoadsLead) };
+        }
         else if (Advance(c.Spot))
         {
             Rolled = true;
-            if (c.Spot.Spot is { } at) FlyIn(c.Craft, c.Role, c.Home, at);
+            if (c.Spot.Spot is { } at) FlyIn(c.Craft, c.Made.Task.Result, c.Role, c.Home, at);
             else Missing = "no clear ground by its home";
         }
     }
@@ -174,7 +191,11 @@ public partial class SkyTraffic : Node
         if (s == null) { Missing = "no roll met its needs"; return; }
         // Its home: the nearest inhabited place to the start that isn't on top of it.
         PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).First();
-        _coming = (s, role, home, Search(home, s, null, RoadsLead, ComingLead));
+        _coming = (s, role, home, Zone.Later(_ =>
+        {
+            GalHack.Structures.Building.Legal(s);
+            return Readied.Of(s);
+        }, RoadsLead, "a visiting ship"), null);
         Rolled = false;
     }
 
@@ -182,20 +203,22 @@ public partial class SkyTraffic : Node
     /// In the air on its way to its spot, on the far side of it from the sleeper: as far from them as its stops lie, or half its world round, where
     /// it is too small to be seen turning up.
     /// </summary>
-    void FlyIn(Structure s, CraftRole role, PoiSite home, LandingSpot down)
+    void FlyIn(Structure s, Readied made, CraftRole role, PoiSite home, LandingSpot down)
     {
         N.Vector3 spot = down.At, off = MathX.Flat(spot - Zone.Places.NearestPoint(spot.ToGodot()).ToNumerics());
         float d = off.Length(), far = MathF.Min(RouteReach, 0.45f * (float)Math.Min(Zone.Planet.Width, Zone.Planet.Height));
         N.Vector3 out_ = d > 1f ? off / d : N.Vector3.UnitX, from = spot + out_ * MathF.Max(far - d, 600f);
         from.Y = Skyship.Height(this, from, -out_, role);
-        Vessel v = Vessel.Spawn(Zone, s, from, SkyPilot.HeadingOf(-out_), landed: false);
+        // Its blocks are drawn over the frames after this, and it is its stand-in till they all are; what it collides with is there at once, as it flies from its first tick.
+        Vessel v = Vessel.Spawn(Zone, s, from, SkyPilot.HeadingOf(-out_), landed: false, drawLater: true, ready: made);
+        v.BuildPendingShapes(int.MaxValue);
         v.Roles.Sat(PilotName, v.Chairs.First());
         Stock(v, role);
         Ship = new Skyship(this, v, role, home, down, _rng.Next());
         v.Wrapped += Ship.Shift; // its route is bound to its ship, round the map with it
-        _standIn = new StandIn { Name = "StandIn", Visible = false };
+        RemoveChild(_standIn);
         v.Drawn.AddChild(_standIn);
-        _standIn.Build(s);
+        Seen(v);
         // Its lamps carry at night as a lived-in place's do: far points, its real lights handing off to them.
         v.View.HandOff = true;
         _lamps = s.Blocks().Where(b => s.TypeOf(b.block).IsLight).Select(b => b.pos).ToList();
@@ -230,17 +253,23 @@ public partial class SkyTraffic : Node
         float day = PlanetSurface.Skies.SkyRig.DaylightOf(Zone.ToSunAt(v.Body.WorldPosition.ToGodot()).Y); // the world's day there, not the sky's at the eye
         if (_night ? day > LightsOver : day < LightsBelow) _night = !_night;
         if (Ship.Phase != SkyPhase.Wrecked && v.LightsOn != _night) v.LightsOn = _night;
-        Vector3 eye = Zone.Places.EyeAt();
-        bool far = v.Body.WorldPosition.ToGodot().DistanceTo(eye) > StandInFrom;
-        if (far) _standIn.Build(v.Structure);
-        _standIn.Visible = far;
-        v.View.Visible = !far;
+        Seen(v);
         if (Ship.Phase != SkyPhase.Landed) _settledOnCollision = false;
         else if (!_settledOnCollision && v.Controller is { Frozen: true } && Collides(v.Body.WorldPosition))
         {
             _settledOnCollision = true;
             v.Settle();
         }
+    }
+
+    /// <summary>Drawn as its stand-in far off, and as it comes in till every block of it is drawn: it is never seen half there.</summary>
+    void Seen(Vessel v)
+    {
+        _drawn |= v.View.Waiting == 0;
+        bool far = !_drawn || v.Body.WorldPosition.ToGodot().DistanceTo(Zone.Places.EyeAt()) > StandInFrom;
+        if (far) _standIn.Build(v.Structure);
+        _standIn.Visible = far;
+        v.View.Visible = !far;
     }
 
     public void Landed(Skyship ship) => Stopped?.Invoke(ship, ship.At);
@@ -367,8 +396,8 @@ public partial class SkyTraffic : Node
     const int ComingLead = 600;
 
     /// <summary>
-    /// Ticks from a world's ship rolled to its search's start, when the roads' plan is read: a worker makes it as the world is set up, so it is
-    /// long done by then, and a tick waits for it if it isn't.
+    /// Ticks from a world's ship rolled to its search's start, when what standing it up takes is there and the roads' plan is read: a worker makes that as the world is set up, so it is
+    /// long done by then; the ship waits for either that isn't, never a tick.
     /// </summary>
     const int RoadsLead = 120;
 
