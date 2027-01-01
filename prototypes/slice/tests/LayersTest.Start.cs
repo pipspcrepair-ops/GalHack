@@ -28,7 +28,7 @@ public partial class LayersTest
         GD.Print("-- a start world's roll is any world's --");
         const int Starts = 24;
         PoiCatalog catalog = SurfaceZone.PoiCatalog;
-        int compared = 0, differ = 0, sited = 0, rough = 0, faction = 0, hostile = 0, radiation = 0, settledNear = 0;
+        int compared = 0, differ = 0, places = 0, rough = 0, faction = 0, hostile = 0, radiation = 0, settledNear = 0;
         string first = null;
         foreach (WorldChoice world in Run.Rerolls().Take(Starts))
         {
@@ -50,18 +50,17 @@ public partial class LayersTest
             // What is sited round its bunker, from the same roll.
             LandingSite landing = Landing.Find(map, map.WidthMeters * 0.5, map.HeightMeters * 0.5);
             List<PoiSite> sites = PoiSiting.Place(catalog, map, new PlanetTerrainSource(map, bare: true), landing, start, startProfile.With(startRoll), startRoll);
-            PoiSite bunker = sites.FirstOrDefault(s => s.Want != null);
-            if (bunker == null) continue;
-            sited++;
-            double Away(PoiSite s) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(s.Center.X - bunker.Center.X, map.WidthMeters), 2) + Math.Pow(Mathx.WrapDelta(s.Center.Z - bunker.Center.Z, map.HeightMeters), 2));
-            if (sites.Any(s => s != bunker && s.FactionHeld)) faction++;
-            if (sites.Any(s => s != bunker && s.Family.Tags.Contains("radiation") && Away(s) < 3000)) radiation++;
-            var near = sites.Where(s => s != bunker && s.Family.Tags.Contains("settlement") && Away(s) < 4000).ToList();
+            // (The bunker itself is sited last of all, on the finished ground: PoiSiting.PlaceBuried. It goes nearest the landing site its rule allows, so that is what these are measured from.)
+            places += sites.Count;
+            double Away(PoiSite s) => Math.Sqrt(Math.Pow(Mathx.WrapDelta(s.Center.X - landing.X, map.WidthMeters), 2) + Math.Pow(Mathx.WrapDelta(s.Center.Z - landing.Y, map.HeightMeters), 2));
+            if (sites.Any(s => s.FactionHeld)) faction++;
+            if (sites.Any(s => s.Family.Tags.Contains("radiation") && Away(s) < 3000)) radiation++;
+            var near = sites.Where(s => s.Family.Tags.Contains("settlement") && Away(s) < 4000).ToList();
             settledNear += near.Count;
             if (near.Any(s => s.Instance.Mood == Mood.Hostile)) hostile++;
         }
         string kind = WorldChoice.TestedType.Archetype.ToString();
-        GD.Print($"  ({kind}: of {sited} sited starts, {faction} with a faction holding a place, {radiation} with radiation within 3 km, {hostile} with a hostile settlement within 4 km of the bunker (of {settledNear} settlements there); {rough} of {compared} rolled a rough layer)");
+        GD.Print($"  ({kind}: {places} places on {compared} starts, {faction} with a faction holding a place, {radiation} with radiation within 3 km, {hostile} with a hostile settlement within 4 km of the bunker (of {settledNear} settlements there); {rough} of {compared} rolled a rough layer)");
         Check(differ == 0 && compared == Starts, $"a start world's roll is its world's: the same profile, facts and layers under the start's set and under none, on {compared} fresh {kind} starts ({differ} differ{(first != null ? ", first " + first : "")})");
         Check(rough > 0 && faction > 0, $"a start can roll what any world can: of {Starts} fresh {kind} starts, {rough} rolled a rough layer and {faction} had a faction holding a place");
     }

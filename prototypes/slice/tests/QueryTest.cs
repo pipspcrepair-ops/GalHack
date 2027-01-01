@@ -37,7 +37,8 @@ namespace Slice.Tests;
 /// bag lying in front of a wreck's door, shut and open, and the door itself at 3 m with the tool and with a blueprint);</item>
 /// <item>one sight: a townsperson and a raider judged on the same staged lines (behind a trunk, into a crown, and in the clear) see
 /// alike and fire or hold alike (owner, 2 Dec: eyes see through leaves, nobody shoots through them), and a round fired into a crown
-/// stops there.</item>
+/// stops there;</item>
+/// <item>who needs everything a shape meets hears of everything (QueryTest.All.cs, <c>--part=deep</c> alone): how deep a hull is in a place's walls, and that no turn takes it deeper.</item>
 /// </list>
 ///
 /// Run: .\tools\test.ps1 -Scene res://tests/QueryTest.tscn  (its cost on the min-spec stand-in: godot-q.ps1 -Console -After --minspec=1 --fixed-fps 60 --path prototypes/slice res://tests/QueryTest.tscn)
@@ -93,7 +94,10 @@ public partial class QueryTest : Node
         _max = _game.Suit.Sim.Data.Vitals.Health.Max;
         _game.Zone.Weather.Bridge.Calm = true;
         GD.Print($"world: {_game.World} ({(_args.ContainsKey("minspec") ? "min-spec stand-in, " + MinSpec.Report : "this machine")})");
-        foreach (int x in UseInTheBunker()) yield return x;
+        string part = _args.GetValueOrDefault("part"); // (one alone: --part=deep)
+        if (part == null) foreach (int x in UseInTheBunker()) yield return x;
+        if (part is null or "deep") foreach (int x in Deep()) yield return x; // (it ends among some place's blocks: the next part goes to its town itself)
+        if (part != null) yield break;
         foreach (int x in OneSight()) yield return x;
         foreach (int x in Aboard()) yield return x;
         foreach (int x in UseInOrbit()) yield return x;

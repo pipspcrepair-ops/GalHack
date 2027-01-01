@@ -12,6 +12,7 @@ namespace PlanetSurface.Terrain;
 /// asked for on a tick, from the world's interest points' simulation positions, and built on a worker from what stood on that tick.
 /// It goes live a fixed number of ticks after it was asked for (<see cref="Lead"/>, or its kind's), in the order asked, at most
 /// <see cref="PerTick"/> in a tick in play (<see cref="Loading"/>): so the tick a solid turns up on is the seed's, never the frame rate's, a thread's or the machine's.
+/// One nobody wants any more leaves at once with all that was built for it (<see cref="Drop"/>), and what waits behind it moves up.
 /// </summary>
 public sealed class SolidQueue
 {
@@ -32,7 +33,11 @@ public sealed class SolidQueue
     /// <summary>A solid asked for: built on a worker, put live on its tick by its owner.</summary>
     public abstract class Item
     {
+        /// <summary>The first tick it may go live on: its lead after it was asked for (0: never asked for on a tick).</summary>
         public long Due { get; internal set; }
+
+        /// <summary>Its tick has come and it, or its first part, was put live.</summary>
+        internal bool Begun;
 
         /// <summary>Ticks from its request to its tick: a fixed number for its kind (a slow build is asked for further ahead, with a longer lead).</summary>
         public virtual int Lead => SolidQueue.Lead;
@@ -43,8 +48,11 @@ public sealed class SolidQueue
         /// <summary>Its build as work the main thread can take on itself while no thread has begun it (a solid wanted now: <see cref="Now"/>).</summary>
         public Work Work;
 
-        /// <summary>Taken back before its tick (out of reach): passed over when its tick comes.</summary>
-        public bool Dropped;
+        /// <summary>Nothing more is done with it: taken back (<see cref="Drop"/>), or put live ahead of its tick (<see cref="Now"/>).</summary>
+        public bool Dropped { get; internal set; }
+
+        /// <summary>It was taken back: a build of its own that no thread has begun needn't be done.</summary>
+        protected internal virtual void CallOff() { }
 
         /// <summary>The world it was asked for (ARCHITECTURE.md 1, rule 1): a world freed or rebuilt since passes it over unbuilt.</summary>
         public PlanetSurface.World.Generation.Stamp Of;
@@ -93,7 +101,6 @@ public sealed class SolidQueue
 
     /// <summary>The solids asked for, by their tick and then the order asked.</summary>
     readonly PriorityQueue<Item, (long Due, long Asked)> _queue = new();
-    readonly Dictionary<long, int> _onTick = new();
     long _asks;
 
     /// <summary>The world's ticks since it was set (the one this tick is).</summary>
@@ -139,15 +146,25 @@ public sealed class SolidQueue
     /// <summary>Asks for a solid on this tick: it goes live on the first tick its lead on with room, in the order asked (loading: the next tick).</summary>
     public void Request(Item item)
     {
-        long due = Tick + (Loading ? 1 : item.Lead);
-        while (!Loading && _onTick.GetValueOrDefault(due) >= PerTick) due++;
-        _onTick[due] = _onTick.GetValueOrDefault(due) + 1;
-        item.Due = due;
-        WorstLate = Math.Max(WorstLate, (int)(due - Tick - item.Lead));
+        item.Due = Tick + (Loading ? 1 : item.Lead);
         Injected(item);
-        _queue.Enqueue(item, (due, _asks++));
+        _queue.Enqueue(item, (item.Due, _asks++));
         long asked = Tick;
-        item.Building?.ContinueWith(_ => { lock (_late) _late.Add((item.GetType().Name, (int)(Tick - asked))); }, TaskContinuationOptions.ExecuteSynchronously);
+        string kind = item.GetType().Name; // (not the item: a build nobody wants any more would hold it)
+        item.Building?.ContinueWith(b => { if (!b.IsCanceled) lock (_late) _late.Add((kind, (int)(Tick - asked))); }, TaskContinuationOptions.ExecuteSynchronously);
+    }
+
+    /// <summary>
+    /// Takes a solid back (out of reach, its world set again): it leaves the line on this tick, and what was built for it goes with it.
+    /// (Only marked, and passed over when its tick came, it held its meshes and a wanted one's turn till then: a sleeper set down in
+    /// place after place filled the memory with the ground of places left behind, and waited for the turns of them all.)
+    /// </summary>
+    public void Drop(Item item)
+    {
+        if (item.Dropped) return;
+        item.Dropped = true;
+        _queue.Remove(item, out _, out _);
+        item.CallOff();
     }
 
     readonly List<(string Kind, int Ticks)> _late = new();
@@ -161,7 +178,6 @@ public sealed class SolidQueue
     public void Step()
     {
         Tick++;
-        _onTick.Remove(Tick - 1);
         lock (_late)
         {
             foreach (var (kind, ticks) in _late)
@@ -171,23 +187,19 @@ public sealed class SolidQueue
             }
             _late.Clear();
         }
-        for (int applied = 0; (Loading || applied < PerTick) && _queue.TryPeek(out Item item, out _) && item.Due <= Tick;)
+        for (int applied = 0; (Loading || applied < PerTick) && _queue.TryPeek(out Item item, out _) && item.Due <= Tick; applied++)
         {
-            if (item.Dropped)
-            {
-                _queue.Dequeue();
-                continue;
-            }
+            if (!item.Begun) WorstLate = Math.Max(WorstLate, (int)(Tick - item.Due));
+            item.Begun = true;
             if (Loading) while (!Put(item)) { } // part by part, till all of it is live
-            else if (!Put(item)) { applied++; continue; }
-            _queue.Dequeue();
-            applied++;
+            else if (!Put(item)) continue;
+            _queue.Remove(item, out _, out _);
         }
     }
 
     /// <summary>
     /// Puts a solid live now, ahead of its tick (main thread, inside the world's tick): something is about to reach it. Its build is
-    /// waited for if it isn't done, all of it goes live, and its own tick passes it over. The tick this happens on is the simulation's
+    /// waited for if it isn't done, all of it goes live, and it leaves the line. The tick this happens on is the simulation's
     /// (where a body is), so it is the seed's too.
     /// </summary>
     public void Now(Item item)
@@ -196,6 +208,7 @@ public sealed class SolidQueue
         if (item.Due == 0) Injected(item); // one never asked for on a tick (wanted now outright)
         while (!Put(item)) { }
         item.Dropped = true;
+        _queue.Remove(item, out _, out _);
         Hurried++;
     }
 
@@ -241,7 +254,7 @@ public sealed class SolidQueue
     /// <summary>A build that whichever comes first does, its thread or the main thread wanting it now: once only.</summary>
     public sealed class Work
     {
-        readonly Action _build;
+        Action _build; // (let go of once it is taken: a thread's line may hold this for long after)
         int _taken;
         readonly TaskCompletionSource _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -253,9 +266,11 @@ public sealed class SolidQueue
         public bool Run()
         {
             if (System.Threading.Interlocked.Exchange(ref _taken, 1) != 0) return false;
+            Action build = _build;
+            _build = null;
             try
             {
-                _build();
+                build();
                 _done.SetResult();
             }
             catch (Exception e)
@@ -263,6 +278,12 @@ public sealed class SolidQueue
                 _done.SetException(e); // told on its tick (Put), never on the thread that built it
             }
             return true;
+        }
+
+        /// <summary>Not to be done any more, unless a thread has begun it. Its task then never ends: only for a build nobody else waits for.</summary>
+        public void CallOff()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _taken, 1) == 0) _build = null;
         }
     }
 
@@ -282,9 +303,12 @@ public sealed class SolidQueue
     /// <summary>Everything asked for dropped (a world set again): its count of ticks starts over.</summary>
     public void Clear()
     {
-        foreach (var (item, _) in _queue.UnorderedItems) item.Dropped = true;
+        foreach (var (item, _) in _queue.UnorderedItems)
+        {
+            item.Dropped = true;
+            item.CallOff();
+        }
         _queue.Clear();
-        _onTick.Clear();
         lock (_late) _late.Clear();
         Tick = 0;
     }

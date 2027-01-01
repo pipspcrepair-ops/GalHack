@@ -122,7 +122,7 @@ public partial class TerrainStreamer
             foreach (var key in gone)
             {
                 _known.Remove(key);
-                if (_knowing.Remove(key, out KnownArrival a)) a.Dropped = true;
+                if (_knowing.Remove(key, out KnownArrival a)) Arrivals.Drop(a);
             }
         foreach (Interest p in points)
             FarRange(p, 0f, key =>
@@ -419,7 +419,7 @@ public partial class TerrainStreamer
         _lod0.Clear();
         if (back)
         {
-            foreach (KnownArrival a in _knowing.Values) a.Dropped = true;
+            foreach (KnownArrival a in _knowing.Values) Arrivals.Drop(a);
             _knowing.Clear();
             _known.Clear();
             foreach (LiveColumn c in _live.Values) foreach (var (fx, fz) in FarChunksOf(c.Cx, c.Cz)) Lod0Of(fx, fz); // (all begun at once, each on a worker)

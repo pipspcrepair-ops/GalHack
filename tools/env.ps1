@@ -13,6 +13,9 @@ $env:NUGET_PLUGINS_CACHE_PATH = Join-Path $tools "nuget\plugins-cache"
 $env:DOTNET_NOLOGO = "1"
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = "1"
 $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = "1"
+# A method with a loop is compiled once, in full, before it first runs, and not a second time in the middle of a tick (T4.10, prototypes/slice/src/Game/CompiledOnce.cs).
+# Godot's own program reads no project's settings for this, so whatever plays or tests from source has it from here. (Set before, it stays: a comparison sets 1.)
+if (-not $env:DOTNET_TC_QuickJitForLoops) { $env:DOTNET_TC_QuickJitForLoops = "0" }
 $env:TEMP = Join-Path $tools "tmp"
 $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null

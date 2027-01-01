@@ -35,15 +35,12 @@ sealed class HullTouch
     /// <summary>How far another face has to push the way the first leaves open, and the way asked about, to be the other side of a notch, to the cosine. (A wall it scrapes doesn't push that way at all.)</summary>
     const float Across = 0.3f;
 
-    readonly PhysicsShapeQueryParameters3D _ask = new() { Margin = Skin };
+    readonly WorldQuery.Touching _near = new(Skin);
     readonly BoxShape3D _box = new();
-    readonly Godot.Collections.Array<Rid> _without = new();
     readonly List<HullShape> _by = new();
     readonly List<(Face Face, Rid Of)> _found = new();
     readonly Stack<int> _left = new();
-
-    /// <summary>What to ask, where the node stands: null where it stands nowhere (a copy put by in a structure whose space isn't in the tree).</summary>
-    static PhysicsDirectSpaceState3D SpaceOf(CollisionObject3D node) => PhysicsServer3D.BodyGetSpace(node.GetRid()) is { IsValid: true } space ? PhysicsServer3D.SpaceGetDirectState(space) : null;
+    bool _said;
 
     /// <summary>
     /// Whether there is anything but the bare ground (<see cref="Layers.World"/>: what stands fixed there is the ground for a blow) in a box of a hull that stands there, of all that meets that
@@ -51,24 +48,10 @@ sealed class HullTouch
     /// </summary>
     public bool Any(Aabb box, CollisionObject3D node, Rid but, Transform3D at)
     {
-        PhysicsDirectSpaceState3D space = SpaceOf(node);
-        if (space == null) return false;
-        Of(node, but);
-        _ask.CollisionMask &= ~Layers.World;
+        if (!_near.Of(node, but)) return false;
+        _near.Leave(Layers.World);
         _box.Size = box.Size;
-        _ask.Shape = _box;
-        _ask.Transform = at * new Transform3D(Basis.Identity, box.GetCenter());
-        return space.IntersectShape(_ask, 1).Count > 0;
-    }
-
-    /// <summary>What there is to be touched by that node: all it collides with but itself and that one, and whoever walks.</summary>
-    void Of(CollisionObject3D node, Rid but)
-    {
-        _without.Clear();
-        _without.Add(node.GetRid());
-        if (but.IsValid) _without.Add(but);
-        _ask.Exclude = _without;
-        _ask.CollisionMask = node.CollisionMask | Layers.Player;
+        return _near.Any(_box, at * new Transform3D(Basis.Identity, box.GetCenter()));
     }
 
     /// <summary>
@@ -80,12 +63,12 @@ sealed class HullTouch
     public void Ask(StructureShapes shapes, CollisionObject3D node, Rid but, Transform3D at, Vector3 pushed, float facing, bool blow)
     {
         Faces.Clear();
-        PhysicsDirectSpaceState3D space = SpaceOf(node);
-        if (space == null) return;
-        Of(node, but);
+        if (!_near.Of(node, but)) return;
         at.Origin -= pushed * Press;
-        int asked = 0;
-        for (int thing = 0; thing < Things && asked < Most && Next(); thing++) { }
+        for (int thing = 0; thing < Things && _near.Asked < Most && Next(); thing++) { }
+        if (_near.Asked < Most || _said) return;
+        _said = true;
+        GD.PushWarning($"{node.Name} asked {Most} times what it touches and was cut short there: what else it touches it wasn't told of (said once)");
 
         // The next thing it touches: false where there is none.
         bool Next()
@@ -102,12 +85,8 @@ sealed class HullTouch
                 if (blow && face.Normal.Dot(pushed) < Square && Look(open.Normalized(), Across, f => f.Face.Normal.Dot(pushed) >= Across && (f.Of == of || ground && Ground(f.Of))) is >= 0 and var other)
                     Faces.Add(_found[other].Face with { Pushes = true });
             }
-            if (ground) _ask.CollisionMask &= ~Layers.World;
-            else
-            {
-                _without.Add(of);
-                _ask.Exclude = _without;
-            }
+            if (ground) _near.Leave(Layers.World);
+            else _near.Leave(of);
             return true;
         }
 
@@ -118,16 +97,13 @@ sealed class HullTouch
             _left.Clear();
             _left.Push(0);
             (float Faces, int At) best = (least, -1);
-            while (_left.Count > 0 && asked < Most)
+            while (_left.Count > 0 && _near.Asked < Most)
             {
                 _by.Clear();
                 shapes.Near(Meets, _by, _left, 1, -way * at.Basis);
                 foreach (HullShape s in _by)
                 {
-                    _ask.Shape = s.Shape;
-                    _ask.Transform = at * s.Transform;
-                    asked++;
-                    Godot.Collections.Dictionary r = space.GetRestInfo(_ask);
+                    Godot.Collections.Dictionary r = _near.Deepest(s.Shape, at * s.Transform);
                     if (r.Count == 0) continue;
                     Vector3 normal = r["normal"].AsVector3();
                     GodotObject of = r["collider_id"].AsUInt64() is > 0 and var id ? GodotObject.InstanceFromId(id) : null;
@@ -146,10 +122,7 @@ sealed class HullTouch
         bool Meets(Aabb part)
         {
             _box.Size = part.Size + Vector3.One * (2f * Skin);
-            _ask.Shape = _box;
-            _ask.Transform = at * new Transform3D(Basis.Identity, part.GetCenter());
-            asked++;
-            return space.IntersectShape(_ask, 1).Count > 0;
+            return _near.Any(_box, at * new Transform3D(Basis.Identity, part.GetCenter()));
         }
     }
 }
