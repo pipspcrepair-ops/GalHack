@@ -1,4 +1,5 @@
 using System;
+using GalHack.Plants;
 using Godot;
 using Planets.Gen;
 using Planets.Look;
@@ -22,6 +23,21 @@ public sealed partial class TreeFx : Node3D
     {
         AddChild(_stumps);
         _ = FallingTree.Shader; // loaded now, not in the frame the first tree falls (most of 5 ms)
+    }
+
+    /// <summary>
+    /// Everything a felled tree shows (itself going over, its stump or its root plate, its leaves), drawn once while the game loads, by the code that fells one, and kept in the world unseen: the
+    /// first tree felled in play held its frame 150 ms and more, while the graphics card's programs for all of it were built.
+    /// </summary>
+    public static void WarmUp(Node zone)
+    {
+        var fx = new TreeFx { Name = "TreesWarmedUp" };
+        PlanetSurface.Fx.Fade.Show(zone, fx, keep: true);
+        // (A plant's mesh of one triangle with no size: a world may have no tree of its own to show, and the next one has.)
+        Mesh speck = PlantMeshes.ToGodot(new PlantMesh { Positions = new System.Numerics.Vector3[3], Normals = new System.Numerics.Vector3[3], Colors = new System.Numerics.Vector4[3] });
+        foreach (bool stump in new[] { true, false })
+            fx.Fell(Vector3.Zero, Vector3.Forward, 0.01f, 0.01f, Colors.White, crown: true, body: speck, turn: Basis.Identity, stump: stump);
+        fx.AddChild(fx.Burst(Vector3.Zero, Colors.White, 1, 0.01f)); // (kept with the rest: gone by itself, its programs were built again in play)
     }
 
     public int Stumps => _stumps.GetChildCount() - Holes;
@@ -50,8 +66,15 @@ public sealed partial class TreeFx : Node3D
     /// <summary>A burst of leaves (or flakes) flung out from a point.</summary>
     public void Leaves(Vector3 at, Color colour, int count = 16, float spread = 0.6f)
     {
+        CpuParticles3D p = Burst(at, colour, count, spread);
+        AddChild(p);
+        GetTree().CreateTimer(2.2).Timeout += p.QueueFree;
+    }
+
+    CpuParticles3D Burst(Vector3 at, Color colour, int count, float spread)
+    {
         var mat = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = Colors.White, CullMode = BaseMaterial3D.CullModeEnum.Disabled, VertexColorUseAsAlbedo = true };
-        var p = new CpuParticles3D
+        return new CpuParticles3D
         {
             Position = at,
             OneShot = true,
@@ -76,8 +99,6 @@ public sealed partial class TreeFx : Node3D
             ColorRamp = new Gradient { Colors = new[] { Colors.White, new Color(1f, 1f, 1f, 0f) }, Offsets = new[] { 0.6f, 1f } },
             Color = new Color(colour.R * (0.8f + _rng.Float() * 0.4f), colour.G, colour.B),
         };
-        AddChild(p);
-        GetTree().CreateTimer(2.2).Timeout += p.QueueFree;
     }
 
     /// <summary>

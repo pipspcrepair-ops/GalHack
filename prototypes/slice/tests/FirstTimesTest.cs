@@ -73,6 +73,7 @@ public partial class FirstTimesTest : FocusScene
         if (Arg("as-net") != null) typeof(AheadOfTime).GetField("_begun", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, true);
         if (Arg("cold") != null)
         {
+            Slice.Boot.ResourceMount.Mount(); // (as the game does first of all: its shaders are there from then on)
             Shader falling = FallingTree.Shader;
             string once = falling.Code.Replace("void fragment() {", FormattableString.Invariant($"void fragment() {{\n\tfloat once = {Stopwatch.GetTimestamp() % 100000000}.0;"));
             GD.Print($"FIRST cold: the falling tree's shader {(once == falling.Code ? "NOT changed" : "is one never met")}");
@@ -90,17 +91,18 @@ public partial class FirstTimesTest : FocusScene
         Harness.TimeOfDay(game.Zone, 0.42);
         _what = "- moving";
         Vector3 flat = Play.FlatSpot(game.Start, 60f, Rolled.Next(6), span: 8f, dry: 3f);
-        foreach (int x in StandAt(game, flat)) yield return x;
-        foreach (int x in drive.UntilSettled(40)) yield return x;
         bool ship = false;
         IEnumerable<int> Watched(IEnumerable<int> run)
         {
             foreach (int x in run)
             {
+                if (Pipes() is var now && now != _pipes) { if (Seen) GD.Print($"PIPES {_what}: {now - _pipes} made ({_all[^1].Wall:F1} ms by the clock, tick {_all.Count})"); _pipes = now; }
                 if (!ship && game.Zone.Traffic?.Ship != null) { ship = true; _all[^1] = _all[^1] with { What = "a visiting ship comes" }; string was = _what; _what = "the ticks after it"; for (int k = 0; k < 20; k++) yield return 0; _what = was; }
                 yield return x;
             }
         }
+        foreach (int x in Watched(StandAt(game, flat))) yield return x; // (watched from here: it may come before anybody stands still)
+        foreach (int x in Watched(drive.UntilSettled(40))) yield return x;
         foreach (int x in Watched(drive.Wait(240))) yield return x;
         // The drill, as a player's first dig.
         const string drill = ToolDrawings.MiningDrill;
@@ -152,6 +154,9 @@ public partial class FirstTimesTest : FocusScene
         for (int i = 0; i < 60 * 150 && !ship; i++) foreach (int x in Watched(drive.Wait(1))) yield return x;
         if (!ship) GD.Print("FIRST (no visiting ship came)");
     }
+
+    double _pipes;
+    static double Pipes() => new[] { Performance.Monitor.PipelineCompilationsCanvas, Performance.Monitor.PipelineCompilationsMesh, Performance.Monitor.PipelineCompilationsSurface, Performance.Monitor.PipelineCompilationsDraw, Performance.Monitor.PipelineCompilationsSpecialization }.Sum(m => Performance.GetMonitor(m));
 
     static IEnumerable<int> Press(Game.Game game, Driver drive, Vector3 at, int ticks)
     {
