@@ -328,7 +328,7 @@ public sealed class StructureWork
         _swept.Size = new Vector3((half + Brush) * 2f, top + under, reach + Behind);
         var at = new Transform3D(new Basis(across, up, -ahead), face + ahead * (reach - Behind) * 0.5f + up * (top - under) * 0.5f);
         var met = new HashSet<long>();
-        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(_swept, at, Mask.Trees, 64))
+        foreach (Godot.Collections.Dictionary hit in Zone.Query.Overlaps(_swept, at, Mask.Trees, WorldQuery.All))
             if (Zone.TreeAt(((Rid)hit["rid"], (int)hit["shape"]), out FloraTree tree) && tree.Mass > 0f) met.Add(tree.Id);
         return met;
     }
