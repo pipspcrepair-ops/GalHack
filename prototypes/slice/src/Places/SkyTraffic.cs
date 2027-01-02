@@ -124,7 +124,7 @@ public partial class SkyTraffic : Node
         double start = Clock();
         int gcs = GC.CollectionCount(0);
         string what;
-        if (Ship == null) { Coming(); what = "coming"; }
+        if (Ship == null) what = Coming();
         else
         {
             what = Ship.Phase.ToString();
@@ -142,7 +142,7 @@ public partial class SkyTraffic : Node
     /// <summary>
     /// Its ship on the way in: what it is, whose place it stands by, what standing it up takes, worked out on a worker, and then the spot being looked for there. Null before its roll.
     /// </summary>
-    (Structure Craft, CraftRole Role, PoiSite Home, TickJob<Readied> Made, SpotSearch Spot)? _coming;
+    (CraftRole Role, PoiSite Home, TickJob<(Structure Craft, Readied Ready)> Made, SpotSearch Spot)? _coming;
 
     /// <summary>Whose place its ship comes in to, from its roll on (tests).</summary>
     public PoiSite Home => _coming?.Home;
@@ -151,30 +151,35 @@ public partial class SkyTraffic : Node
     internal SpotSearch Came => _coming?.Spot;
 
     /// <summary>The world's roll, once, then its ship readied, its spot looked for as any flight's is, a little each tick, and the ship on its way in to it.</summary>
-    void Coming()
+    string Coming()
     {
-        if (_coming is not { } c) Roll();
-        else if (c.Spot == null)
+        if (_coming is not { } c)
         {
-            // (The search reads the craft too: not while the worker is at it.)
-            if (!c.Made.There(Zone.Tick)) return;
-            if (c.Made.Task.IsFaulted)
+            Roll();
+            return "rolled";
+        }
+        // (The search reads the craft too: not while the worker is at it.)
+        if (!c.Made.There(Zone.Tick)) return "being readied";
+        if (c.Spot == null)
+        {
+            if (c.Made.Task.IsFaulted) Zone.Fault("readying a visiting ship", c.Made.Task.Exception);
+            if (c.Made.Task.IsFaulted || c.Made.Task.Result.Craft == null)
             {
-                Zone.Fault("readying a visiting ship", c.Made.Task.Exception);
-                (Rolled, Missing) = (true, "it couldn't be readied");
-                return;
+                (_coming, Rolled, Missing) = (null, true, c.Made.Task.IsFaulted ? "it couldn't be readied" : "no roll met its needs");
+                return "none came";
             }
+            Structure craft = c.Made.Task.Result.Craft;
             _standIn = new StandIn { Name = "StandIn", Visible = false };
             AddChild(_standIn);
-            _standIn.Build(c.Craft);
-            _coming = c with { Spot = Search(c.Home, c.Craft, null, 0, ComingLead - RoadsLead) };
+            _standIn.Build(craft);
+            _coming = c with { Spot = Search(c.Home, craft, null, 0, ComingLead - RoadsLead) };
+            return "its stand-in built";
         }
-        else if (Advance(c.Spot))
-        {
-            Rolled = true;
-            if (c.Spot.Spot is { } at) FlyIn(c.Craft, c.Made.Task.Result, c.Role, c.Home, at);
-            else Missing = "no clear ground by its home";
-        }
+        if (!Advance(c.Spot)) return "its spot looked for";
+        Rolled = true;
+        if (c.Spot.Spot is { } at) FlyIn(c.Made.Task.Result.Craft, c.Made.Task.Result.Ready, c.Role, c.Home, at);
+        else Missing = "no clear ground by its home";
+        return "come in";
     }
 
     void Roll()
@@ -186,15 +191,17 @@ public partial class SkyTraffic : Node
         if (!Zone.Planet.Reading.Settled || _stops.Count < 2) return; // none: a valid answer
         CraftRole role = _rng.Below(2) == 0 ? CraftRole.Trader : CraftRole.Scout;
         float gravity = Zone.Physics.Zone.Strength;
-        Structure s = null;
-        for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(Zone.Data.Catalogue, role, CraftStyle.Freeholder, _rng.Below(int.MaxValue), gravity);
-        if (s == null) { Missing = "no roll met its needs"; return; }
         // Its home: the nearest inhabited place to the start that isn't on top of it.
         PoiSite home = _stops.OrderBy(p => (_settled.Contains(p) ? 0f : 1500f) + (Distance(p, _start) < 400f ? 1e6f : Distance(p, _start))).First();
-        _coming = (s, role, home, Zone.Later(_ =>
+        // (Its rolls are the worker's too, and the world's numbers with them: nothing else here asks for one till it is there.)
+        Catalogue catalogue = Zone.Data.Catalogue;
+        _coming = (role, home, Zone.Later(_ =>
         {
+            Structure s = null;
+            for (int i = 0; i < 8 && s == null; i++) s = SmallCraft.Roll(catalogue, role, CraftStyle.Freeholder, _rng.Below(int.MaxValue), gravity);
+            if (s == null) return (null, null);
             GalHack.Structures.Building.Legal(s);
-            return Readied.Of(s);
+            return (s, Readied.Of(s));
         }, RoadsLead, "a visiting ship"), null);
         Rolled = false;
     }
