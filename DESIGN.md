@@ -548,6 +548,8 @@ Ships and structures follow 1970s sci-fi paperback art, inspired by Chris Foss: 
 
 Worlds take the 1970s covers as one of their looks, not the only one: a world's natural colours come from its star, air and elements (section 4), so it can be earthy, keep today's look, be wholly vivid, or mix them part by part (owner, 23 Nov).
 
+Weather and skies take their mood from John Harris's paintings (owner, 2 Jan 2027): scale, haze, the shape of storms and the light coming through them. Not their colours, which come from the world's own facts as above, and no painting is copied.
+
 **Ships and structures by faction** (from most familiar to most alien)
 
 | Faction | How alien | Shapes | Colour and markings | Signature ships and structures |
