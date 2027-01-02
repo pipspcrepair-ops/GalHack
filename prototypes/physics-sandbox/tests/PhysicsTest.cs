@@ -112,6 +112,12 @@ public partial class PhysicsTest : Node
             foreach (int x in TurnsWhenStuck()) yield return x;
             yield break;
         }
+        if (OS.GetCmdlineUserArgs().Contains("--held"))
+        {
+            GD.Print("-- a hull held off what it comes to --");
+            foreach (int x in HeldOff()) yield return x;
+            yield break;
+        }
         if (OS.GetCmdlineUserArgs().Contains("--hulls"))
         {
             GD.Print("-- hulls set into the ground --");
@@ -156,6 +162,7 @@ public partial class PhysicsTest : Node
         foreach (int x in SpaceWalk()) yield return x;
         foreach (int x in Airlock()) yield return x;
         foreach (int x in HullWalls()) yield return x;
+        foreach (int x in HeldOff()) yield return x;
         foreach (int x in StepsEverywhere()) yield return x;
         foreach (int x in RoverTrench()) yield return x;
         foreach (int x in HoverHoles()) yield return x;

@@ -25,7 +25,7 @@ namespace Slice.Tests;
 /// at rock, at a place's wall and at another structure stops at their faces; trees it was set down among break; one it flies into falls the way it went, and the blocks that struck it take the
 /// harm; the ground past the edge is kept solid under the whole of it; and lying half on the deck and half on the ground it comes to rest and stays there.
 ///
-/// <c>--part=turn,trees,wood,strike,ground,lie,buried</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
+/// <c>--part=turn,trees,wood,strike,ground,lie,buried,decks</c>: only those. <c>--before</c>: on a build whose decks hold no craft (to read what it did), nothing is asked to be held.
 ///
 /// Run: .\tools\test.ps1 -Project prototypes\slice -Scene res://tests/EdgeTest.tscn [-Extra '--seed=N','--type=K','--part=turn'] [-Window]
 /// </summary>
@@ -50,7 +50,7 @@ public partial class EdgeTest : FocusScene
     {
         World = World with { Places = new[] { new PlaceWant(Walls) } };
         foreach (int x in Up()) yield return x;
-        string[] parts = (Arg("part") ?? "turn,trees,strike,ground,lie,buried,among,back,spun,heap").Split(',');
+        string[] parts = (Arg("part") ?? "turn,trees,strike,ground,lie,buried,among,back,spun,heap,decks").Split(',');
         if (parts.Contains("turn")) foreach (int x in Turns()) yield return x;
         if (parts.Contains("ground")) foreach (int x in Ground()) yield return x;
         if (parts.Contains("lie")) foreach (int x in Lies()) yield return x;
@@ -59,6 +59,8 @@ public partial class EdgeTest : FocusScene
         if (parts.Contains("back")) foreach (int x in PutBack()) yield return x;
         if (parts.Contains("spun")) foreach (int x in Spun()) yield return x;
         if (parts.Contains("heap")) foreach (int x in Heap()) yield return x;
+        if (parts.Contains("decks")) foreach (int x in Decks()) yield return x;
+        if (parts.Contains("decks") || parts.Contains("pads")) foreach (int x in Pads()) yield return x;
         if (parts.Intersect(new[] { "trees", "wood", "strike" }).Any()) foreach (int x in Wooded()) yield return x;
         if (parts.Contains("trees")) foreach (int x in AmongTrees()) yield return x;
         if (parts.Contains("trees") || parts.Contains("wood")) foreach (int x in OffInAWood()) yield return x;
@@ -368,8 +370,9 @@ public partial class EdgeTest : FocusScene
     // ---- Half on, half off ---------------------------------------------------------------------------
 
     /// <summary>
-    /// Craft with no legs let down half over the edge of a deck, on the ground outside where that is a little the higher and on the deck where the deck is: dropped from the air, held by nothing on the
-    /// way, and let go of 0.7 m up by the deck that holds them. What bears each, that it is the same either way, and that it lies still.
+    /// Craft with no legs let down half over the edge of a deck, with the ground outside a little the higher and a little the lower: dropped from the air, held by nothing on the way, and let go of
+    /// 0.7 m up by the deck that holds them. Each lies on what bears it, in neither the deck nor the ground, lies still, and goes over from the one's space to the other's with no jump.
+    /// (Where each comes to rest is its own: one that meets the rim of the pit in its fall is turned aside by it.)
     /// </summary>
     IEnumerable<int> Lies()
     {
@@ -383,7 +386,6 @@ public partial class EdgeTest : FocusScene
             Vector3 way = Vector3.Forward.Rotated(Vector3.Up, 0.6f + 6f * (float)Rolled.NextDouble()), aside = way.Cross(Vector3.Up);
             float top = float.NaN;
             Vessel deck = null;
-            var rests = new List<(string On, float Y, int Sunk)>(); // (a hull dropped through the air of the world settles up to 0.2 m into the rim the digging leaves, on main as here: what is asked is that being held changes nothing)
             foreach (bool held in new[] { false, true })
             {
                 Structure bare = TestRows.Ours(TestRows.Scout(_game));
@@ -391,15 +393,11 @@ public partial class EdgeTest : FocusScene
                 Vessel v = Vessel.Spawn(Zone, bare, (at + Vector3.Up * 60f).ToNumerics(), HeadingOf(way) + MathF.PI * 0.5f, landed: true);
                 foreach (int x in Play.Drive.Wait(5)) yield return x;
                 var feet = new List<Vector3>(); // the corners of what is lowest in each of its columns, from its origin, as it is let down
-                var own = new List<N.Vector3>(); // the same in its own axes
                 foreach (var g in v.Structure.Cells().Select(c => c.pos).GroupBy(p => (p.X, p.Z)))
                 {
                     N.Vector3 foot = StructureBridge.CellCenter(v.Structure, g.MinBy(p => p.Y)) - N.Vector3.UnitY * 0.5f;
                     foreach (var (dx, dz) in new[] { (0f, 0f), (-0.45f, -0.45f), (0.45f, -0.45f), (-0.45f, 0.45f), (0.45f, 0.45f) })
-                    {
-                        own.Add(foot + new N.Vector3(dx, 0f, dz));
-                        feet.Add((v.Body.WorldPoint(own[^1]) - v.Body.WorldPosition).ToGodot());
-                    }
+                        feet.Add((v.Body.WorldPoint(foot + new N.Vector3(dx, 0f, dz)) - v.Body.WorldPosition).ToGodot());
                 }
                 // (the ground as a hull meets it, not as it is drawn or was)
                 float Met(Vector3 p) => WorldQuery.Of(Zone).Ray(p with { Y = at.Y + 8f }, p with { Y = at.Y - 12f }, Mask.Ground, out QueryHit g) ? g.Point.Y : at.Y - 12f;
@@ -410,11 +408,12 @@ public partial class EdgeTest : FocusScene
                 {
                     float lowest = feet.Min(f => f.Y); // (its legless foot: only what comes that low meets the ground)
                     float High(bool past = true) => feet.Select(f => (F: f, P: over_ + f)).Where(f => Past(f.P) == past).Max(f => Met(f.P) - (f.F.Y - lowest));
-                    // (the ground the deck stands in taken out first, or it stands over the deck's top where the land rises)
+                    // (the ground the deck stands in taken out first, or it stands over the deck's top where the land rises; and a metre round what hangs low over it, or the edge of the hole is in that)
+                    bool Low(Vector3 c) => feet.Any(f => f.Y - lowest < 1f && !Past(over_ + f) && new Vector2(c.X - over_.X - f.X, c.Z - over_.Z - f.Z).Length() < 1.5f);
                     var hole = new List<TInt3>();
-                    for (int x = -half - 3; x <= half + 3; x++)
-                        for (int z = -half - 3; z <= half + 3; z++)
-                            if (new Vector3(Mathf.Floor(at.X) + x + 0.5f, 0f, Mathf.Floor(at.Z) + z + 0.5f) is var c && (c - at).Dot(way) < half + 0.5f)
+                    for (int x = -half - 4; x <= half + 4; x++)
+                        for (int z = -half - 4; z <= half + 4; z++)
+                            if (new Vector3(Mathf.Floor(at.X) + x + 0.5f, 0f, Mathf.Floor(at.Z) + z + 0.5f) is var c && ((c - at).Dot(way) < half + 0.5f || Low(c)))
                                 for (int y = Mathf.FloorToInt(at.Y) - 4; y <= Mathf.FloorToInt(at.Y) + 6; y++) hole.Add(new TInt3(Mathf.FloorToInt(c.X), y, Mathf.FloorToInt(c.Z)));
                     Zone.Edits.DigCells(hole);
                     foreach (int x in Play.Drive.Wait(90)) yield return x;
@@ -437,40 +436,66 @@ public partial class EdgeTest : FocusScene
                 v.Controller.Wake(v.Body);
                 v.Binding.Teleport();
                 bool began = v.Body.Frame == deck.Body;
+                float put = Overlap.InGround(Zone, v);
                 int still = 0, ticks = 0, hold = 0;
+                N.Vector3 was = v.Body.WorldPosition, went = v.Body.WorldVelocity;
+                float jump = 0f; // how much further than it was going it was moved in one tick, m
+                void Step()
+                {
+                    N.Vector3 now = v.Body.WorldPosition, goes = v.Body.WorldVelocity;
+                    jump = MathF.Max(jump, N.Vector3.Distance(now, was) - (MathF.Max(went.Length(), goes.Length()) + 9.8f / 60f) / 60f);
+                    (was, went) = (now, goes);
+                }
                 for (; ticks < 60 * 20 && still < 30; ticks++)
                 {
                     yield return 0;
+                    Step();
                     still = v.Controller.Frozen ? still + 1 : 0;
                     if (still == 0 && v.Body.Frame == deck.Body) hold++;
                 }
-                N.Vector3 was = v.Body.WorldPosition;
+                N.Vector3 lies = v.Body.WorldPosition;
                 bool woke = false;
                 for (int i = 0; i < 60 * 6; i++)
                 {
                     yield return 0;
+                    Step();
                     woke |= !v.Controller.Frozen;
                 }
-                float moved = N.Vector3.Distance(was, v.Body.WorldPosition), onDeck = float.PositiveInfinity, onGround = float.PositiveInfinity;
-                foreach (Vector3 f in own.Select(f => v.Body.WorldPoint(f).ToGodot()))
-                    if (Past(f)) onGround = MathF.Min(onGround, f.Y - Met(f));
-                    else onDeck = MathF.Min(onDeck, f.Y - top);
-                // (in the ground by a hull's own measure: a block of it, 5 cm less each way, in what the ground is made of; a rim's steep side beside it isn't under it)
-                int sunk = v.Structure.Blocks().Count(b => WorldQuery.Of(Zone).Touches(new BoxShape3D { Size = Vector3.One * (v.Structure.Grid.CellSize - 0.1f) },
-                    GodotMath.WorldTransformOf(v.Body) * new Transform3D(Basis.Identity, StructureBridge.CellCenter(v.Structure, b.pos).ToGodot()), Mask.Ground));
-                string bears = v.Controller.RestsOn?.Label ?? "the ground";
-                rests.Add((bears, v.Body.WorldPosition.Y, sunk));
-                string said = $"{(held ? "let go of 0.7 m up" : "dropped from 2 m")} where the ground is {MathF.Abs(over):F1} m {(over > 0f ? "over" : "under")} the deck, held at first {began} and {hold} of {ticks} ticks on the way: lies on {bears}, "
-                    + $"held {v.Body.Frame == deck.Body}, {onDeck:F2} m over the deck and {onGround:F2} m over the ground with {sunk} blocks in it, tilted {Mathf.RadToDeg(MathF.Acos(Math.Clamp(v.Body.WorldUp.Y, -1f, 1f))):F1} degrees, at rest {v.Controller.Frozen} after {ticks / 60f:F1} s, moved {moved * 100f:F1} cm in six more, woken {woke}";
+                // (By what it collides with, not by its cells: a sloped block fills half of its cell, and a nozzle stands in the middle of one.)
+                float moved = N.Vector3.Distance(lies, v.Body.WorldPosition), inGround = Overlap.InGround(Zone, v), inDeck = Overlap.Deep(v, deck);
+                bool byDeck = Overlap.Deep(v, deck, 0.1f) > 0f, byGround = Overlap.InGround(Zone, v, 0.1f) > 0f, onDeck = v.Controller.RestsOn == deck.Body;
+                N.Vector3 off = v.Body.WorldPosition - let;
+                string said = $"{(held ? "let go of 0.7 m up" : "dropped from 2 m")} where the ground is {MathF.Abs(over):F1} m {(over > 0f ? "over" : "under")} the deck, held at first {began} and {hold} of {ticks} ticks on the way: lies on {v.Controller.RestsOn?.Label ?? "the ground"}, "
+                    + $"held {v.Body.Frame == deck.Body}, by the deck {byDeck}, by the ground {byGround}, {inGround * 100f:F1} cm in the ground and {inDeck * 100f:F1} cm in the deck, its foot {v.Body.WorldPosition.Y - Feet(v) - top:F2} m over the deck, {new N.Vector2(off.X, off.Z).Length():F2} m from where it was let go, "
+                    + $"tilted {Mathf.RadToDeg(MathF.Acos(Math.Clamp(v.Body.WorldUp.Y, -1f, 1f))):F1} degrees, moved {jump * 100f:F1} cm more in a tick than it was going, at rest {v.Controller.Frozen} after {ticks / 60f:F1} s, moved {moved * 100f:F1} cm in six more, woken {woke}";
+                var wrong = new List<string>();
+                if (!v.Controller.Frozen || woke || moved >= 0.02f) wrong.Add("it does not lie still");
+                if (inGround >= 0.05f) wrong.Add("it is in the ground");
+                if (inDeck >= 0.05f) wrong.Add("it is in the deck");
+                if (jump >= 0.05f) wrong.Add("it was moved faster than it went");
+                if (!(onDeck ? byDeck : byGround)) wrong.Add("nothing bears it up");
+                if (v.Body.Frame != (onDeck ? deck.Body : null)) wrong.Add("it is not held by what bears it up");
+                if (!Before && began != held) wrong.Add("SET-UP MISS: not held as it was to be");
+                if (put >= 0.01f) wrong.Add($"SET-UP MISS: it was put {put * 100f:F1} cm into the ground");
+                if (wrong.Count > 0) said = $"WRONG, {string.Join(", ", wrong)}: {said}";
                 GD.Print($"  ({said})");
-                lay.Add((v.Controller.Frozen && !woke && moved < 0.02f && onDeck > -0.05f && (held ? sunk <= rests[0].Sunk : true) && MathF.Min(onDeck, onGround) < 0.12f && (bears == "the ground") == (over > 0f) && (Before || began == held), said));
+                if (FailShots != null) // (in a window: a picture of it as it lies, along the deck's edge)
+                {
+                    Vector3 look = at + way * (half + 0.5f), eye = look + aside * 16f + way * 6f;
+                    look.Y = top;
+                    eye.Y = MathF.Max(top, Zone.Grounds.NaturalAt(eye.X, eye.Z).Y) + 3f;
+                    _game.FixedCamera = new Transform3D(Basis.LookingAt(look - eye, Vector3.Up), eye);
+                    foreach (int x in Play.Drive.Wait(3)) yield return x;
+                    Shot($"lies-{(held ? "let-go" : "dropped")}-ground-{(over > 0f ? "over" : "under")}");
+                    _game.FixedCamera = null;
+                }
+                lay.Add((wrong.Count == 0, said));
                 Zone.Remove(v);
                 foreach (int x in Play.Drive.Wait(20)) yield return x;
             }
-            if (MathF.Abs(rests[0].Y - rests[1].Y) > 0.03f) lay.Add((false, $"they lie {MathF.Abs(rests[0].Y - rests[1].Y):F2} m apart"));
             Zone.Remove(deck);
         }
-        Check(lay.All(l => l.Good), $"let down half on a deck and half off it, a craft with no legs lies on whichever is the higher, the deck or the ground beside it, comes to rest and stays there, held on the way or not: {string.Join("; ", lay.Select(l => l.Said))}");
+        Check(lay.All(l => l.Good), $"let down half on a deck and half off it, a craft with no legs comes to rest on the one or the other and stays there, in neither of them, and is never moved but as it was going, held by the deck on the way or not: {string.Join("; ", lay.Select(l => l.Said))}");
     }
 
     // ---- Trees ---------------------------------------------------------------------------------------

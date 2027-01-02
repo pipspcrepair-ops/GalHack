@@ -862,15 +862,17 @@ public partial class OrbitTest : Node
         return d > 180 ? 360 - d : d;
     }
 
-    Vector3 FlatSpot(Vector3 near, float distance) => FlatSpot(_game.Zone, near, distance);
-
-    internal static Vector3 FlatSpot(SurfaceZone zone, Vector3 near, float distance)
+    /// <summary>
+    /// Dry, level ground about <paramref name="distance"/> off on a world looked down on from its orbit, to come down over; with none there it is whatever ground lies that way, the sea's bed too.
+    /// (Where a craft is to stand is <see cref="Harness.Pad"/>'s to find, on the world the game is in.)
+    /// </summary>
+    static Vector3 FlatSpot(SurfaceZone zone, Vector3 near, float distance)
     {
         Flat(zone, near, distance, out Vector3 at);
         return at;
     }
 
-    /// <summary>Dry, level ground about <paramref name="distance"/> off; with none there it says so, and the spot is whatever ground lies that way, the sea's bed too.</summary>
+    /// <summary>The same, and whether it is dry and level.</summary>
     internal static bool Flat(SurfaceZone zone, Vector3 near, float distance, out Vector3 at)
     {
         for (int i = 0; i < 64; i++)
