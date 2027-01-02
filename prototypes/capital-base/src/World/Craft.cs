@@ -365,16 +365,13 @@ public partial class CraftView : Node3D
 {
     Craft _craft;
     readonly Dictionary<GalHack.Structures.Int3, (MeshInstance3D Blocks, DeviceDraws Devices)> _chunks = new();
-    readonly List<(MeshInstance3D strut, MeshInstance3D foot)> _legs = new();
     readonly List<(MeshInstance3D flame, N.Vector3 push, N.Vector3 exhaust)> _flames = new();
     readonly List<OmniLight3D> _lights = new();
-    static StandardMaterial3D _dark, _pad, _flame;
+    static StandardMaterial3D _flame;
 
     public void Setup(Craft craft)
     {
         _craft = craft;
-        _dark ??= new StandardMaterial3D { AlbedoColor = new Color("2b2d42"), Roughness = 0.5f, Metallic = 0.4f };
-        _pad ??= new StandardMaterial3D { AlbedoColor = new Color("f2a516"), Roughness = 0.7f };
         _flame ??= new StandardMaterial3D
         {
             AlbedoColor = new Color(1f, 0.62f, 0.25f, 0.85f),
@@ -413,26 +410,13 @@ public partial class CraftView : Node3D
     /// <summary>Legs, flames and lights follow the blocks.</summary>
     void RebuildFittings()
     {
-        foreach (var (strut, foot) in _legs) { strut.QueueFree(); foot.QueueFree(); }
         foreach (var (f, _, _) in _flames) f.QueueFree();
         foreach (OmniLight3D l in _lights) l.QueueFree();
-        _legs.Clear();
         _flames.Clear();
         _lights.Clear();
 
         Structure s = _craft.Structure;
         float cell = s.Grid.CellSize;
-        LandingGear gear = _craft.Vessel.Gear;
-        float width = cell * 0.09f;
-        for (int i = 0; i < (gear?.Count ?? 0); i++)
-        {
-            var strut = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = width, BottomRadius = width, Height = 1f }, MaterialOverride = _dark };
-            var foot = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = width * 2.4f, BottomRadius = width * 3.2f, Height = cell * 0.08f }, MaterialOverride = _pad };
-            AddChild(strut);
-            AddChild(foot);
-            _legs.Add((strut, foot));
-        }
-
         foreach (var (p, b) in s.Blocks())
         {
             BlockType t = s.TypeOf(b);
@@ -466,17 +450,11 @@ public partial class CraftView : Node3D
         if (_craft == null) return;
         LandingGear gear = _craft.Vessel.Gear;
         Body body = _craft.Body;
-        for (int i = 0; i < _legs.Count && gear != null; i++)
-        {
-            GearLeg leg = gear.Leg(i);
-            float reach = Mathf.Max(0.05f, gear.Reach(i)); // the foot telescopes onto its own ground
-            Vector3 hip = leg.Hip.ToGodot();
-            var (strut, foot) = _legs[i];
-            strut.Position = hip + Vector3.Down * (reach * 0.5f);
-            strut.Scale = new Vector3(1f, reach, 1f);
-            foot.Position = hip + Vector3.Down * reach;
-            strut.Visible = foot.Visible = gear.Extension > 0.05f;
-        }
+        int leg = 0;
+        foreach (var (at, b) in _craft.Structure.Working()) // (in the order its legs are in: StructureVessel.LandingGear)
+            if (_craft.Structure.TypeOf(b).Function == "gear" && gear != null && leg < gear.Count)
+                foreach (var (_, devices) in _chunks.Values)
+                    if (devices.Own.TryGetValue(at, out DeviceDraws.Moving drawn)) drawn.StandAt(new LegStand(gear.Reach(leg++), N.Vector3.UnitY));
 
         // Thrust as the ship feels it, in its own frame: each engine burns by its share.
         bool burning = !body.Asleep && _craft.Pin == null;

@@ -2,31 +2,31 @@ using System.Collections.Generic;
 using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.Structures;
 using Godot;
 using ShipHandling.Handling;
 
 namespace Slice.Vessels;
 
 /// <summary>
-/// A vessel's moving parts, drawn from what the physics did this tick: landing legs at their
-/// extension, and a flame from each thruster sized by how hard the handling model is using it
-/// (after the physics sandbox's gear view and flames). Presentation only.
+/// A vessel's moving parts, drawn from what the physics did this tick: its landing legs stood as far out as
+/// they are (the gear blocks' own pieces: <see cref="Structure.SetLeg"/>), and a flame from each thruster sized
+/// by how hard the handling model is using it (after the physics sandbox's flames). Presentation only.
 /// </summary>
 public partial class VesselFx : Node3D
 {
-    static readonly Color Flame = new("ffb347"), Strut = new("2b2d42"), Foot = new("f4a100");
-    static StandardMaterial3D _flame, _strut, _foot;
+    static readonly Color Flame = new("ffb347");
+    static StandardMaterial3D _flame;
 
     Vessel _vessel;
     readonly List<(MeshInstance3D flame, Vector3 nozzle, Vector3 exhaust, Vector3 push)> _flames = new();
-    readonly List<(MeshInstance3D strut, MeshInstance3D foot)> _legs = new();
-    /// <summary>The engines and legs those were made for.</summary>
+    /// <summary>The engines those were made for.</summary>
     List<(Vector3 at, Vector3 push)> _nozzles;
 
     /// <summary>Extra flame on every engine, 0..1 (the pod's retro burn on the way down).</summary>
     public float Burn;
 
-    /// <summary>Made for a vessel as it stands: again after an edit, only if its engines or its legs are not the same ones.</summary>
+    /// <summary>Made for a vessel as it stands: again after an edit, its flames only if its engines are not the same ones.</summary>
     public void Setup(Vessel vessel)
     {
         _vessel = vessel;
@@ -37,8 +37,7 @@ public partial class VesselFx : Node3D
             BlendMode = BaseMaterial3D.BlendModeEnum.Add, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
             RenderPriority = GalHack.Structures.Presentation.DamageFx.NearPriority,
         };
-        _strut ??= new StandardMaterial3D { AlbedoColor = Strut, Roughness = 0.5f, Metallic = 0.4f };
-        _foot ??= new StandardMaterial3D { AlbedoColor = Foot, Roughness = 0.7f };
+        ListLegs();
         if (vessel.Spec == null)
         {
             Clear();
@@ -55,7 +54,7 @@ public partial class VesselFx : Node3D
             for (int i = 0; i < 4; i++)
                 nozzles.Add((new Vector3((i % 2 == 0 ? min.X + 1 : max.X - 1) * cell, (min.Y - 0.5f) * cell, (i / 2 == 0 ? min.Z + 1 : max.Z - 1) * cell), Vector3.Up));
         }
-        if (_nozzles != null && nozzles.SequenceEqual(_nozzles) && vessel.Spec.LandingGear.Count == _legs.Count) return;
+        if (_nozzles != null && nozzles.SequenceEqual(_nozzles)) return;
         Clear();
         _nozzles = nozzles;
         foreach (var (position, facing) in nozzles)
@@ -72,14 +71,6 @@ public partial class VesselFx : Node3D
             AddChild(flame);
             _flames.Add((flame, position + exhaust * (cell * 0.5f), exhaust, push));
         }
-        for (int i = 0; i < vessel.Spec.LandingGear.Count; i++)
-        {
-            var strut = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.06f, Height = 1f }, MaterialOverride = _strut };
-            var foot = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.16f, BottomRadius = 0.22f, Height = 0.08f }, MaterialOverride = _foot };
-            AddChild(strut);
-            AddChild(foot);
-            _legs.Add((strut, foot));
-        }
         Refresh();
     }
 
@@ -87,7 +78,6 @@ public partial class VesselFx : Node3D
     {
         foreach (Node child in GetChildren()) child.QueueFree();
         _flames.Clear();
-        _legs.Clear();
         _nozzles = null;
     }
 
@@ -127,23 +117,75 @@ public partial class VesselFx : Node3D
             flame.Scale = new Vector3(1f, Mathf.Max(length, 0.01f), 1f);
             flame.Position = nozzle + exhaust * (length * 0.5f);
         }
+        Stand((float)GetPhysicsProcessDeltaTime());
+    }
 
+    /// <summary>One gear block: where its leg hangs, the leg it has, and how it stood when it was last set.</summary>
+    sealed class Leg
+    {
+        public Int3 At;
+        public LandingLeg Form;
+        public LegStand Was, Now = LegStand.Folded;
+        /// <summary>How long it has been all the way out, s, while it settles; past that it is at rest.</summary>
+        public float Out = Settle;
+        /// <summary>It has been set as it stands, at once: one that comes into the game standing doesn't unfold.</summary>
+        public bool Set;
+    }
+
+    readonly List<Leg> _legs = new();
+
+    /// <summary>How long big gear takes to settle at the end of its way out, and a shoe to turn as the ground does, most of the way, s.</summary>
+    const float Settle = 0.3f, Turning = 0.15f;
+
+    /// <summary>
+    /// Its gear blocks, in the order its legs are in (<see cref="PhysicsSandbox.Bridges.StructureVessel.LandingGear"/>), each as it stood if it was there before. One that lies on its side or its
+    /// back has no way to put a leg down: it is drawn folded.
+    /// </summary>
+    void ListLegs()
+    {
+        Structure s = _vessel.Structure;
+        var was = _legs.ToDictionary(l => l.At);
+        _legs.Clear();
+        if (_vessel.Spec != null)
+            foreach (var (at, b) in s.Working())
+                if (s.TypeOf(b) is { Function: "gear" } t)
+                    _legs.Add(was.Remove(at, out Leg leg) ? leg : new Leg { At = at, Form = Orientations.ToWorld(b.Rot, Dir.PosY) == Dir.PosY ? LandingLeg.Of(t.Size.X, t.Size.Z) : null });
+        foreach (Leg gone in was.Values) s.SetLeg(gone.At, null);
+    }
+
+    /// <summary>
+    /// Stands each leg as the physics has it: out as far as its foot is, its shoe turning to the ground's way. In the air it eases out and in, and big gear settles at the end of it
+    /// (owner, 21 Dec). A leg at rest is left alone.
+    /// </summary>
+    void Stand(float dt)
+    {
+        if (_legs.Count == 0) return;
         LandingGear gear = _vessel.Controller?.Gear;
         for (int i = 0; i < _legs.Count; i++)
         {
-            var (strut, foot) = _legs[i];
-            if (gear == null || i >= gear.Count)
+            Leg leg = _legs[i];
+            LegStand to = LegStand.Folded;
+            if (gear != null && i < gear.Count && leg.Form != null && gear.Extension > 0f)
             {
-                strut.Visible = foot.Visible = false;
-                continue;
+                float whole = gear.Leg(i).Length, eased = gear.Extension * gear.Extension * (3f - 2f * gear.Extension);
+                if (gear.Extension < 1f) leg.Out = 0f;
+                else if (leg.Out < Settle) leg.Out += dt;
+                float past = leg.Out < Settle && gear.Extension >= 1f ? leg.Form.Settles * Mathf.Sin(Mathf.Pi * leg.Out / Settle) : 0f;
+                float drop = gear.FootFound[i] ? System.Numerics.Vector3.Dot(_vessel.Body.InParentPoint(gear.Leg(i).Hip) - gear.FootGround[i], MathX.Up(_vessel.Body.InParentRotation)) : float.PositiveInfinity;
+                // (never further than what is under it)
+                float reach = Mathf.Clamp(drop, 0f, whole * eased + past);
+                System.Numerics.Vector3 up = gear.FootFound[i] ? System.Numerics.Vector3.Transform(gear.FootFacing[i], System.Numerics.Quaternion.Conjugate(_vessel.Body.InParentRotation)) : System.Numerics.Vector3.UnitY;
+                if (leg.Set && System.Numerics.Vector3.DistanceSquared(up, leg.Now.Up) > 1e-6f) up = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Lerp(leg.Now.Up, up, Mathf.Min(1f, dt / Turning)));
+                to = new(reach, up);
             }
-            GearLeg leg = gear.Leg(i);
-            float reach = Mathf.Max(0.05f, gear.Reach(i)); // the leg telescopes onto its own ground
-            Vector3 hip = leg.Hip.ToGodot();
-            strut.Position = hip + Vector3.Down * (reach * 0.5f);
-            strut.Scale = new Vector3(1f, reach, 1f);
-            foot.Position = hip + Vector3.Down * reach;
-            strut.Visible = foot.Visible = gear.Extension > 0.05f;
+            LegStand from = leg.Set ? leg.Now : to;
+            leg.Set = true;
+            if (Same(to, leg.Now) && Same(leg.Was, leg.Now)) continue;
+            (leg.Was, leg.Now) = (from, to);
+            _vessel.Structure.SetLeg(leg.At, (from, to));
         }
     }
+
+    /// <summary>As good as the same stand: a craft at rest stirs by less.</summary>
+    static bool Same(in LegStand a, in LegStand b) => Mathf.Abs(a.Out - b.Out) < 1e-4f && System.Numerics.Vector3.DistanceSquared(a.Up, b.Up) < 1e-7f;
 }

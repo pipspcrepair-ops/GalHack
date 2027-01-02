@@ -1104,7 +1104,7 @@ public static partial class Looks
 /// How a moving piece of a device moves: turning about an axis, sliding to and fro, a glow pulsing, aimed by its block (a
 /// turret's head yaws; its barrels pitch, then yaw with the head), or a door's leaf sliding into its frame.
 /// </summary>
-public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf, Lid }
+public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf, Lid, Leg }
 
 /// <summary>
 /// A piece's motion, in its block's box units: a spin about <see cref="Axis"/> through <see cref="Pivot"/> at <see cref="Rate"/>
@@ -1114,12 +1114,13 @@ public enum MotionKind : byte { Spin, Slide, Pulse, Yaw, Pitch, Leaf, Lid }
 /// <see cref="Phase"/> to its most <see cref="Rate"/>, radians, then the yaw; a spin or slide may ride an aimed piece
 /// (<see cref="Rides"/>), turned by the aim after its own motion; a leaf, slid by <see cref="Axis"/> when its door stands wide open,
 /// whatever is past the plane across that way through <see cref="Pivot"/> cut away; a lid, as far as it stands open, swung a quarter turn out
-/// about the block axis <see cref="Phase"/> names (<see cref="Lid"/>) through its hinge <see cref="Pivot"/>, then slid by <see cref="Axis"/>. The mesher hands it to the shader: nothing is remeshed as it moves.
+/// about the block axis <see cref="Phase"/> names (<see cref="Lid"/>) through its hinge <see cref="Pivot"/>, then slid by <see cref="Axis"/>; a landing leg's
+/// limb, which <see cref="Phase"/> names (<see cref="Limb"/>), turned about <see cref="Pivot"/> as its leg stands. The mesher hands it to the shader: nothing is remeshed as it moves.
 /// </summary>
 public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3 Axis, float Rate, float Phase)
 {
     /// <summary>Moved by its own block's state (its spin, its aim, how far open it stands), not the shared clock: drawn as an instance of its block's own.</summary>
-    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch or MotionKind.Leaf or MotionKind.Lid || Rides != null;
+    public bool Own => Spool != null || Kind is MotionKind.Yaw or MotionKind.Pitch or MotionKind.Leaf or MotionKind.Lid or MotionKind.Leg || Rides != null;
 
     /// <summary>The aimed piece it rides, <see cref="MotionKind.Yaw"/> (the head) or <see cref="MotionKind.Pitch"/> (the barrels), if any: a minigun's rotary spins on its barrels.</summary>
     public MotionKind? Rides { get; init; }
@@ -1145,6 +1146,9 @@ public readonly record struct PartMotion(MotionKind Kind, Vector3 Pivot, Vector3
     /// the box's six axes, kept as its index (+x, -x, +y, -y, +z, -z) in place of a phase.
     /// </summary>
     public static PartMotion Lid(Vector3 hinge, Vector3 up, Vector3 slide) => new(MotionKind.Lid, hinge, slide, 0f, AxisIndex(up));
+
+    /// <summary>A landing leg's limb, drawn folded: it turns about <paramref name="pivot"/>, which the thigh carries at <paramref name="arm"/> from the hip (nought: it doesn't), as far as its leg stands out (<see cref="LandingLeg"/>).</summary>
+    public static PartMotion Leg(Limb limb, Vector3 pivot, Vector3 arm) => new(MotionKind.Leg, pivot, arm, 0f, (int)limb);
 
     /// <summary>The nearest of a box's six axes to a direction, as its index: +x, -x, +y, -y, +z, -z.</summary>
     public static int AxisIndex(Vector3 v)
