@@ -113,11 +113,18 @@ public static class Fade
             mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, speck);
             mesh.SurfaceSetMaterial(0, m);
             var shown = new MeshInstance3D { Mesh = mesh }; // casting too: the shadows' passes have pipelines of their own
-            on.AddChild(shown);
+            Show(on, shown);
             SetOne(shown, 0f, 1f);
             _own.Remove(shown.GetInstanceId());
-            on.GetTree().CreateTimer(1.0).Timeout += shown.QueueFree;
         }
+    }
+
+    /// <summary>Something put there for a second and then freed, while loading: the graphics card's programs for a look are built the first time it is drawn, so they are built then and never in play.</summary>
+    /// <param name="keep">Kept there after that, unseen and still. The engine builds programs again, for all that is in the world, when something new is first in it (a kind of light, or of shadow): what was gone by then has none.</param>
+    public static void Show(Node on, Node3D look, bool keep = false)
+    {
+        on.AddChild(look);
+        on.GetTree().CreateTimer(1.0).Timeout += keep ? () => (look.Visible, look.ProcessMode) = (false, Node.ProcessModeEnum.Disabled) : look.QueueFree;
     }
 
     /// <summary>The pattern copy of a material, made once; null where it can't be made.</summary>
