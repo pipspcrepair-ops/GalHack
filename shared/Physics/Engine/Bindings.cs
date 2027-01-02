@@ -250,6 +250,7 @@ public sealed class HullBinding : BodyBinding
         _contacts.Clear();
         _seen.Clear();
         b.OnFloor = false;
+        b.Between?.Clear();
 
         // Always move at least once, even standing still: that is what pushes a hull back out
         // if turning swung it into a rock.
@@ -309,9 +310,13 @@ public sealed class HullBinding : BodyBinding
                     Body other = host.Touched(under);
                     _contacts.Add(new Contact(_rest.GetPosition().ToNumerics(), _rest.GetNormal().ToNumerics(), other,
                         other != null ? Surface.Body : GodotQuery.SurfaceOf(under)));
+                    if (other is { Motion: Motion.Free }) Off(_contacts[0]); // (as for one the sweep met: the blow between two is reckoned from there. Left in, it was taken off twice, and she read twice the speed)
                 }
             }
         }
+        for (int k = 0; k < _contacts.Count; k++)
+            if (_contacts[k] is { Other: { Motion: Motion.Free, Kind: not (BodyKind.Player or BodyKind.Creature) } loose } on && host.BindingOf(loose) is FreeBinding lies
+                && lies.Held(host, Riding.DirectionToLocal(loose.Frame, Riding.DirectionToWorld(b.Frame, -on.Normal)).ToGodot(), Hull.GetRid(), out Body behind)) _contacts[k] = on with { Borne = true, Behind = behind };
         b.InParentPosition = Hull.GlobalPosition.ToNumerics();
         b.InParentVelocity = host.World.ResolveContacts(b, _contacts, before.ToNumerics(), velocity.ToNumerics());
         if (Lies(host, b, before * dt)) (b.OnFloor, b.InParentVelocity) = (true, N.Vector3.Zero);
@@ -332,11 +337,11 @@ public sealed class HullBinding : BodyBinding
     /// <summary>
     /// Whether it lies there, borne by all it touches between them, whatever the slope of each: its weight has asked it down for some ticks, nobody asks for thrust, and it has gone nowhere (no further than the
     /// margin it is held off by: between two sides it shakes that much). In a cleft no side is a floor; and at a hair over the margin a tick the sweep holds a hull off even flat ground without a word (a ship
-    /// that sank at just that lay on the bed for good, at 1.2 m/s). Only on what is the world's own or fixed to it: what lies on another craft goes by <see cref="PhysicsWorld.CanHold"/>.
+    /// that sank at just that lay on the bed for good, at 1.2 m/s). Only on what is the world's own or fixed to it, or loose and lying still itself: what lies on another craft goes by
+    /// <see cref="PhysicsWorld.CanHold"/>, and nobody alive bears one.
     /// </summary>
     bool Lies(PhysicsHost host, Body b, Vector3 asked)
     {
-        b.Between?.Clear();
         N.Vector3 pull = host.World.GravityAt(b);
         Vector3 at = Hull.GlobalPosition;
         if (pull.LengthSquared() < 0.01f || at.DistanceSquaredTo(_stayed) > Hull.SafeMargin * Hull.SafeMargin)
@@ -356,13 +361,17 @@ public sealed class HullBinding : BodyBinding
         for (int k = 0; k < _rest.GetCollisionCount(); k++)
         {
             Vector3 there = _rest.GetPosition(k);
-            if (host.Touched(_rest.GetCollider(k)) is { } on && (on.Motion != Motion.Fixed || on.Frame != null))
+            Body on = host.Touched(_rest.GetCollider(k));
+            if (on != null && (on.Motion != Motion.Fixed || on.Frame != null))
             {
-                if (host.World.IsWithin(on, b, b.OutOfParent(there.ToNumerics()))) continue;
-                b.Between.Clear();
-                return false;
+                if (on.Kind is BodyKind.Player or BodyKind.Creature || host.World.IsWithin(on, b, b.OutOfParent(there.ToNumerics()))) continue;
+                if (on.Motion != Motion.Free || !PhysicsWorld.LiesStill(on, b, there.ToNumerics()))
+                {
+                    b.Between.Clear();
+                    return false;
+                }
             }
-            b.Between.Add(there.ToNumerics());
+            b.Between.Add((on, there.ToNumerics()));
         }
         return b.Between.Count > 0;
     }
@@ -961,6 +970,40 @@ public sealed class FreeBinding : BodyBinding
             b.InParentBlow += push;
         }
     }
+
+    PhysicsTestMotionParameters3D _press;
+    PhysicsTestMotionResult3D _pressed;
+
+    /// <summary>
+    /// Whether it can give no way to what pushes it <paramref name="way"/> (a unit vector, in the space it is in): right behind it is the ground, a structure that isn't loose, or another loose one that
+    /// can't either; <paramref name="holds"/> is what holds them all in the end (null: the ground). What it would only slide along holds nothing.
+    /// </summary>
+    internal bool Held(PhysicsHost host, Vector3 way, Rid by, out Body holds, int behind = 0)
+    {
+        holds = null;
+        _press ??= new() { Margin = 0.01f, MaxCollisions = 8, RecoveryAsCollision = true };
+        _pressed ??= new();
+        _press.From = Rigid.GlobalTransform;
+        _press.Motion = way * Give;
+        _press.ExcludeBodies = new() { by };
+        if (!PhysicsServer3D.BodyTestMotion(Rigid.GetRid(), _press, _pressed)) return false;
+        for (int k = 0; k < _pressed.GetCollisionCount(); k++)
+        {
+            GodotObject collider = _pressed.GetCollider(k);
+            if (_pressed.GetCollisionNormal(k).Dot(way) > -0.5f || collider == null && _pressed.GetColliderId(k) != 0) continue; // (freed this very tick)
+            Body on = host.Touched(collider);
+            if (on == null || PhysicsWorld.IsStructure(on) && on.Motion != Motion.Free)
+            {
+                holds = on;
+                return true;
+            }
+            if (on.Motion == Motion.Free && on.Kind is not (BodyKind.Player or BodyKind.Creature) && behind < 4 && host.BindingOf(on) is FreeBinding next && next.Held(host, way, Rigid.GetRid(), out holds, behind + 1)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>How far a loose thing has to have to go before it gives way, m.</summary>
+    const float Give = 0.03f;
 
     /// <summary>How long nothing has borne it up, s: a bounce doesn't take it from what it lies on.</summary>
     float _clear;

@@ -681,7 +681,15 @@ public sealed class PhysicsWorld
             Contact c = contacts[i];
             if (c.Other != null && c.Other != body)
             {
-                if (Vector3.Dot(c.Normal, up) > 0.6f && !IsWithin(c.Other, body, c.Point)) body.Underfoot = c.Other; // resting on it (a vessel on a deck)
+                if (Vector3.Dot(c.Normal, up) > 0.6f && !IsWithin(c.Other, body, c.Point))
+                {
+                    body.Underfoot = c.Other; // resting on it (a vessel on a deck)
+                    if (c.Borne && LiesStill(c.Other, body, c.Point)) // loose, and as good as what it lies on
+                    {
+                        body.OnFloor = true;
+                        (body.Between ??= new()).Add((c.Other, c.Point));
+                    }
+                }
                 velocity = Ram(body, c.Other, c, before, velocity);
                 continue;
             }
@@ -699,6 +707,13 @@ public sealed class PhysicsWorld
         if (hardest >= 0) velocity = HitFixed(body, contacts[hardest], before, velocity);
         return velocity;
     }
+
+    /// <summary>
+    /// Whether something loose lies still where a craft touches it, so that it bears it: slower than 0.3 m/s there, and in its middle too. (The end of a post that goes over stands still for a moment while the
+    /// rest of it goes on: a ship landed on one that whirled under it.)
+    /// </summary>
+    internal static bool LiesStill(Body loose, Body body, Vector3 at) =>
+        Going(loose, body, at).LengthSquared() < 0.3f * 0.3f && Going(loose, body, body.IntoParent(loose.WorldCenterOfMass)).LengthSquared() < 0.3f * 0.3f;
 
     readonly HashSet<int> _gave = new();
     readonly List<(int Contact, FloraTree Tree)> _trees = new();
@@ -881,16 +896,28 @@ public sealed class PhysicsWorld
         float m = body.Mass, mo = leans ? float.PositiveInfinity : MassOf(other);
         float mu = Impacts.ReducedMass(m, mo);
         float impulse = (1f + Rules.Contacts.Restitution) * mu * closing;
+        float damage = Impacts.Damage(mu, closing, Rules.Contacts, body.Kind), hurts = Impacts.Damage(mu, closing, Rules.Contacts, other.Kind);
 
         // The slide already took out how fast this body closed on the other; put back the exchange instead. (Aboard, how it goes is told past the other, which goes too.)
-        velocity += c.Normal * (impulse / m - closing + (aboard ? impulse / mo : 0f));
+        float back = impulse / m - closing + (aboard ? impulse / mo : 0f);
+        if (c.Borne)
+        {
+            // Something loose that can give no way: it comes down on what is behind that, as on the ground, once. (Left the share of its speed such a light thing couldn't take from it, a ship lying still on a
+            // piece of its own read as falling for good.) It goes down with the piece where that gives way all the same; where the piece springs up at it, only what the piece itself weighs pushes it up. (Taken
+            // for the floor's, the speed of a half-tonne post that sprang off the ground threw a ship of 67 t up at 7 m/s.) The piece takes the blow one of its own weight takes.
+            float came = Vector3.Dot(before, c.Normal), goes = came + closing;
+            float floor = MathF.Min(goes, Vector3.Dot(Going(c.Behind, body, c.Point), c.Normal)), into = MathF.Max(0f, floor - came), own = goes - came - into;
+            back = (into > 0.5f ? into * Rules.Contacts.Restitution : 0f) + own * (impulse / m / closing - 1f);
+            damage = MathF.Max(damage, Impacts.Damage(m, into, Rules.Contacts, body.Kind));
+            leans = closing <= Rules.Contacts.EventSpeed;
+        }
+        velocity += c.Normal * back;
         if (leans) return velocity;
         Shove(body, other, -c.Normal * impulse);
 
-        float damage = Impacts.Damage(mu, closing, Rules.Contacts, body.Kind);
         var (point, normal) = InWorld(body, c.Point, c.Normal);
         Hurt(body, damage, point, normal);
-        Hurt(other, Impacts.Damage(mu, closing, Rules.Contacts, other.Kind), point, -normal);
+        Hurt(other, hurts, point, -normal);
         (body.Controller as IContactListener)?.OnContact(this, body, c, closing);
         if (closing > Rules.Contacts.EventSpeed)
             Impact?.Invoke(new ImpactInfo(body, other, point, normal, closing, damage, Surface.Body, 0f));
@@ -917,7 +944,7 @@ public sealed class PhysicsWorld
     {
         if (other == body.Frame) return Vector3.Zero;
         if (other != null && other.Frame == body.Frame) return other.InParentPointVelocity(at);
-        if (body.Frame == null) return other.WorldPointVelocity(at);
+        if (body.Frame == null) return other?.WorldPointVelocity(at) ?? Vector3.Zero;
         Vector3 there = body.Frame.WorldPoint(at);
         return Riding.DirectionToLocal(body.Frame, (other?.WorldPointVelocity(there) ?? Vector3.Zero) - body.Frame.WorldPointVelocity(there));
     }
