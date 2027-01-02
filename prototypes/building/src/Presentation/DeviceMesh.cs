@@ -94,12 +94,26 @@ public sealed class DeviceDraws
         /// <summary>It is a lid: drawn open as well as shut.</summary>
         public bool Stays;
         public float Open;
+        /// <summary>It is a landing leg, and how it is drawn standing. Null: it is none.</summary>
+        public LandingLeg Leg;
+        public LegStand Stand = LegStand.Folded;
+        /// <summary>The ways up its block and across it, in the structure's frame.</summary>
+        public Vector3 Up, Across;
         /// <summary>It is a turret shown holding its fire.</summary>
         public bool Holds;
         /// <summary>The clock its pieces were last turned to.</summary>
         public double Clock;
 
         public void Set(string parameter, float value) { foreach (GeometryInstance3D n in Nodes) n.SetInstanceShaderParameter(parameter, value); }
+
+        /// <summary>Draws its leg this far out, its shoe on ground that faces so. At rest there is nothing to do, and nothing is done.</summary>
+        public void StandAt(in LegStand to)
+        {
+            if (to == Stand) return;
+            Stand = to;
+            LegPose pose = Leg.At(to.Out, new(MeshBuffers.ToGodot(to.Up).Dot(Across), MeshBuffers.ToGodot(to.Up).Dot(Up), MeshBuffers.ToGodot(to.Up).Dot(Across.Cross(Up))));
+            foreach (GeometryInstance3D n in Nodes) BlockMaterials.SetLeg(n, pose);
+        }
     }
 
     /// <summary>A display of a device, a drawing of its own as it has figures of its own (<see cref="DisplayArt"/>).</summary>
@@ -208,6 +222,16 @@ public sealed class DeviceDraws
             glass?.Show(this, name + "Glass", BlockMaterials.Glass);
             var moving = new Moving { Leaf = own.Leaf, Stays = own.Stays, Nodes = new[] { solid, glass }.Where(p => p != null).Select(p => (GeometryInstance3D)p.Node).ToArray() };
             foreach (GeometryInstance3D n in moving.Nodes) BlockMaterials.SetAim(n, own.Aim);
+            if (own.Leg is { } leg && own.Aim is var (_, up, across))
+            {
+                (moving.Leg, moving.Up, moving.Across) = (leg, up, across);
+                foreach (GeometryInstance3D n in moving.Nodes)
+                {
+                    BlockMaterials.SetLeg(n, default);
+                    Aabb folded = n.GetAabb(); // (it is seen as far as it can reach, out of its block)
+                    n.CustomAabb = folded.Merge(folded with { Position = folded.Position - up * (leg.Reach + leg.Settles) });
+                }
+            }
             _own[at] = moving;
         }
         foreach (var (at, panes) in _shown)

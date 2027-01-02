@@ -28,7 +28,7 @@ public partial class BuildTest
         capacitor-t4/a 28500   container-t2/a 8800   container-t4/a 7400   door-plain-1x2x1/c 6300   door-plain-2x2x1/a 5400   door-plain-2x2x1/c 5400
         door-plain-3x3x1/a 9100   door-plain-3x3x1/b 9300   door-plain-3x3x1/c 7000   door-plain-4x4x1/a 17600   door-plain-4x4x1/b 12000   door-plain-4x4x1/c 10100
         door-plain-4x4x1/d 6700   door-plain-5x5x1/a 25000   door-plain-5x5x1/b 23100   door-plain-5x5x1/c 12100   door-plain-5x5x1/d 9300   gyro-t2/a 9400
-        gyro-t3/a 11500   gear-long/a 5400   drill-t1/a 5500   mining-laser-t2/a 5400   harvester-t1/a 8100   harvester-t2/a 9900
+        gyro-t3/a 11500   drill-t1/a 5500   mining-laser-t2/a 5400   harvester-t1/a 8100   harvester-t2/a 9900
         harvester-t3/a 30900   warp-drive-t1/a 13600   scanner-t3/a 7500   comms-t3/a 6400   shield-t1/a 6600   shield-t2/a 16400   shield-t3/a 9600
         life-support-t3/a 5500   healing-booth/a 18400   healing-booth/b 12500   healing-booth/c 13300   teleporter/a 7000   portable-fabricator/a 17900
         fabricator-t1/a 23300   fabricator-t2/a 19900   fabricator-t3/a 34900   decon/a 6100

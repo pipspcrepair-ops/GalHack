@@ -1,48 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using GalHack.Physics;
 using GalHack.Physics.Engine;
+using GalHack.Structures;
 using Godot;
+using N = System.Numerics;
 
 namespace PhysicsSandbox.World;
 
-/// <summary>Draws a vessel's landing legs at their current extension: a strut and a foot per leg. Presentation only.</summary>
+/// <summary>Draws a vessel's landing legs as far out as they are: the gear blocks' own limbs (<see cref="LandingLeg"/>), in the sandbox's plain colours. Presentation only.</summary>
 public partial class GearView : Node3D
 {
+    static readonly StandardMaterial3D Plain = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.6f, Metallic = 0.2f };
+
     Ship _ship;
-    MeshInstance3D[] _struts, _feet;
+    readonly List<(LandingLeg Form, Mat3 Turn, (Limb Limb, MeshInstance3D Node)[] Limbs)> _legs = new();
 
     public void Setup(Ship ship)
     {
         _ship = ship;
-        LandingGear gear = ship.Vessel?.Gear;
-        int n = gear?.Count ?? 0;
-        _struts = new MeshInstance3D[n];
-        _feet = new MeshInstance3D[n];
-        var dark = new StandardMaterial3D { AlbedoColor = Palette.Dark, Roughness = 0.5f, Metallic = 0.4f };
-        var pad = new StandardMaterial3D { AlbedoColor = Palette.Yellow, Roughness = 0.7f };
-        for (int i = 0; i < n; i++)
+        Structure s = ship.Structure;
+        foreach (var (_, b) in s.Working())
         {
-            _struts[i] = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.07f, Height = 1f }, MaterialOverride = dark };
-            _feet[i] = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.24f, Height = 0.08f }, MaterialOverride = pad };
-            AddChild(_struts[i]);
-            AddChild(_feet[i]);
+            BlockType t = s.LookOf(b);
+            if (t.Function != "gear") continue;
+            _legs.Add((LandingLeg.Of(t.Size.X, t.Size.Z), Orientations.Matrix(b.Rot), t.Detail.Where(p => p.Motion is { Kind: MotionKind.Leg }).GroupBy(p => (Limb)(int)p.Motion.Value.Phase).Select(g =>
+            {
+                var node = new MeshInstance3D { Mesh = Drawn(g, t.Size.ToVector3()) };
+                AddChild(node);
+                return (g.Key, node);
+            }).ToArray()));
         }
         Refresh();
+    }
+
+    /// <summary>A limb's faces, in its block's frame from the middle of its underside.</summary>
+    static Mesh Drawn(IEnumerable<Part> parts, N.Vector3 size)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        foreach (Part p in parts.SelectMany(p => p.Pieces ?? new List<Part> { p }))
+            foreach (Polygon q in p.Polygons)
+            {
+                Vector3[] at = q.Points.Select(v => ((v + new N.Vector3(0, 0.5f, 0)) * size).ToGodot()).ToArray();
+                tool.SetColor(Palette.Hex(p.Finish.Color.Value));
+                tool.SetNormal(N.Vector3.Normalize(q.Normal / size).ToGodot());
+                for (int i = 1; i + 1 < at.Length; i++) foreach (int k in new[] { 0, i + 1, i }) tool.AddVertex(at[k]); // (clockwise is the front)
+            }
+        tool.SetMaterial(Plain);
+        return tool.Commit();
     }
 
     public void Refresh()
     {
         LandingGear gear = _ship?.Vessel?.Gear;
         if (gear == null) return;
-        for (int i = 0; i < gear.Count; i++)
+        for (int i = 0; i < gear.Count && i < _legs.Count; i++)
         {
-            GearLeg leg = gear.Leg(i);
-            float reach = Mathf.Max(0.05f, gear.Reach(i)); // the leg telescopes onto its own ground
-            Vector3 hip = leg.Hip.ToGodot();
-            _struts[i].Position = hip + Vector3.Down * (reach * 0.5f);
-            _struts[i].Scale = new Vector3(1f, reach, 1f);
-            _feet[i].Position = hip + Vector3.Down * reach;
-            _feet[i].Visible = gear.Extension > 0.05f;
-            _struts[i].Visible = gear.Extension > 0.05f;
+            var (form, turn, limbs) = _legs[i];
+            Basis block = new(turn.Apply(N.Vector3.UnitX).ToGodot(), turn.Apply(N.Vector3.UnitY).ToGodot(), turn.Apply(N.Vector3.UnitZ).ToGodot());
+            LegPose pose = form.At(gear.Reach(i), N.Vector3.UnitY);
+            foreach (var (limb, node) in limbs)
+            {
+                Vector3 At(N.Vector3 v) => form.Moved(limb, v, pose).ToGodot();
+                Vector3 o = At(default);
+                node.Transform = new Transform3D(block, gear.Leg(i).Hip.ToGodot()) * new Transform3D(new Basis(At(N.Vector3.UnitX) - o, At(N.Vector3.UnitY) - o, At(N.Vector3.UnitZ) - o), o);
+            }
         }
     }
 }
