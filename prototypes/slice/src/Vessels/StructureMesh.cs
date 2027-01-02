@@ -146,6 +146,7 @@ public partial class StructureMesh : Node3D
         if (_warming.Count > 0) Settle();
         Spin((float)delta);
         Slide();
+        Stand();
         long start = Stopwatch.GetTimestamp();
         int rebuilt = Rebuilt, queued = _waiting.Count;
         if (_turned < 1f) _opaque.SetShaderParameter("dark_turn", _turned = Turned(_turned, delta));
@@ -429,6 +430,15 @@ public partial class StructureMesh : Node3D
         }
     }
 
+    /// <summary>Each landing leg drawn as it stands between the last two ticks.</summary>
+    void Stand()
+    {
+        if (_own.Count == 0) return;
+        float between = (float)Engine.GetPhysicsInterpolationFraction();
+        foreach (var (anchor, part) in _own)
+            if (part.Leg != null) part.StandAt(Structure.LegAt(anchor, between));
+    }
+
     /// <summary>Turns each spinning part's pieces by its clock (the vessel's power tick runs the spin) and each turret's by its aim, and sounds the whirrs.</summary>
     void Spin(float dt)
     {
@@ -437,7 +447,7 @@ public partial class StructureMesh : Node3D
         float cell = Structure.Grid.CellSize;
         foreach (var (anchor, part) in _own)
         {
-            if (part.Leaf) continue;
+            if (part.Leaf || part.Leg != null) continue;
             if (Structure.AimOf(anchor) is var (yaw, pitch))
             {
                 part.Set("aim_yaw", yaw);

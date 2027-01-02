@@ -372,6 +372,21 @@ float scratches(vec2 f, float seed) {
     /// <summary>A lid (<see cref="MotionKind.Lid"/>) has minus this for its rate, past a leaf's.</summary>
     public const float LidMark = 3 * LeafMark;
 
+    /// <summary>A landing leg's limb (<see cref="MotionKind.Leg"/>) has minus this for its rate, and which limb it is with it, past a lid's.</summary>
+    public const float LegMark = 10 * LeafMark;
+
+    /// <summary>
+    /// How a landing leg's own instance stands. A gear never aims or spins, so its leg is told by what those use: the thigh's, the shin's and the ram's turns
+    /// as aim_pivot, the shoe's two as aim_yaw and aim_pitch, how far its ankle is down as spool_clock; aim_axis and pitch_axis are the ways up and across it.
+    /// </summary>
+    public static void SetLeg(GeometryInstance3D g, in LegPose at)
+    {
+        g.SetInstanceShaderParameter("aim_pivot", new Vector3(at.Thigh, at.Shin, at.Ram));
+        g.SetInstanceShaderParameter("aim_yaw", at.Along);
+        g.SetInstanceShaderParameter("aim_pitch", at.Aside);
+        g.SetInstanceShaderParameter("spool_clock", at.Down);
+    }
+
     /// <summary>An aimed block's own instance (<see cref="MeshBuffers.Aim"/>): the pivot and axes its aim turns its pieces about.</summary>
     public static void SetAim(GeometryInstance3D g, (Vector3, Vector3, Vector3)? aim)
     {
@@ -508,6 +523,23 @@ vec3 turn_about(vec3 p, vec3 k, float a) {
     return p * c + cross(k, p) * s + k * dot(k, p) * (1.0 - c);
 }
 
+// A landing leg's limb, from where it lies folded, as its leg stands (SetLeg; LandingLeg.Moved is the same): turned about its pivot, which the thigh
+// carries at arm from the hip, all about the way across the leg; the shoe, and the hub it hangs by, come straight down with the ankle. 0 the thigh, 1 the
+// shin, 2 and 3 the ram's barrel and rod, 4 the ankle's hub, 5 the shoe, turned to its side as well.
+const float LEG_MARK = " + LegMark.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + @";
+void stand_leg(inout vec3 p, inout vec3 n, vec3 pivot, vec3 arm, int limb) {
+    vec3 to = turn_about(arm, pitch_axis, aim_pivot.x) - arm, q = p - pivot;
+    if (limb == 5) {
+        vec3 along = cross(pitch_axis, aim_axis);
+        q = turn_about(q, along, aim_pitch);
+        n = turn_about(n, along, aim_pitch);
+    }
+    if (limb > 3) to -= aim_axis * spool_clock;
+    float a = limb == 0 ? aim_pivot.x : limb == 1 ? aim_pivot.y : limb < 4 ? aim_pivot.z : aim_yaw;
+    p = pivot + to + turn_about(q, pitch_axis, a);
+    n = turn_about(n, pitch_axis, a);
+}
+
 void vertex() {
     v_paint = UV2;
     v_local = VERTEX;
@@ -525,7 +557,13 @@ void vertex() {
     // then aimed by its block: pitched about the barrels' axis (twice past), then yawed about the block's up.
     float rate = CUSTOM1.w, clock = TIME;
     v_leaf = rate < -LEAF_MARK * 0.5 ? 1.0 : 0.0;
-    if (rate < -LID_MARK * 0.5) {
+    if (rate < -LEG_MARK * 0.5) {
+        v_leaf = 0.0;
+        stand_leg(VERTEX, NORMAL, CUSTOM1.xyz, CUSTOM2.xyz, int(-rate - LEG_MARK + 0.5));
+        v_dark_at = VERTEX + NORMAL * dark_cell * 0.5; // (it stands out of its block: lit as where it is)
+        v_dark_n = NORMAL;
+        rate = 0.0;
+    } else if (rate < -LID_MARK * 0.5) {
         swing_lid(VERTEX, NORMAL, CUSTOM1.xyz, CUSTOM2);
         rate = 0.0;
     } else if (v_leaf > 0.5) {

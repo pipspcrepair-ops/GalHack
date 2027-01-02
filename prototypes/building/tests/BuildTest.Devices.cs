@@ -25,6 +25,7 @@ public partial class BuildTest
         Run("Core and machines (with the vessel and items parts): inside the box, nothing laid on anything",
             () => TestDeviceForms(Looks(AllDevices.Where(t => t.IsCore || t.Function is "constructor" or "deconstructor" or "factory"))));
         Run("Skins", TestSkins);
+        Run("Landing legs", TestLegs);
         Run("Displays and bays on the front only", TestDisplayFaces);
         Run("Nothing floats: every detail piece touches its block", TestDetailTouches);
         Run("Blocks flush on every face of a core and a fabricator: no gap, nothing through", TestFlush);
