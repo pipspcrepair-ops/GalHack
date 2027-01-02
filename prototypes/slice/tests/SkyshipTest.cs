@@ -279,6 +279,17 @@ public partial class SkyshipTest : Node
         SkyPhase first = ship.Phase;
         float firstOff = Off(), firstUp = v.AboveGround, stride = 0f;
         PlanetSurface.Poi.PoiSite home = ship.Bound ?? ship.At;
+        // What standing it up takes is worked out before it comes, and its blocks are drawn over the frames after: its stand-in is there till they all are.
+        var (comingMs, comingWhat) = (sky.WorstMs, sky.WorstWhat);
+        int until = 0, half = 0, unseen = 0;
+        for (; until < 600 && v.View.Waiting > 0; until++)
+        {
+            if (v.View.Visible) half++;
+            if (v.Drawn.GetNodeOrNull<StandIn>("StandIn") is not { Visible: true }) unseen++;
+            yield return 0;
+        }
+        Check(v.View.Waiting == 0 && half == 0 && unseen == 0, $"it is never seen half drawn: its stand-in there till its {s.BlockCount} blocks all are ({until} ticks, {half} of them with some of its blocks seen and {unseen} with nothing)");
+        Check(comingMs < 16.7 / 2, $"no tick of its coming in takes half a frame (the main thread's own time in it): {comingMs:F2} ms at worst ({comingWhat})");
         int overlaps = 0, looked = 0, landedClear = 0, stood = 0, came = 0, wraps = _game.Zone.Wraps;
         var illStood = new List<string>();
         var illFelled = new List<string>();
