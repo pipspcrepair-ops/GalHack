@@ -32,8 +32,8 @@ public partial class CraftLegsTest : FocusScene
 {
     protected override double WatchdogMinutes => 40;
 
-    /// <summary>How far a leg may be out past its ground or short of it, how far a craft left alone may stir, how much a craft on its legs may keep the longest of them folded, and how far its foot is drawn under its leg's end, m.</summary>
-    const float Off = 0.03f, Stirs = 0.01f, Folds = 0.05f, Sole = 0.04f;
+    /// <summary>How far a leg may be out past its ground or short of it, how far a craft left alone may stir, and how much a craft on its legs may keep the longest of them folded, m.</summary>
+    const float Off = 0.03f, Stirs = 0.01f, Folds = 0.05f;
 
     Game.Game _game;
     SurfaceZone Zone => _game.Zone;
@@ -72,8 +72,8 @@ public partial class CraftLegsTest : FocusScene
 
     // ---- Its feet -------------------------------------------------------------------------------------------
 
-    /// <summary>One foot: how far its leg is out, how long it is, how far under its hip the ground there is now (null: nothing solid), and how far its drawn sole is over the ground's face, as it is solid or will be, m.</summary>
-    readonly record struct Foot(float Out, float Length, float? Ground, float Sole)
+    /// <summary>One foot: how far its leg is out, how long it is, how far under its hip the ground there is now (null: nothing solid), how far its drawn sole is over the ground's face, as it is solid or will be, and how far out its leg is drawn, m.</summary>
+    readonly record struct Foot(float Out, float Length, float? Ground, float Sole, float Drawn)
     {
         /// <summary>How far its leg is out past its solid ground, m: over nothing, into the ground; under, short of it. Not past what it can reach.</summary>
         public float Wrong => Ground is { } g ? Out - Math.Clamp(g, 0f, Length) : 0f;
@@ -88,15 +88,17 @@ public partial class CraftLegsTest : FocusScene
     {
         var feet = new List<Foot>();
         if (v.Controller?.Gear is not { } gear) return feet;
+        Int3[] blocks = v.Structure.Working().Where(d => v.Structure.TypeOf(d.block).Function == "gear").Select(d => d.pos).ToArray();
         for (int i = 0; i < gear.Count; i++)
         {
             GearLeg leg = gear.Leg(i);
-            N3 hip = v.Body.WorldPoint(leg.Hip), sole = v.Body.WorldPoint(leg.Hip - N3.UnitY * MathF.Max(0.05f, gear.Reach(i))) - N3.UnitY * Sole;
+            float drawn = v.Structure.LegAt(blocks[i]).Out;
+            N3 hip = v.Body.WorldPoint(leg.Hip), sole = v.Body.WorldPoint(leg.Hip - N3.UnitY * drawn);
             N3? on = Footing(v, hip + N3.UnitY * 0.5f, hip - N3.UnitY * 30f);
             // (On steep broken ground its face lies up to 15 cm under the height the plan gives for the point: Grounds.Top.)
             Vector3 near = new(1f, 6f, 1f);
             float face = on?.Y ?? new GroundFaces(Zone, hip.ToGodot() - near, hip.ToGodot() + near).At(hip.X, hip.Z).Where(y => y < hip.Y + 0.5f).DefaultIfEmpty(float.NaN).Max();
-            feet.Add(new(gear.Reach(i), leg.Length, hip.Y - on?.Y, sole.Y - face));
+            feet.Add(new(gear.Reach(i), leg.Length, hip.Y - on?.Y, sole.Y - face, drawn));
         }
         return feet;
     }
@@ -239,6 +241,7 @@ public partial class CraftLegsTest : FocusScene
         float wrong = after.Select(f => MathF.Abs(f.Wrong)).DefaultIfEmpty(float.NaN).Max();
         Check(!solid && after.Count > 0 && after.All(f => f.Ground != null) && wrong < Off,
             $"a craft that came to rest with nobody near has every foot on its own ground once somebody walks up: {what}{(solid ? " (SET-UP MISS: solid as it landed)" : "")}, its legs out by up to {wrong * 100f:F0} cm too much or too little; before: {Said(before)}; after: {Said(after)}");
+        Check(after.All(f => MathF.Abs(f.Drawn - f.Out) < 0.005f), $"and every leg is drawn as far out as it is: {what}, {Drawn(after)}");
         Check(most < Stirs + 0.02f && !woke, $"and it stands where it stood: {what}, moved {most * 100f:F1} cm at the most, {(woke ? "woke" : "never woke")}");
     }
 
@@ -279,7 +282,10 @@ public partial class CraftLegsTest : FocusScene
             $"a craft that came down hard stands on its legs once it is at rest ({down.Count} drops, {roomy} of them with room to squat by {Squats * 100f:F0} cm or more{(roomy < 5 ? ", a SET-UP MISS" : "")}, risen by {down.Min(d => d.Rose):F2} to {down.Max(d => d.Rose):F2} m{string.Concat(squat.Select(d => $"; {d.What}: {(d.Landed ? "" : "not at rest, ")}its legs still folded by {Folded(d.Feet):F2} m at the least, its hull {d.Belly:F2} m off the ground"))})");
         float wrong = down.SelectMany(d => d.Feet).Where(f => f.Ground < f.Length).Select(f => MathF.Abs(f.Wrong)).DefaultIfEmpty(float.NaN).Max();
         Check(wrong < Off, $"and every foot of it that reaches its ground is on it ({down.Count} drops, a leg out by up to {wrong * 100f:F1} cm too much or too little)");
+        Check(down.All(d => d.Feet.All(f => MathF.Abs(f.Drawn - f.Out) < 0.005f)), $"and every leg is drawn as far out as it is ({Drawn(down.SelectMany(d => d.Feet))})");
     }
+
+    static string Drawn(IEnumerable<Foot> feet) => $"{feet.Select(f => MathF.Abs(f.Drawn - f.Out)).DefaultIfEmpty(0f).Max() * 1000f:F0} mm out at the most";
 
     Structure Copy(Structure s) => Blueprint.Load(Blueprint.Save(s), s.Catalogue, out _);
 

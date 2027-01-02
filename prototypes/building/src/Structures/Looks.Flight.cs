@@ -5,8 +5,8 @@ using System.Numerics;
 namespace GalHack.Structures;
 
 /// <summary>
-/// What turns, lifts and sets a craft down: gyros and hover plates, one look per tier (owner, 17 Dec), and the landing gear, its three
-/// sizes one look. Each told from any side (<see cref="Sheet.Face"/>); T1's gyro, T2's hover plate and the gear as on the owner's approved sheets.
+/// What turns, lifts and sets a craft down: gyros and hover plates, one look per tier (owner, 17 Dec); the landing gear is in Looks.Gear.cs.
+/// Each told from any side (<see cref="Sheet.Face"/>); T1's gyro and T2's hover plate as on the owner's approved sheets.
 /// </summary>
 public static partial class Looks
 {
@@ -185,28 +185,5 @@ public static partial class Looks
         Sheet.Rec valves = s.On("+x", "three valve wheels").Cut(0.4f, 0.07f, 2.6f, 0.48f, 0.1f);
         foreach (float u in new[] { 0.75f, 1.5f, 2.25f }) valves.Ring(u, 0.275f, 0.1f, 0.15f, 0.08f, ORN).Spokes(u, 0.275f, 0, 0.11f, 3, 0.035f, 0.035f, 0.055f, MathF.PI / 2, LT).Disc(u, 0.275f, 0.035f, 0.07f, LT);
         foreach (float x in jets) { s.Box(x - 0.17f, 0, 0.3f, x + 0.17f, 0.1f, 2.7f, ORN, true); s.Box(x - 0.27f, 0.1f, 0.2f, x + 0.27f, PlateFoot, 2.8f, DK); }
-    }
-
-    // ==================================================================== landing gear
-    /// <summary>Landing gear, drawn at its own size: a cleated skid on the ground, struts up to a plate that fills the top (mount) face, their heads bolted in it.</summary>
-    static void Gear(Sheet s, float W, float H, float D)
-    {
-        float[] across = W < 1.5f ? new[] { 0.5f } : new[] { 0.5f, 1.5f }, along = D < 3 ? new[] { 0.5f, 1.5f } : new[] { 0.6f, 2.0f, 3.4f };
-        foreach (float cx in across)
-        {
-            s.Box(cx - 0.3f, 0, 0.1f, cx + 0.3f, 0.2f, D - 0.1f, DK); s.Rect("+x", 0.2f, 0.06f, D - 0.4f, 0.14f, ORN);
-            Sheet.Rec sole = s.On("-y", "the foot's cleats").Cut(0.06f, 0.08f, 0.54f, D - 0.28f, 0.07f);
-            for (float v = 0.13f; v + 0.2f < D - 0.3f; v += 0.21f)
-                sole.Stand(new[] { (0.06f, v), (0.3f, v + 0.1f), (0.3f, v + 0.2f), (0.06f, v + 0.1f) }, MID, false, 0.055f).Stand(new[] { (0.3f, v + 0.1f), (0.54f, v), (0.54f, v + 0.1f), (0.3f, v + 0.2f) }, MID, false, 0.055f);
-            foreach (float cz in along)
-            {
-                s.Frustum(1, cx, cz, 0.13f, 0.13f, 0.2f, 0.82f, 0x8b93a3, 12);
-                s.Frustum(1, cx, cz, 0.17f, 0.17f, 0.42f, 0.56f, ORN, 12, caps: false);
-            }
-        }
-        s.Box(0, 0.82f, 0, W, 1, D, DP);
-        var plate = s.On("+y", "the struts' heads, bolted");
-        foreach (float u in across) foreach (float cz in along)
-            plate.Hole(u, D - cz, 0.36f, 0.1f).Disc(u, D - cz, 0.19f, 0.045f, MID).Disc(u, D - cz, 0.13f, 0.08f, LT).Bolts(u, D - cz, 0.275f, 6, 0.04f, 0.04f);
     }
 }

@@ -41,6 +41,9 @@ public sealed class MeshBuffers
     /// <summary>It is a lid (<see cref="MotionKind.Lid"/>): drawn open as well as shut, where it has swung and slid to.</summary>
     public bool Stays;
 
+    /// <summary>The landing leg its pieces are (<see cref="MotionKind.Leg"/>), stood by how far out it is (<see cref="Structure.LegAt"/>), its <see cref="Aim"/> the ways up and across it. Null: they are none.</summary>
+    public LandingLeg Leg;
+
     /// <summary>The leaf's panes, drawn as glass and slid with it. Null: it has none.</summary>
     public MeshBuffers Panes;
 
@@ -77,6 +80,7 @@ public sealed class MeshBuffers
         Moving = null;
         Aim = null;
         Leaf = Stays = false;
+        Leg = null;
         Panes = null;
     }
 
@@ -184,6 +188,7 @@ public sealed class MeshBuffers
         }
         foreach (int i in made.Indices) Indices.Add(start + i);
         Leaf |= made.Leaf;
+        Leg ??= made.Leg;
         if (made.Aim is var (pivot, up, across)) Aim ??= (pivot + by, up, across);
         if (made.Panes != null) (Panes ??= new MeshBuffers()).AddStanding(made.Panes, at, cellSize);
     }
@@ -1065,6 +1070,7 @@ public static partial class ChunkMesher
         if (part.Motion is { AimedBy: > 0 } && target.Aim == null && Aiming.Of(bt) is Aiming aim)
             target.Aim = (basis * ToG(bt.Multi ? Footprint.PartPoint(bt, aim.Pitch.Pivot) : aim.Pitch.Pivot) * size,
                 (basis * ToG(aim.Yaw.Axis)).Normalized(), (basis * ToG(aim.Pitch.Axis)).Normalized());
+        if (part.Motion is { Kind: MotionKind.Leg }) (target.Leg, target.Aim) = (LandingLeg.Of(bt.Size.X, bt.Size.Z), (Vector3.Zero, basis * Vector3.Up, basis * Vector3.Right));
         target.AddPolygon(_poly.AsSpan(0, points.Length), Out(poly.Normal), slot, size, look,
             poly.Normals != null ? _normals.AsSpan(0, points.Length) : default);
         target.Moving = null;
@@ -1097,6 +1103,8 @@ public static partial class ChunkMesher
             Vector3 up = basis * ToG(PartMotion.AxisOf((int)m.Phase));
             return (new(pivot.X, pivot.Y, pivot.Z, -BlockMaterials.LidMark), new(reach.X, reach.Y, reach.Z, PartMotion.AxisIndex(new NVec(up.X, up.Y, up.Z))));
         }
+        // A leg's limb: past the leg mark, which limb it is.
+        if (m.Kind == MotionKind.Leg) return (new(pivot.X, pivot.Y, pivot.Z, -(BlockMaterials.LegMark + m.Phase)), new(reach.X, reach.Y, reach.Z, 0f));
         if (m.Kind == MotionKind.Leaf) return (new(pivot.X, pivot.Y, pivot.Z, -BlockMaterials.LeafMark), new(reach.X, reach.Y, reach.Z, size));
         return (new(pivot.X, pivot.Y, pivot.Z, -rate), new(reach.X, reach.Y, reach.Z, m.Phase));
     }
